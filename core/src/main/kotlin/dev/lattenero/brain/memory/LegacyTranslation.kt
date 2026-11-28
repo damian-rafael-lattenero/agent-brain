@@ -52,7 +52,7 @@ class LegacyTranslation(
         val batchesRun: List<BatchResult>,
     )
 
-    data class BatchResult(val size: Int, var translated: Int, var parseFailed: Boolean)
+    data class BatchResult(val size: Int, val translated: Int, val parseFailed: Boolean)
 
     /** The backup table the pass created (created once, rows = originals). */
     fun ensureBackup(): String {
@@ -107,8 +107,7 @@ class LegacyTranslation(
      * (never lies as done); per-item misses are the failedItems count.
      */
     private suspend fun translateBatch(rows: List<Pair<Long, String>>, dryRun: Boolean): BatchResult {
-        val result = BatchResult(rows.size, 0, parseFailed = false)
-        if (dryRun) return result.also { result.translated = rows.size }
+        if (dryRun) return BatchResult(rows.size, rows.size, parseFailed = false)
         val verdict: ChatResult? = try {
             judge.completeJson(SYSTEM, renderBatch(rows.map { it.second }), SCHEMA)
         } catch (e: ChatException) {
@@ -125,23 +124,24 @@ class LegacyTranslation(
         }
         // Positional join: the judge's n is the 1-based index of the batch.
         val englishByPosition: Map<Int, String> = parsed.orEmpty()
-        rows.forEachIndexed { index, row ->
+        val translated: Int = rows.foldIndexed(0) { index, acc, row ->
             val english = englishByPosition[index + 1]
-            if (english.isNullOrBlank()) return@forEachIndexed
-            val vector = embed(english)
-            val vectorText = "[${vector.joinToString(",")}]"
-            db.withDriver { brainDb ->
-                brainDb.memoriesQueries.translateOne(
-                    id = row.first,
-                    content = english,
-                    embedding = vectorText,
-                    embedModel = embedModel,
-                )
+            if (english.isNullOrBlank()) acc
+            else {
+                val vector = embed(english)
+                val vectorText = "[${vector.joinToString(",")}]"
+                db.withDriver { brainDb ->
+                    brainDb.memoriesQueries.translateOne(
+                        id = row.first,
+                        content = english,
+                        embedding = vectorText,
+                        embedModel = embedModel,
+                    )
+                }
+                acc + 1
             }
-            result.translated++
         }
-        result.parseFailed = parsed == null
-        return result
+        return BatchResult(rows.size, translated, parseFailed = parsed == null)
     }
 
     private fun renderBatch(items: List<String>): String = buildString {

@@ -162,10 +162,10 @@ class RagService(
             val hits = try {
                 store.search(provider.embed(listOf(sub)).single(), sub, provider.model, k)
             } catch (e: dev.lattenero.brain.embeddings.ProviderException) {
-                System.err.println("multi-hop: the sub-query leg failed (${e.message}) — the other legs stand")
+                log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
             } catch (e: java.sql.SQLException) {
-                System.err.println("multi-hop: the sub-query leg failed (${e.message}) — the other legs stand")
+                log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
             }
             ranked.add(hits.map { it.chunkId })
