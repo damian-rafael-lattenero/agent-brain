@@ -469,7 +469,7 @@ Each block answers the three questions of that card, in order.
 
 ## H20
 
-1. H06 (backprop as a monoidal functor, Fong-Spivak-Tuyéras), H13 (agent memory carried by `Lan_u`, Buehler), H17 (meaning as a diagrammatic calculus, Coecke et al.).
+1. H06 (backprop as a monoidal functor, Fong-Spivak-Tuyeras), H13 (agent memory carried by `Lan_u`, Buehler), H17 (meaning as a diagrammatic calculus, Coecke et al.).
 2. "Library-grounded abstraction" over 100 formalized tasks; the best model "solves only 12.0% of tasks at pass@4", collapsing from 55.0% on easy to 0.0% on the hardest.
 3. The field "moves fastest of all" and most rows were read as abstract pages only — a stale row is a wrong citation, and the note keeps the read dates for exactly that check.
 
