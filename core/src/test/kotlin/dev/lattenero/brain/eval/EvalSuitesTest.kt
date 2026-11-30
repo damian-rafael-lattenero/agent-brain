@@ -20,6 +20,7 @@ class EvalSuitesTest {
             "real-questions",
             "multi-hop",
             "canon-recall",
+            "production-recall",
         )
         assertThat(suites.map { it.kind }).containsExactly(
             EvalKind.RECALL,
@@ -27,6 +28,7 @@ class EvalSuitesTest {
             EvalKind.GROUNDED,
             EvalKind.CONTRADICTION,
             EvalKind.MEMORY,
+            EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.RECALL,
@@ -40,6 +42,7 @@ class EvalSuitesTest {
             EvalAxis.EMBED,
             EvalAxis.EMBED,
             EvalAxis.EMBED,
+            EvalAxis.EMBED,
         )
         assertThat(suites.map { it.gate }).allSatisfy { assertThat(it).isBetween(0.0, 1.0) }
         suites.forEach { suite -> assertThat(suite.cases).isNotEmpty }
@@ -49,9 +52,13 @@ class EvalSuitesTest {
         // The agentic suite is the one whose questions decompose and fuse legs.
         assertThat(suites.first { it.name == "multi-hop" }.iterate).isTrue()
         assertThat(suites.first { it.name == "real-questions" }.iterate).isFalse()
-        // The live suite is the one that meets the production store.
+        // The live suites are the two that meet the production store: the
+        // Canon over the KB notes, and the known-answer questions over the
+        // whole corpus (the brain-instrument unit's production row).
         assertThat(suites.first { it.name == "canon-recall" }.live).isTrue()
-        assertThat(suites.filter { it.name != "canon-recall" }.map { it.live }).containsOnly(false)
+        assertThat(suites.first { it.name == "production-recall" }.live).isTrue()
+        assertThat(suites.filter { it.name !in listOf("canon-recall", "production-recall") }.map { it.live })
+            .containsOnly(false)
     }
 
     @Test

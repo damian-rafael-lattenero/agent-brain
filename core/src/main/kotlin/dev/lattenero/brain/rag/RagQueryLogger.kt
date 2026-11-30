@@ -31,7 +31,10 @@ class RagQueryLogger(private val db: Database) {
      * and any failure shape (SQL state, pool exhaustion, serialization) must
      * degrade to a stderr line. The CE arm comes first (plan U15) and
      * rethrows — a cancelled caller never reads a swallowed cancellation.
+     * The suppression is the audit's receipt: the generic catch IS the
+     * contract here, not a shortcut.
      */
+    @Suppress("TooGenericExceptionCaught")
     suspend fun log(query: String, hits: List<Hit>, latencyMs: Long, source: QuerySource = QuerySource.Agent) {
         if (hits.isEmpty()) return
         val entersQueue: Boolean = source == QuerySource.Agent

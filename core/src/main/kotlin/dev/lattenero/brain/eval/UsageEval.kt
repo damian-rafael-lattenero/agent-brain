@@ -263,7 +263,10 @@ class UsageEval(
         /** The verdict kept on a row whose served chunks were all pruned: ungradeable, never a miss. */
         const val PRUNED = "pruned: none of the logged chunks survived re-materialization"
 
-        /** The marker verdict on a graded question's younger duplicate rows: evidence of dedupe, not a judged verdict. */
+        /**
+         * The marker verdict on a graded question's younger duplicate rows:
+         * evidence of dedupe, not a judged verdict.
+         */
         const val DUPLICATE_VERDICT = "duplicate: graded once, on the question's oldest ungraded row"
 
         /**
