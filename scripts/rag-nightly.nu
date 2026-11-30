@@ -93,26 +93,14 @@ def main []: nothing -> nothing {
         announce-loud $"🌙 <b>RAG nightly FELL BELOW the gate</b> — ($score.passed)/($score.total) con gate ($score.gate). Misses: ($misses)"
     }
 
-    # The production layer (the brain-instrument unit): the 41 known-answer
-    # questions against the LIVE store — the number the fixture suite cannot
-    # give (fixture blindness: 33/33 in the lab, ~0.66 recall@5 in production,
-    # probe-rerank 18/11). A miss here is a corpus finding for the gap ledger
-    # and the corpus doctor; it never fails the night.
-    let prod: record = (do { ^$BIN eval --suite production-recall } | complete)
-    print $"eval production-recall: exit ($prod.exit_code)"
-    if ($prod.stdout | is-empty) {
-        print (fold-stderr $prod | str substring 0..400)
-        announce-loud '🌙 <b>Production recall did not run</b> — the live suite failed before a score'
-    } else {
-        let ps: EvalScore = (read-score $prod.stdout)
-        print $"production score: ($ps.passed)/($ps.total) gate ($ps.gate) ok=($ps.ok)"
-        if $ps.ok {
-            announce $"🌙 RAG production-recall: ($ps.passed)/($ps.total) ✅ gate ($ps.gate)"
-        } else {
-            let pmisses: string = ($ps.misses | str join ", ")
-            announce-loud $"🌙 <b>Production recall FELL BELOW the gate</b> — ($ps.passed)/($ps.total) gate ($ps.gate). Misses: ($pmisses)"
-        }
-    }
+    # production-recall is SHIPPED but NOT nightly yet (the brain-instrument
+    # unit's find, measured live 30/11): its 41 expected uris are the FIXTURE
+    # basenames, and the production corpus holds none of them — the knowledge
+    # is real (the 727001 fact lives in Config.kt and ADR 0007) but under other
+    # document names, so the first live run scored 0/41 with plausible top
+    # hits. The ground truth needs a remap to the real docs before this leg
+    # earns a nightly alarm; until then `agent-brain eval --suite
+    # production-recall` stays a manual probe.
 
     # The application-specific leg: grade the production rag_query log with the
     # judge. Nothing to grade exits 0 quietly; a gate miss speaks LOUD — same
