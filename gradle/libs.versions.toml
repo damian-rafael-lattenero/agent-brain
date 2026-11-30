@@ -20,7 +20,7 @@ mcp-kotlin-sdk = "0.16.0"
 # this repo's MemoryWorker folds over traverseSettled). 5.4.0 (16/11) adds
 # KapProcess, Signal, the Meter SPI and the reusable law suites — additive,
 # no API removed.
-kap = "5.4.0"
+kap = "5.6.0"
 ksp = "2.3.12"
 arrow = "2.1.2"
 detekt = "2.0.0-alpha.6"
