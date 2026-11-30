@@ -1,0 +1,415 @@
+{
+  "name": "production-recall",
+  "kind": "recall",
+  "gate": 0.6,
+  "live": true,
+  "description": "The honest production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions against the LIVE store, nothing seeded or indexed — the number the fixture suites cannot give (fixture blindness: 33/33 and 8/8 in the lab, but recall@5 0.659 / MRR 0.554 against the real 20.7k-doc corpus, probe-rerank 18/11). A case passes when the expected document shows up in the top 5 hybrid hits of the deployed brain; a uri is matched as a path suffix, so the file reads the same on every machine. Gate 0.6 sits under the measured 0.659 baseline: the first nights pass, a regression speaks, and the gate moves as a reviewable diff, never a silent relaxation. In-process by construction (EvalRunner live branch) — the production query log stays real traffic.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "migrator-lock-literal",
+      "question": "which advisory lock id does the migration runner take?",
+      "uri": "/migrator-lock.md",
+      "needles": [
+        "727001"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "embedding-dimensions-literal",
+      "question": "how many dimensions does nomic-embed-text produce?",
+      "uri": "/embedding-dimensions.md",
+      "needles": [
+        "768"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "bus-contract-literal",
+      "question": "what are the seven fields of a bus event?",
+      "uri": "/bus-contract.md",
+      "needles": [
+        "payload",
+        "seven"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "hybrid-retrieval-literal",
+      "question": "how are the vector and full-text rank lists combined?",
+      "uri": "/hybrid-retrieval.md",
+      "needles": [
+        "rank fusion",
+        "rrf",
+        "60"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "message-storm-literal",
+      "question": "what caused the bot to send 118 messages at 12:33?",
+      "uri": "/message-storm.md",
+      "needles": [
+        "118"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "jdk-policy-literal",
+      "question": "which JDK distribution is installed through Homebrew casks?",
+      "uri": "/jdk-policy.md",
+      "needles": [
+        "corretto"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "tailer-truncation-literal",
+      "question": "what does the tailer do when the bus file is shorter than the saved offset?",
+      "uri": "/tailer-truncation.md",
+      "needles": [
+        "byte zero",
+        "byte 0",
+        "zero"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "kap-timeout-retry-literal",
+      "question": "why is a KAP timeout placed before retry never retried?",
+      "uri": "/kap-timeout-retry.md",
+      "needles": [
+        "timeoutcancellationexception",
+        "cancellation"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "circuit-breaker-literal",
+      "question": "after how many consecutive failures does the embedding circuit breaker open?",
+      "uri": "/circuit-breaker.md",
+      "needles": [
+        "five",
+        "5"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "telegram-black-box-literal",
+      "question": "how does tier five talk to the real Telegram account?",
+      "uri": "/telegram-black-box.md",
+      "needles": [
+        "mtproto"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "memory-lifecycle-literal",
+      "question": "how long is a memory's half-life by default?",
+      "uri": "/memory-lifecycle.md",
+      "needles": [
+        "thirty",
+        "30"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "memory-dedup-literal",
+      "question": "what happens to the existing row when I save a near-duplicate memory?",
+      "uri": "/memory-dedup.md",
+      "needles": [
+        "0.90",
+        "cosine"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "dream-reconcile-literal",
+      "question": "what governs whether a contradiction supersedes the older memory?",
+      "uri": "/dream-reconcile.md",
+      "needles": [
+        "judge",
+        "supersede"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "graph-edges-literal",
+      "question": "which edge kinds connect two memories?",
+      "uri": "/graph-edges.md",
+      "needles": [
+        "cooccur",
+        "temporal",
+        "related"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "bus-transport-literal",
+      "question": "which transports can carry bus events into the brain?",
+      "uri": "/bus-transport.md",
+      "needles": [
+        "file",
+        "kafka"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "metrics-inventory-literal",
+      "question": "where are the bus lag and duplicate counters exposed?",
+      "uri": "/metrics-monitoring.md",
+      "needles": [
+        "/metrics",
+        "prometheus"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "extraction-model-literal",
+      "question": "which model extracts memories from the turns?",
+      "uri": "/extraction-model.md",
+      "needles": [
+        "qwen"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "tailer-dedupe-paraphrase",
+      "question": "what does the database do with an event id it already has?",
+      "uri": "/tailer-truncation.md",
+      "needles": [
+        "deduplicat"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "hybrid-citations-paraphrase",
+      "question": "where do the citations of a retrieval hit point?",
+      "uri": "/hybrid-retrieval.md",
+      "needles": [
+        "uri",
+        "ordinal"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "kap-slow-embedding-paraphrase",
+      "question": "what broke the retry of a slow embedding call?",
+      "uri": "/embedding-incident.md",
+      "needles": [
+        "timeout",
+        "cancellation"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "jdk-casks-paraphrase",
+      "question": "which brew casks install the JDKs?",
+      "uri": "/jdk-policy.md",
+      "needles": [
+        "corretto"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "bus-rotated-file-paraphrase",
+      "question": "what happens to a poisoned or rotated bus file?",
+      "uri": "/tailer-truncation.md",
+      "needles": [
+        "byte zero",
+        "shrink",
+        "rotated"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "message-storm-postmortem-paraphrase",
+      "question": "what did the postmortem of the message storm fix?",
+      "uri": "/message-storm.md",
+      "needles": [
+        "golden test",
+        "key"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "extraction-schema-paraphrase",
+      "question": "which model answers the extraction under a schema?",
+      "uri": "/extraction-model.md",
+      "needles": [
+        "qwen"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "telegram-readback-paraphrase",
+      "question": "how does the black-box driver read the chat back?",
+      "uri": "/telegram-black-box.md",
+      "needles": [
+        "telethon",
+        "reads the chat back"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "migrator-race-paraphrase",
+      "question": "what serializes two migrators racing?",
+      "uri": "/migrator-lock.md",
+      "needles": [
+        "advisory lock",
+        "pg_advisory_lock"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "circuit-breaker-open-paraphrase",
+      "question": "when does the breaker fail fast?",
+      "uri": "/circuit-breaker.md",
+      "needles": [
+        "while open",
+        "opens after five",
+        "five"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "memory-lifecycle-paraphrase",
+      "question": "why did an old memory stop showing up in search results?",
+      "uri": "/memory-lifecycle.md",
+      "needles": [
+        "forget floor",
+        "0.125",
+        "forgotten"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "memory-dedup-paraphrase",
+      "question": "what happens when I save something I already told it?",
+      "uri": "/memory-dedup.md",
+      "needles": [
+        "reinforc"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "dream-reconcile-paraphrase",
+      "question": "what happens when a new fact contradicts an older one?",
+      "uri": "/dream-reconcile.md",
+      "needles": [
+        "invalidat",
+        "supersede"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "graph-traversal-law-paraphrase",
+      "question": "why was the graph traversal rewritten as a union?",
+      "uri": "/graph-edges.md",
+      "needles": [
+        "86",
+        "union all"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "hnsw-scan-paraphrase",
+      "question": "why does vector search scan every row instead of using the index?",
+      "uri": "/hnsw-vectors.md",
+      "needles": [
+        "semi-join",
+        "exact"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "quarantine-reasons-paraphrase",
+      "question": "why would a turn end up in the quarantine instead of the memory store?",
+      "uri": "/quarantine.md",
+      "needles": [
+        "reason",
+        "template-echo",
+        "invalid"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "why-chat-timeout-dead",
+      "question": "why chat_timeout_s did not work and who was cutting first",
+      "uri": "/chat-timeout-ownership.md",
+      "needles": [
+        "client",
+        "timeout"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "breaker-burns-attempts",
+      "question": "an open breaker burns attempts without calling the provider",
+      "uri": "/breaker-defer-economics.md",
+      "needles": [
+        "breaker",
+        "attempt"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "extraction-concurrency",
+      "question": "how many extractions run at once against the ollama runner",
+      "uri": "/extraction-sequential.md",
+      "needles": [
+        "concurrency",
+        "runner"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "dedup-pairs-not-corruption",
+      "question": "are near-duplicate pairs with an invalidated row corruption",
+      "uri": "/dedup-lifecycle.md",
+      "needles": [
+        "invalid",
+        "lifecycle"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "qwen-degenerates",
+      "question": "why qwen2.5 1.5b degenerates on the giant transcripts",
+      "uri": "/extraction-model.md",
+      "needles": [
+        "deepseek",
+        "schema"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "judge-secrets-durable",
+      "question": "where do the judge's secrets live after a deploy that rewrites the plist",
+      "uri": "/config-durability.md",
+      "needles": [
+        "file",
+        "environment"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "giants-repetition-pattern",
+      "question": "what to do when the model repeats the same sentence until it fills the cap",
+      "uri": "/quarantine.md",
+      "needles": [
+        "quarantine"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "queue-attempts-mechanics",
+      "question": "how does the queue decide which turns are pending and how many times they are retried",
+      "uri": "/worker-queue.md",
+      "needles": [
+        "attempt",
+        "pending"
+      ]
+    }
+  ]
+}
