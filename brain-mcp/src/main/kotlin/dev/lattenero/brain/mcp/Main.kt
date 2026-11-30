@@ -1,5 +1,6 @@
 package dev.lattenero.brain.mcp
 
+import arrow.core.Either
 import dev.lattenero.brain.Brain
 import kap.Kap
 import kap.KapTimeoutException
@@ -7,6 +8,7 @@ import kap.Ref
 import kap.Resource
 import kap.awaiting
 import kap.race
+import kap.recoverKinds
 import kap.KapTypeSafe
 import kap.evalGraph
 import kap.timeoutAsFailure
@@ -39,6 +41,7 @@ import kotlinx.io.asSource
 import kotlinx.io.asSink
 import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -443,7 +446,41 @@ private fun loadConfig(): Config {
     return Config.load(env)
 }
 
-/** One handler shape: validate → call the brain over HTTP → envelope; classify failures. */
+/** The tool-call failure's kind — the total ADT `recoverKinds` fills (kap 5.6.0). */
+internal sealed interface ToolFailure {
+    /** The request's own shape was wrong before the brain was touched. */
+    data class Invalid(val message: String?) : ToolFailure
+
+    /** The brain is unreachable or its transport errored. */
+    data class Unavailable(val message: String) : ToolFailure
+
+    /** The brain's answer outran the timeout. */
+    data class TimedOut(val duration: Duration) : ToolFailure
+
+    /** Anything else — named, logged, never swallowed. */
+    data class Internal(val cause: Throwable) : ToolFailure
+}
+
+/**
+ * The TOTAL classifier: every non-cancellation failure lands in a kind —
+ * an unclassified failure cannot exist, and cancellation rethrows by the
+ * [recoverKinds] law, never reaching the classifier.
+ */
+private fun classifyToolFailure(spec: ToolSpec): (Throwable) -> ToolFailure = { e ->
+    when (e) {
+        is IllegalArgumentException -> ToolFailure.Invalid(e.message ?: "invalid arguments")
+        is java.net.ConnectException ->
+            ToolFailure.Unavailable("the brain's HTTP API is not reachable (is `agent-brain serve` up?)")
+        is java.io.IOException -> ToolFailure.Unavailable("the brain's HTTP API failed: ${e.message}")
+        is KapTimeoutException -> ToolFailure.TimedOut(e.duration)
+        else -> {
+            log.warn("tool {} failed: {}: {}", spec.name, e::class.simpleName, e.message)
+            ToolFailure.Internal(e)
+        }
+    }
+}
+
+/** One handler shape: validate → call the brain over HTTP → envelope; failures classify into [ToolFailure]. */
 internal suspend fun envelope(
     traces: Traces,
     spec: ToolSpec,
@@ -452,32 +489,43 @@ internal suspend fun envelope(
 ): CallToolResult {
     val trace = traces.next()
     val args = request.params.arguments
-    val result: JsonObject = try {
+    val outcome: Either<ToolFailure, Pair<String, JsonElement>> = Kap {
         val payload = body(args)
-        val parsed = Json.parseToJsonElement(payload)
-        if (parsed is JsonObject && parsed.containsKey("error") && !parsed.containsKey("status")) {
-            Envelope.Err(
-                Envelope.KIND_INVALID_INPUT,
-                (parsed["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content ?: payload.take(200),
-                spec.nextStep, trace, spec.version,
-            ).toJson()
-        } else {
-            Envelope.Ok(parsed, warnings = emptyList(), nextStep = spec.nextStep, traceId = trace, toolVersion = spec.version).toJson()
+        payload to Json.parseToJsonElement(payload)
+    }.recoverKinds(classifyToolFailure(spec)).evalGraph()
+    val result: JsonObject = when (val folded = outcome) {
+        is Either.Left -> when (val kind: ToolFailure = folded.value) {
+            is ToolFailure.Invalid ->
+                Envelope.Err(
+                    Envelope.KIND_INVALID_INPUT, kind.message ?: "invalid arguments",
+                    spec.nextStep, trace, spec.version,
+                ).toJson()
+            is ToolFailure.Unavailable ->
+                Envelope.Err(Envelope.KIND_UNAVAILABLE, kind.message, spec.nextStep, trace, spec.version).toJson()
+            is ToolFailure.TimedOut ->
+                Envelope.Err(
+                    Envelope.KIND_UNAVAILABLE, "the brain's HTTP API timed out after ${kind.duration}",
+                    spec.nextStep, trace, spec.version,
+                ).toJson()
+            is ToolFailure.Internal ->
+                Envelope.Err(
+                    Envelope.KIND_INTERNAL, "${kind.cause::class.simpleName}: ${kind.cause.message}",
+                    spec.nextStep, trace, spec.version,
+                ).toJson()
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IllegalArgumentException) {
-        Envelope.Err(Envelope.KIND_INVALID_INPUT, e.message ?: "invalid arguments", spec.nextStep, trace, spec.version).toJson()
-    } catch (e: java.net.ConnectException) {
-        Envelope.Err(Envelope.KIND_UNAVAILABLE, "the brain's HTTP API is not reachable (is `agent-brain serve` up?)", spec.nextStep, trace, spec.version).toJson()
-    } catch (e: java.io.IOException) {
-        Envelope.Err(Envelope.KIND_UNAVAILABLE, "the brain's HTTP API failed: ${e.message}", spec.nextStep, trace, spec.version).toJson()
-    } catch (e: KapTimeoutException) {
-        val message = "the brain's HTTP API timed out after ${e.duration}"
-        Envelope.Err(Envelope.KIND_UNAVAILABLE, message, spec.nextStep, trace, spec.version).toJson()
-    } catch (e: Exception) {
-        log.warn("tool {} failed: {}: {}", spec.name, e::class.simpleName, e.message)
-        Envelope.Err(Envelope.KIND_INTERNAL, "${e::class.simpleName}: ${e.message}", spec.nextStep, trace, spec.version).toJson()
+        is Either.Right -> {
+            val payload = folded.value.first
+            val parsed = folded.value.second
+            if (parsed is JsonObject && parsed.containsKey("error") && !parsed.containsKey("status")) {
+                Envelope.Err(
+                    Envelope.KIND_INVALID_INPUT,
+                    (parsed["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content ?: payload.take(200),
+                    spec.nextStep, trace, spec.version,
+                ).toJson()
+            } else {
+                Envelope.Ok(parsed, warnings = emptyList(), nextStep = spec.nextStep, traceId = trace, toolVersion = spec.version).toJson()
+            }
+        }
     }
     return CallToolResult(content = listOf(TextContent(text = result.toString())))
 }
