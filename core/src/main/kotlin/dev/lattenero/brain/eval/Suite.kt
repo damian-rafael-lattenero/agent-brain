@@ -309,6 +309,7 @@ data class EvalSuite(
             "real-questions",
             "multi-hop",
             "canon-recall",
+            "production-recall",
         )
     }
 }

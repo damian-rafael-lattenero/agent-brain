@@ -85,15 +85,23 @@ class EvalRunnerIT {
                 assertThat(case.uri.substringAfterLast('/')).isIn(corpus)
             }
         }
-        assertThat(suites.filter { it.live }.map { it.name }).containsExactly("canon-recall")
-        // The live suite's jurisdiction grew with the rungs (plan §5: every
+        assertThat(suites.filter { it.live }.map { it.name }).containsExactly("canon-recall", "production-recall")
+        // The canon-recall jurisdiction grew with the rungs (plan §5: every
         // rung adds its per-language eval case): the Canon, the Theory and
         // the two language canon-maps — real notes, never the fixture.
-        suites.filter { it.live }.flatMap { it.cases }.filterIsInstance<RecallCase>().forEach { case ->
-            assertThat(case.uri).matches(
-                "/(haskell-kb/notes/concepts|theory-kb/notes/category-theory|kotlin-kb/notes|nushell-kb/notes)/[a-z0-9-]+\\.md",
-            )
-        }
+        suites.filter { it.live && it.name == "canon-recall" }.flatMap { it.cases }
+            .filterIsInstance<RecallCase>().forEach { case ->
+                assertThat(case.uri).matches(
+                    "/(haskell-kb/notes/concepts|theory-kb/notes/category-theory|kotlin-kb/notes|nushell-kb/notes)/[a-z0-9-]+\\.md",
+                )
+            }
+        // production-recall carries the fixture suites' questions against the
+        // LIVE store: every uri is still a bare doc name — a path suffix the
+        // real corpus must end with (the fixture docs mirror real notes).
+        suites.filter { it.live && it.name == "production-recall" }.flatMap { it.cases }
+            .filterIsInstance<RecallCase>().forEach { case ->
+                assertThat(case.uri).matches("/[a-z0-9-]+\\.md")
+            }
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)
         suites.single { it.kind == EvalKind.GROUNDED }.cases.filterIsInstance<GroundedCase>().forEach { case ->
             assertThat(case.uri.substringAfterLast('/')).isIn(corpus)

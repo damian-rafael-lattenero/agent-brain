@@ -93,6 +93,27 @@ def main []: nothing -> nothing {
         announce-loud $"🌙 <b>RAG nightly FELL BELOW the gate</b> — ($score.passed)/($score.total) con gate ($score.gate). Misses: ($misses)"
     }
 
+    # The production layer (the brain-instrument unit): the 41 known-answer
+    # questions against the LIVE store — the number the fixture suite cannot
+    # give (fixture blindness: 33/33 in the lab, ~0.66 recall@5 in production,
+    # probe-rerank 18/11). A miss here is a corpus finding for the gap ledger
+    # and the corpus doctor; it never fails the night.
+    let prod: record = (do { ^$BIN eval --suite production-recall } | complete)
+    print $"eval production-recall: exit ($prod.exit_code)"
+    if ($prod.stdout | is-empty) {
+        print (fold-stderr $prod | str substring 0..400)
+        announce-loud '🌙 <b>Production recall did not run</b> — the live suite failed before a score'
+    } else {
+        let ps: EvalScore = (read-score $prod.stdout)
+        print $"production score: ($ps.passed)/($ps.total) gate ($ps.gate) ok=($ps.ok)"
+        if $ps.ok {
+            announce $"🌙 RAG production-recall: ($ps.passed)/($ps.total) ✅ gate ($ps.gate)"
+        } else {
+            let pmisses: string = ($ps.misses | str join ", ")
+            announce-loud $"🌙 <b>Production recall FELL BELOW the gate</b> — ($ps.passed)/($ps.total) gate ($ps.gate). Misses: ($pmisses)"
+        }
+    }
+
     # The application-specific leg: grade the production rag_query log with the
     # judge. Nothing to grade exits 0 quietly; a gate miss speaks LOUD — same
     # law as the suite above.
