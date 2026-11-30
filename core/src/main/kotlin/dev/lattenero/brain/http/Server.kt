@@ -18,6 +18,7 @@ import dev.lattenero.brain.memory.MemoryService
 import dev.lattenero.brain.rag.IndexRequest
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.QueryRequest
+import dev.lattenero.brain.rag.QuerySource
 import dev.lattenero.brain.rag.RagQueryException
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
@@ -241,12 +242,16 @@ fun Application.brainModule(
                     // The application-specific eval's raw material: what a real
                     // caller asked — logged in the English the store was searched
                     // with, never in the question's own language — and what the
-                    // boundary served it. Best-effort: a logging failure never
-                    // breaks the serve path.
+                    // boundary served it. The source rides the X-Brain-Source
+                    // header (QuerySource, total parse: unlabelled traffic is
+                    // Agent); probe and eval rows insert pre-graded with a
+                    // marker verdict, so they never enter the usage queue.
+                    // Best-effort: a logging failure never breaks the serve path.
                     ragQueryLogger?.log(
                         response.searched ?: response.query,
                         response.hits,
                         retrievalMark.elapsedNow().inWholeMilliseconds,
+                        QuerySource.parse(call.request.headers["X-Brain-Source"]),
                     )
                     call.respond(response)
                 }

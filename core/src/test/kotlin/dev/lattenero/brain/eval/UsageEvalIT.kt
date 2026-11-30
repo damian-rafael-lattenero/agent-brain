@@ -71,6 +71,9 @@ class UsageEvalIT {
             chunkIds = ids.joinToString(",", "[", "]"),
             topUris = ids.joinToString(",", "[", "]") { "\"docs/usage-test.md\"" },
             latencyMs = latency,
+            source = "agent",
+            graded = false,
+            verdicts = null,
             at = OffsetDateTime.now(),
         )
     }

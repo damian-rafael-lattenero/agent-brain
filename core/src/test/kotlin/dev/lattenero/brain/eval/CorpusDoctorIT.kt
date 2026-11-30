@@ -118,6 +118,9 @@ class CorpusDoctorIT {
             chunkIds = ids.joinToString(",", "[", "]"),
             topUris = ids.joinToString(",", "[", "]") { "\"docs/doctor-test.md\"" },
             latencyMs = 20,
+            source = "agent",
+            graded = false,
+            verdicts = null,
             at = at,
         )
     }

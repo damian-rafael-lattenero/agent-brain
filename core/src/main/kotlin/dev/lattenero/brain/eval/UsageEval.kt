@@ -31,6 +31,12 @@ import kotlin.time.TimeSource
  *  - The latency columns are the PRODUCTION retrieval latencies the callers
  *    felt (the log's own `latency_ms`), not the grading call's.
  *  - Evidence is kept: each graded row stores the verdict verbatim.
+ *  - The sample is FIFO over DISTINCT QUESTIONS: the healthcheck's nightly
+ *    repeats of one literal grade ONCE, on the question's oldest row, and the
+ *    younger duplicates leave the queue with the duplicate marker (the
+ *    measured 29–30/11 defect: one probe literal was 10–11 of the 20 graded
+ *    cases). Probe and eval rows never enter the queue at all: they insert
+ *    pre-graded at the boundary ([dev.lattenero.brain.rag.QuerySource]).
  *  - A chunk pruned since the query grades on what remains; the logged
  *    top_uris are the query's history. A row whose chunks were ALL pruned is
  *    ungradeable, not a miss: it leaves the queue with [PRUNED] as its verdict
@@ -75,6 +81,12 @@ class UsageEval(
         // evidence was pruned leaves the queue too, with PRUNED as its verdict.
         cases.forEach { case -> markGraded(case) }
         val graded = cases.filter { it.verdictText != PRUNED }
+        // The distinct-question law's second half: a graded question's younger
+        // duplicate rows leave the queue too (pre-graded with the marker
+        // verdict, judged_at NULL — never judged, so failedGraded and
+        // countGraded never count them). A pruned question's duplicates stay
+        // in the queue: ungradeable is not graded.
+        graded.forEach { case -> markDuplicatesGraded(case) }
         // Nothing gradeable is nothing to grade: an ungradeable row is not a miss.
         if (graded.isEmpty()) return null
         val passed = graded.count { it.ok }
@@ -180,6 +192,26 @@ class UsageEval(
         }
     }
 
+    /**
+     * The distinct-question law's second half: every YOUNGER ungraded row of a
+     * graded question leaves the queue with the marker verdict. The question
+     * key is SQL's own normalization (`lower(btrim(...))`) mirrored in Kotlin
+     * for the bind — the dialect cannot parse a bind inside a function call —
+     * and [questionKey] is that mirror, pinned to agree with SQL by law tests.
+     */
+    private suspend fun markDuplicatesGraded(case: CaseResult) {
+        val keepId = case.id.toLongOrNull() ?: return
+        val question = case.question ?: return
+        val duplicateIds: List<Long> = db.withDriver { brainDb ->
+            brainDb.ragQueryLogQueries.ungradedDuplicateIds(questionKey(question), keepId).executeAsList()
+        }
+        duplicateIds.forEach { id ->
+            db.withDriver { brainDb ->
+                brainDb.ragQueryLogQueries.markDuplicateGraded(DUPLICATE_VERDICT, id)
+            }
+        }
+    }
+
     /** One served chunk as the judge sees it. */
     private data class GradedChunk(val id: Long, val uri: String, val content: String)
 
@@ -230,6 +262,17 @@ class UsageEval(
 
         /** The verdict kept on a row whose served chunks were all pruned: ungradeable, never a miss. */
         const val PRUNED = "pruned: none of the logged chunks survived re-materialization"
+
+        /** The marker verdict on a graded question's younger duplicate rows: evidence of dedupe, not a judged verdict. */
+        const val DUPLICATE_VERDICT = "duplicate: graded once, on the question's oldest ungraded row"
+
+        /**
+         * The question key: SQL's `lower(btrim(query))` mirrored in Kotlin for
+         * binds (the dialect cannot parse lower(btrim(:query))). Trim of
+         * SPACES only — btrim's exact contract — then lowercase. The sampling
+         * IT pins the Kotlin twin to the SQL twin on real Postgres.
+         */
+        internal fun questionKey(q: String): String = q.trim(' ').lowercase()
 
         private const val VERDICT_EVIDENCE_CAP = 400
 
