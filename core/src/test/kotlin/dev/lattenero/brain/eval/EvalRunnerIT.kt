@@ -3,6 +3,7 @@ package dev.lattenero.brain.eval
 import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.rag.Corpus
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
@@ -50,6 +51,7 @@ class EvalRunnerIT {
         assertThat(report.metrics.costKnown).isTrue()
         assertThat(report.metrics.costUsd).isZero()
         assertThat(report.metrics.supportChecked).isNotNull()
+        assertThat(report.metrics.evidenceChecked).isNotNull()
 
         // The ledger row landed in the run's database (the same table serve reads).
         val stored = storedRuns(config, report.runId)
@@ -66,7 +68,8 @@ class EvalRunnerIT {
             .contains("# eval: recall-core (recall)")
             .contains("${report.passed}/${report.total} passed")
             .contains("latency p50")
-            .contains("| case | question | expected | rank@5 | top hit | support |")
+            .contains("evidence support@5")
+            .contains("| case | question | expected | rank@5 | top hit | support@1 | support@5 |")
     }
 
     @Test
@@ -96,11 +99,15 @@ class EvalRunnerIT {
                 )
             }
         // production-recall carries the fixture suites' questions against the
-        // LIVE store: every uri is still a bare doc name — a path suffix the
-        // real corpus must end with (the fixture docs mirror real notes).
+        // LIVE store. Its expected uri is the production source that OWNS the
+        // answer — a markdown note, a Kotlin source, a Python driver or a
+        // Nushell script — so the shape check is "absolute indexed text path",
+        // never the fixture's original *.md basename.
         suites.filter { it.live && it.name == "production-recall" }.flatMap { it.cases }
             .filterIsInstance<RecallCase>().forEach { case ->
-                assertThat(case.uri).matches("/[a-z0-9-]+\\.md")
+                assertThat(case.uri).startsWith("/")
+                assertThat(case.uri.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
+                assertThat(case.needles).isNotEmpty
             }
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)
         suites.single { it.kind == EvalKind.GROUNDED }.cases.filterIsInstance<GroundedCase>().forEach { case ->

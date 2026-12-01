@@ -3,7 +3,7 @@
   "kind": "recall",
   "gate": 0.6,
   "live": true,
-  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge (each verified in the index). Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
+  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
   "cases": [
     {
       "type": "recall",
@@ -39,7 +39,6 @@
       "question": "how are the vector and full-text rank lists combined?",
       "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
       "needles": [
-        "rank fusion",
         "rrf",
         "60"
       ]
@@ -48,9 +47,10 @@
       "type": "recall",
       "id": "message-storm-literal",
       "question": "what caused the bot to send 118 messages at 12:33?",
-      "uri": "/Users/lattenero/Projects/bot/README.md",
+      "uri": "/Users/lattenero/Projects/bot/src/zcode_bot/reasoning.py",
       "needles": [
-        "118"
+        "12:33 storm",
+        "list index"
       ]
     },
     {
@@ -68,9 +68,8 @@
       "question": "what does the tailer do when the bus file is shorter than the saved offset?",
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
-        "byte zero",
-        "byte 0",
-        "zero"
+        "truncated or rotated",
+        "restarts from zero"
       ]
     },
     {
@@ -89,15 +88,14 @@
       "question": "after how many consecutive failures does the embedding circuit breaker open?",
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
-        "five",
-        "5"
+        "DEFAULT_BREAKER_FAILURES = 5"
       ]
     },
     {
       "type": "recall",
       "id": "telegram-black-box-literal",
       "question": "how does tier five talk to the real Telegram account?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-006-test-tiers.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/tools/e2e-real/driver.py",
       "needles": [
         "mtproto"
       ]
@@ -106,10 +104,9 @@
       "type": "recall",
       "id": "memory-lifecycle-literal",
       "question": "how long is a memory's half-life by default?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
-        "thirty",
-        "30"
+        "\"memory_half_life_days\" to 30"
       ]
     },
     {
@@ -216,19 +213,18 @@
       "question": "what happens to a poisoned or rotated bus file?",
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
-        "byte zero",
-        "shrink",
-        "rotated"
+        "truncated or rotated",
+        "malformed"
       ]
     },
     {
       "type": "recall",
       "id": "message-storm-postmortem-paraphrase",
       "question": "what did the postmortem of the message storm fix?",
-      "uri": "/Users/lattenero/Projects/bot/README.md",
+      "uri": "/Users/lattenero/Projects/bot/docs/F-CODES.md",
       "needles": [
-        "golden test",
-        "key"
+        "storm of the unstable list-index key",
+        "regression-pinned"
       ]
     },
     {
@@ -244,7 +240,7 @@
       "type": "recall",
       "id": "telegram-readback-paraphrase",
       "question": "how does the black-box driver read the chat back?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-006-test-tiers.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/tools/e2e-real/driver.py",
       "needles": [
         "telethon",
         "reads the chat back"
@@ -254,10 +250,10 @@
       "type": "recall",
       "id": "migrator-race-paraphrase",
       "question": "what serializes two migrators racing?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/Migrator.kt",
       "needles": [
-        "advisory lock",
-        "pg_advisory_lock"
+        "pg_advisory_lock",
+        "advisory lock"
       ]
     },
     {
@@ -266,9 +262,7 @@
       "question": "when does the breaker fail fast?",
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
-        "while open",
-        "opens after five",
-        "five"
+        "DEFAULT_BREAKER_FAILURES = 5"
       ]
     },
     {
@@ -277,7 +271,7 @@
       "question": "why did an old memory stop showing up in search results?",
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt",
       "needles": [
-        "forget floor",
+        "FORGET_FLOOR",
         "0.125",
         "forgotten"
       ]
@@ -305,10 +299,10 @@
       "type": "recall",
       "id": "graph-traversal-law-paraphrase",
       "question": "why was the graph traversal rewritten as a union?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
       "needles": [
-        "86",
-        "union all"
+        "union all",
+        "223 ms"
       ]
     },
     {
@@ -356,9 +350,9 @@
       "type": "recall",
       "id": "extraction-concurrency",
       "question": "how many extractions run at once against the ollama runner",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
       "needles": [
-        "concurrency",
+        "one turn at a time",
         "runner"
       ]
     },

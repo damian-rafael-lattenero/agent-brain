@@ -92,19 +92,23 @@ class EvalMetricsTest {
         assertThat(metrics.durationMs).isEqualTo(123)
         assertThat(metrics.supported).isNull()
         assertThat(metrics.supportChecked).isNull()
+        assertThat(metrics.evidenceSupported).isNull()
+        assertThat(metrics.evidenceChecked).isNull()
         assertThat(metrics.retrieval).isNull()
     }
 
     @Test
     fun `suite metrics count support only when the runner checked it`() {
         val cases = listOf(
-            CaseResult(id = "a", ok = true, durationMs = 10, supported = true),
-            CaseResult(id = "b", ok = true, durationMs = 20, supported = false),
-            CaseResult(id = "c", ok = true, durationMs = 30, supported = null),
+            CaseResult(id = "a", ok = true, durationMs = 10, supported = true, supportedAtK = true),
+            CaseResult(id = "b", ok = true, durationMs = 20, supported = false, supportedAtK = true),
+            CaseResult(id = "c", ok = true, durationMs = 30, supported = null, supportedAtK = false),
         )
         val metrics = SuiteMetricsCalculator.of(cases, EvalKind.RECALL, PriceTable(), ModelIdentity("m", "ollama", "n"), 0)
         assertThat(metrics.supportChecked).isEqualTo(2)
         assertThat(metrics.supported).isEqualTo(1)
+        assertThat(metrics.evidenceChecked).isEqualTo(3)
+        assertThat(metrics.evidenceSupported).isEqualTo(2)
         assertThat(metrics.retrieval).isNotNull
     }
 

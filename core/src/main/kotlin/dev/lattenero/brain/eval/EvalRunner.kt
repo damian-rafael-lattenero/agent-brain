@@ -43,7 +43,12 @@ data class CaseResult(
     val expectedUri: String? = null,
     val rank: Int? = null,
     val topUri: String? = null,
+    /** Recall: whether the TOP hit contains a needle (the original support@1 signal). */
     val supported: Boolean? = null,
+    /** Recall: the first rank whose content contains a needle; null when no hit does. */
+    val supportRank: Int? = null,
+    /** Recall: whether ANY returned hit contains a needle; null when the case declares none. */
+    val supportedAtK: Boolean? = null,
     val citedUris: List<String> = emptyList(),
     val answer: String? = null,
     val facts: Int = 0,
@@ -256,6 +261,10 @@ class EvalRunner(
         } else {
             top?.let { EvalAssertions.supports(it.content, case.needles) }
         }
+        val supportRank = hits.indexOfFirst { EvalAssertions.supports(it.content, case.needles) }
+            .takeIf { case.needles.isNotEmpty() && it >= 0 }
+            ?.plus(1)
+        val supportedAtK = if (case.needles.isEmpty()) null else supportRank != null
         CaseResult(
             id = case.id,
             ok = EvalAssertions.recall(rank),
@@ -267,6 +276,8 @@ class EvalRunner(
             rank = rank,
             topUri = top?.uri,
             supported = supported,
+            supportRank = supportRank,
+            supportedAtK = supportedAtK,
             failure = if (rank == null) {
                 "expected ${case.uri} in the top $RECALL_K, top hit was ${top?.uri ?: "none"}"
             } else {
@@ -458,6 +469,9 @@ class EvalRunner(
             report.metrics.supportChecked?.let {
                 appendLine("- citation support@1: ${report.metrics.supported}/$it top hits contain a needle")
             }
+            report.metrics.evidenceChecked?.let {
+                appendLine("- evidence support@5: ${report.metrics.evidenceSupported}/$it cases had a supporting hit in the top 5")
+            }
             report.metrics.retrieval?.let { r ->
                 appendLine(
                     "- retrieval: MRR ${formatScore(r.mrr)} · recall@1 ${formatScore(r.recall1)} · " +
@@ -483,7 +497,7 @@ class EvalRunner(
 
         fun casesMarkdown(report: EvalReport): String = when (report.kind) {
             EvalKind.RECALL -> table(
-                listOf("case", "question", "expected", "rank@5", "top hit", "support"),
+                listOf("case", "question", "expected", "rank@5", "top hit", "support@1", "support@5"),
                 report.cases.map { row ->
                     listOf(
                         row.id,
@@ -492,6 +506,7 @@ class EvalRunner(
                         row.rank?.toString(),
                         row.topUri?.substringAfterLast('/'),
                         row.supported?.let { if (it) "yes" else "no" },
+                        row.supportedAtK?.let { if (it) "rank ${row.supportRank}" else "no" },
                     )
                 },
             )

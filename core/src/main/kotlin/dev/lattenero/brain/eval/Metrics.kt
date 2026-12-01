@@ -135,6 +135,9 @@ data class SuiteMetrics(
     /** Recall only: how many cases had a needle and how many were supported by the top hit. */
     val supportChecked: Int? = null,
     val supported: Int? = null,
+    /** Recall only: how many cases had a needle and how many had ANY supporting hit in the top k. */
+    val evidenceChecked: Int? = null,
+    val evidenceSupported: Int? = null,
     /** Recall only: the graded retrieval columns (MRR, recall@1/@5, nDCG@5) the gate alone cannot say. */
     val retrieval: RetrievalSummary? = null,
 )
@@ -155,6 +158,7 @@ object SuiteMetricsCalculator {
         val completionTokens = cases.sumOf { it.completionTokens }
         val cost = prices.cost(identity.provider, identity.model, promptTokens, completionTokens)
         val supportChecked = cases.count { it.supported != null }.takeIf { it > 0 }
+        val evidenceChecked = cases.count { it.supportedAtK != null }.takeIf { it > 0 }
         return SuiteMetrics(
             p50Ms = Percentiles.of(cases.map { it.durationMs }, P50),
             p95Ms = Percentiles.of(cases.map { it.durationMs }, P95),
@@ -165,6 +169,8 @@ object SuiteMetricsCalculator {
             durationMs = durationMs,
             supportChecked = supportChecked,
             supported = supportChecked?.let { cases.count { case -> case.supported == true } },
+            evidenceChecked = evidenceChecked,
+            evidenceSupported = evidenceChecked?.let { cases.count { case -> case.supportedAtK == true } },
             retrieval = if (kind == EvalKind.RECALL || kind == EvalKind.MEMORY || kind == EvalKind.USAGE) {
                 RetrievalMetrics.summary(cases.map { it.rank }, EvalRunner.RECALL_K)
             } else {
