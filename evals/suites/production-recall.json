@@ -3,13 +3,13 @@
   "kind": "recall",
   "gate": 0.6,
   "live": true,
-  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). MEASURED 30/11, first live run: 0/41. That is NOT a retrieval regression: none of the expected FIXTURE basenames exists in the production corpus (SQL count over documents: 0 of 41), while the knowledge is real under other names (the 727001 fact lives in Config.kt and ADR 0007; bus-contract content lives in docs/book chapters). Each case needs its expected uri REMAPPED to the real document before the nightly reads this suite; until then it is a manual probe. Gate 0.6 is provisional and moves with the remap as a reviewable diff, never a silent relaxation.",
+  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge (each verified in the index). Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
   "cases": [
     {
       "type": "recall",
       "id": "migrator-lock-literal",
       "question": "which advisory lock id does the migration runner take?",
-      "uri": "/migrator-lock.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
         "727001"
       ]
@@ -18,7 +18,7 @@
       "type": "recall",
       "id": "embedding-dimensions-literal",
       "question": "how many dimensions does nomic-embed-text produce?",
-      "uri": "/embedding-dimensions.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md",
       "needles": [
         "768"
       ]
@@ -27,7 +27,7 @@
       "type": "recall",
       "id": "bus-contract-literal",
       "question": "what are the seven fields of a bus event?",
-      "uri": "/bus-contract.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C2.md",
       "needles": [
         "payload",
         "seven"
@@ -37,7 +37,7 @@
       "type": "recall",
       "id": "hybrid-retrieval-literal",
       "question": "how are the vector and full-text rank lists combined?",
-      "uri": "/hybrid-retrieval.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
       "needles": [
         "rank fusion",
         "rrf",
@@ -48,7 +48,7 @@
       "type": "recall",
       "id": "message-storm-literal",
       "question": "what caused the bot to send 118 messages at 12:33?",
-      "uri": "/message-storm.md",
+      "uri": "/Users/lattenero/Projects/bot/README.md",
       "needles": [
         "118"
       ]
@@ -57,7 +57,7 @@
       "type": "recall",
       "id": "jdk-policy-literal",
       "question": "which JDK distribution is installed through Homebrew casks?",
-      "uri": "/jdk-policy.md",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
       "needles": [
         "corretto"
       ]
@@ -66,7 +66,7 @@
       "type": "recall",
       "id": "tailer-truncation-literal",
       "question": "what does the tailer do when the bus file is shorter than the saved offset?",
-      "uri": "/tailer-truncation.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
         "byte zero",
         "byte 0",
@@ -77,7 +77,7 @@
       "type": "recall",
       "id": "kap-timeout-retry-literal",
       "question": "why is a KAP timeout placed before retry never retried?",
-      "uri": "/kap-timeout-retry.md",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-resilience.md",
       "needles": [
         "timeoutcancellationexception",
         "cancellation"
@@ -87,7 +87,7 @@
       "type": "recall",
       "id": "circuit-breaker-literal",
       "question": "after how many consecutive failures does the embedding circuit breaker open?",
-      "uri": "/circuit-breaker.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
         "five",
         "5"
@@ -97,7 +97,7 @@
       "type": "recall",
       "id": "telegram-black-box-literal",
       "question": "how does tier five talk to the real Telegram account?",
-      "uri": "/telegram-black-box.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-006-test-tiers.md",
       "needles": [
         "mtproto"
       ]
@@ -106,7 +106,7 @@
       "type": "recall",
       "id": "memory-lifecycle-literal",
       "question": "how long is a memory's half-life by default?",
-      "uri": "/memory-lifecycle.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt",
       "needles": [
         "thirty",
         "30"
@@ -116,7 +116,7 @@
       "type": "recall",
       "id": "memory-dedup-literal",
       "question": "what happens to the existing row when I save a near-duplicate memory?",
-      "uri": "/memory-dedup.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
       "needles": [
         "0.90",
         "cosine"
@@ -126,7 +126,7 @@
       "type": "recall",
       "id": "dream-reconcile-literal",
       "question": "what governs whether a contradiction supersedes the older memory?",
-      "uri": "/dream-reconcile.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
       "needles": [
         "judge",
         "supersede"
@@ -136,7 +136,7 @@
       "type": "recall",
       "id": "graph-edges-literal",
       "question": "which edge kinds connect two memories?",
-      "uri": "/graph-edges.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt",
       "needles": [
         "cooccur",
         "temporal",
@@ -147,7 +147,7 @@
       "type": "recall",
       "id": "bus-transport-literal",
       "question": "which transports can carry bus events into the brain?",
-      "uri": "/bus-transport.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
       "needles": [
         "file",
         "kafka"
@@ -157,7 +157,7 @@
       "type": "recall",
       "id": "metrics-inventory-literal",
       "question": "where are the bus lag and duplicate counters exposed?",
-      "uri": "/metrics-monitoring.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/observability.md",
       "needles": [
         "/metrics",
         "prometheus"
@@ -167,7 +167,7 @@
       "type": "recall",
       "id": "extraction-model-literal",
       "question": "which model extracts memories from the turns?",
-      "uri": "/extraction-model.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "qwen"
       ]
@@ -176,7 +176,7 @@
       "type": "recall",
       "id": "tailer-dedupe-paraphrase",
       "question": "what does the database do with an event id it already has?",
-      "uri": "/tailer-truncation.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
         "deduplicat"
       ]
@@ -185,7 +185,7 @@
       "type": "recall",
       "id": "hybrid-citations-paraphrase",
       "question": "where do the citations of a retrieval hit point?",
-      "uri": "/hybrid-retrieval.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
       "needles": [
         "uri",
         "ordinal"
@@ -195,7 +195,7 @@
       "type": "recall",
       "id": "kap-slow-embedding-paraphrase",
       "question": "what broke the retry of a slow embedding call?",
-      "uri": "/embedding-incident.md",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-resilience.md",
       "needles": [
         "timeout",
         "cancellation"
@@ -205,7 +205,7 @@
       "type": "recall",
       "id": "jdk-casks-paraphrase",
       "question": "which brew casks install the JDKs?",
-      "uri": "/jdk-policy.md",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
       "needles": [
         "corretto"
       ]
@@ -214,7 +214,7 @@
       "type": "recall",
       "id": "bus-rotated-file-paraphrase",
       "question": "what happens to a poisoned or rotated bus file?",
-      "uri": "/tailer-truncation.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
         "byte zero",
         "shrink",
@@ -225,7 +225,7 @@
       "type": "recall",
       "id": "message-storm-postmortem-paraphrase",
       "question": "what did the postmortem of the message storm fix?",
-      "uri": "/message-storm.md",
+      "uri": "/Users/lattenero/Projects/bot/README.md",
       "needles": [
         "golden test",
         "key"
@@ -235,7 +235,7 @@
       "type": "recall",
       "id": "extraction-schema-paraphrase",
       "question": "which model answers the extraction under a schema?",
-      "uri": "/extraction-model.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "qwen"
       ]
@@ -244,7 +244,7 @@
       "type": "recall",
       "id": "telegram-readback-paraphrase",
       "question": "how does the black-box driver read the chat back?",
-      "uri": "/telegram-black-box.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-006-test-tiers.md",
       "needles": [
         "telethon",
         "reads the chat back"
@@ -254,7 +254,7 @@
       "type": "recall",
       "id": "migrator-race-paraphrase",
       "question": "what serializes two migrators racing?",
-      "uri": "/migrator-lock.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
         "advisory lock",
         "pg_advisory_lock"
@@ -264,7 +264,7 @@
       "type": "recall",
       "id": "circuit-breaker-open-paraphrase",
       "question": "when does the breaker fail fast?",
-      "uri": "/circuit-breaker.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
         "while open",
         "opens after five",
@@ -275,7 +275,7 @@
       "type": "recall",
       "id": "memory-lifecycle-paraphrase",
       "question": "why did an old memory stop showing up in search results?",
-      "uri": "/memory-lifecycle.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt",
       "needles": [
         "forget floor",
         "0.125",
@@ -286,7 +286,7 @@
       "type": "recall",
       "id": "memory-dedup-paraphrase",
       "question": "what happens when I save something I already told it?",
-      "uri": "/memory-dedup.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
       "needles": [
         "reinforc"
       ]
@@ -295,7 +295,7 @@
       "type": "recall",
       "id": "dream-reconcile-paraphrase",
       "question": "what happens when a new fact contradicts an older one?",
-      "uri": "/dream-reconcile.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
       "needles": [
         "invalidat",
         "supersede"
@@ -305,7 +305,7 @@
       "type": "recall",
       "id": "graph-traversal-law-paraphrase",
       "question": "why was the graph traversal rewritten as a union?",
-      "uri": "/graph-edges.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt",
       "needles": [
         "86",
         "union all"
@@ -315,7 +315,7 @@
       "type": "recall",
       "id": "hnsw-scan-paraphrase",
       "question": "why does vector search scan every row instead of using the index?",
-      "uri": "/hnsw-vectors.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "semi-join",
         "exact"
@@ -325,7 +325,7 @@
       "type": "recall",
       "id": "quarantine-reasons-paraphrase",
       "question": "why would a turn end up in the quarantine instead of the memory store?",
-      "uri": "/quarantine.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
       "needles": [
         "reason",
         "template-echo",
@@ -336,7 +336,7 @@
       "type": "recall",
       "id": "why-chat-timeout-dead",
       "question": "why chat_timeout_s did not work and who was cutting first",
-      "uri": "/chat-timeout-ownership.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/Brain.kt",
       "needles": [
         "client",
         "timeout"
@@ -346,7 +346,7 @@
       "type": "recall",
       "id": "breaker-burns-attempts",
       "question": "an open breaker burns attempts without calling the provider",
-      "uri": "/breaker-defer-economics.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
       "needles": [
         "breaker",
         "attempt"
@@ -356,7 +356,7 @@
       "type": "recall",
       "id": "extraction-concurrency",
       "question": "how many extractions run at once against the ollama runner",
-      "uri": "/extraction-sequential.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
       "needles": [
         "concurrency",
         "runner"
@@ -366,7 +366,7 @@
       "type": "recall",
       "id": "dedup-pairs-not-corruption",
       "question": "are near-duplicate pairs with an invalidated row corruption",
-      "uri": "/dedup-lifecycle.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
       "needles": [
         "invalid",
         "lifecycle"
@@ -376,7 +376,7 @@
       "type": "recall",
       "id": "qwen-degenerates",
       "question": "why qwen2.5 1.5b degenerates on the giant transcripts",
-      "uri": "/extraction-model.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "deepseek",
         "schema"
@@ -386,7 +386,7 @@
       "type": "recall",
       "id": "judge-secrets-durable",
       "question": "where do the judge's secrets live after a deploy that rewrites the plist",
-      "uri": "/config-durability.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
         "file",
         "environment"
@@ -396,7 +396,7 @@
       "type": "recall",
       "id": "giants-repetition-pattern",
       "question": "what to do when the model repeats the same sentence until it fills the cap",
-      "uri": "/quarantine.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
       "needles": [
         "quarantine"
       ]
@@ -405,7 +405,7 @@
       "type": "recall",
       "id": "queue-attempts-mechanics",
       "question": "how does the queue decide which turns are pending and how many times they are retried",
-      "uri": "/worker-queue.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
       "needles": [
         "attempt",
         "pending"
