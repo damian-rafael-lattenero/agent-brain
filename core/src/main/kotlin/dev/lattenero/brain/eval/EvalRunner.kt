@@ -8,6 +8,7 @@ import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
 import dev.lattenero.brain.rag.Hit
 import dev.lattenero.brain.rag.QueryRequest
+import dev.lattenero.brain.rag.RetrievalTrace
 import kap.Kap
 import kap.Resource
 import kap.bracket
@@ -49,6 +50,8 @@ data class CaseResult(
     val supportRank: Int? = null,
     /** Recall: whether ANY returned hit contains a needle; null when the case declares none. */
     val supportedAtK: Boolean? = null,
+    /** Recall: where the expected evidence existed, fused and landed in the final order. */
+    val trace: RetrievalTrace? = null,
     val citedUris: List<String> = emptyList(),
     val answer: String? = null,
     val facts: Int = 0,
@@ -103,6 +106,8 @@ data class EvalOptions(
     val timeSource: TimeSource = TimeSource.Monotonic,
     val wallClock: () -> Instant = Instant::now,
     val rerank: Boolean = false,
+    /** The deterministic lane: no restatement, decomposition or reranker model call. */
+    val chatFree: Boolean = false,
 )
 
 /**
@@ -250,9 +255,16 @@ class EvalRunner(
     private suspend fun recallCases(brain: Brain): List<CaseResult> =
         suite.cases.filterIsInstance<RecallCase>().map { case ->
         val mark = options.timeSource.markNow()
-        val hits = brain.rag.query(
-            QueryRequest(case.question, k = RECALL_K, rerank = options.rerank, iterate = suite.iterate),
-        ).hits
+        val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
+        val execution = retrieval.execute(
+            QueryRequest(
+                case.question,
+                k = RECALL_K,
+                rerank = !options.chatFree && options.rerank,
+                iterate = !options.chatFree && suite.iterate,
+            ),
+        )
+        val hits = execution.response.hits
         val durationMs = mark.elapsedNow().inWholeMilliseconds
         val rank = hits.indexOfFirst { it.uri.endsWith(case.uri) }.let { if (it >= 0) it + 1 else null }
         val top = hits.firstOrNull()
@@ -278,8 +290,12 @@ class EvalRunner(
             supported = supported,
             supportRank = supportRank,
             supportedAtK = supportedAtK,
+            trace = execution.trace,
             failure = if (rank == null) {
-                "expected ${case.uri} in the top $RECALL_K, top hit was ${top?.uri ?: "none"}"
+                val candidate = execution.trace.bestLegRank(case.uri)?.toString() ?: "absent"
+                val fusedRank = execution.trace.fusedRank(case.uri)?.toString() ?: "absent"
+                "expected ${case.uri} in the top $RECALL_K, top hit was ${top?.uri ?: "none"}; " +
+                    "candidate rank $candidate, fused rank $fusedRank"
             } else {
                 null
             },

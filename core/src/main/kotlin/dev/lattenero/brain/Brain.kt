@@ -90,6 +90,9 @@ class Brain private constructor(
      */
     val judgeChat: ChatProvider = ChatProviders.judge(config, chatHttpClient) ?: chat
     val rag: RagService = RagService(provider, ragStore, judgeChat)
+
+    /** The deterministic retrieval core: no expansion, decomposition or rerank model calls. */
+    val kernelRag: RagService = RagService(provider, ragStore)
     val tracer: CountingTracer = CountingTracer()
     val embedPipeline: EmbedPipeline = EmbedPipeline(
         provider = provider,

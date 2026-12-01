@@ -131,9 +131,12 @@ const val USAGE = """usage: agent-brain <command> [args]
   embed TEXT...      embed text(s) with the configured provider
   config             print the effective configuration (secrets redacted)
   eval [--suite NAME|PATH[,...]] [--gate G] [--matrix MODEL[@DIM],...] [--out DIR] [--strict]
+       [--rerank] [--kernel]
                      suites: recall-core (the default gate: 33 questions, gate 0.9),
                      extraction-core, grounded-citation, or a path to a suite file;
-                     --matrix runs the same suites on >=2 models into one comparative artifact
+                     --matrix runs the same suites on >=2 models into one comparative artifact;
+                     --rerank enables the listwise second stage; --kernel disables every
+                     probabilistic chat stage for deterministic-core measurement
   eval latest [--suite S] [--matrix] [--limit N] [--md]
                      the last persisted run(s) from eval_runs (also GET /eval/latest)
   usage-eval [--sample N]
@@ -372,6 +375,7 @@ private class EvalInvocation(
     val config: Config,
     val outDir: java.nio.file.Path,
     val rerank: Boolean = false,
+    val chatFree: Boolean = false,
 )
 
 /**
@@ -406,6 +410,7 @@ private fun parseEvalInvocation(args: List<String>): EvalInvocation {
         config = Config.load(),
         outDir = outDir,
         rerank = "--rerank" in args,
+        chatFree = "--kernel" in args,
     )
 }
 
@@ -416,7 +421,12 @@ private fun evalSuite(invocation: EvalInvocation): Int {
     val report = EvalRunner(
         invocation.config,
         suite,
-        EvalOptions(gate = gate, prices = invocation.prices, rerank = invocation.rerank),
+        EvalOptions(
+            gate = gate,
+            prices = invocation.prices,
+            rerank = invocation.rerank,
+            chatFree = invocation.chatFree,
+        ),
     ).run()
     val name = "eval-${stamp(report.startedAt)}"
     val markdown = EvalRunner.markdown(report)

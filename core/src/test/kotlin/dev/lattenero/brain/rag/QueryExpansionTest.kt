@@ -75,6 +75,8 @@ class QueryExpansionTest {
     @Test
     fun `with no restatement a foreign question stands as asked`() {
         val question = "qué es una mónada y para qué sirve"
-        assertThat(QueryExpansion.legs(question, null)).isEqualTo(QueryExpansion.Legs(question, emptyList()))
+        assertThat(QueryExpansion.legs(question, null)).isEqualTo(
+            QueryExpansion.Legs(question, emptyList(), listOf(QueryExpansion.LegRole.ORIGINAL)),
+        )
     }
 }

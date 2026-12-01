@@ -84,15 +84,23 @@ class RagService(
         null
     }
 
-    suspend fun query(request: QueryRequest): QueryResponse {
+    /** The public shape: callers that only serve a query do not pay for a trace they never read. */
+    suspend fun query(request: QueryRequest): QueryResponse = execute(request).response
+
+    /**
+     * The same retrieval with its stage trace. One pipeline, two views: the
+     * response is what the boundary serves, the trace is what eval uses to
+     * distinguish candidate absence from fusion or rerank loss.
+     */
+    suspend fun execute(request: QueryRequest): QueryExecution {
         val text = request.query.trim()
         if (text.isEmpty()) throw RagQueryException("query must not be empty")
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
-        val legs = QueryExpansion.legs(text, restate(text))
-        val fused = if (request.iterate) searchIterated(legs, text, request.k) else searchFused(legs, request.k)
-        val (hits, reranked) = if (request.rerank) rerank(text, fused) else fused to false
+        val queryLegs = QueryExpansion.legs(text, restate(text))
+        val fused = if (request.iterate) searchIterated(queryLegs, text, request.k) else searchFused(queryLegs, request.k)
+        val (hits, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
         val topSim = hits.firstOrNull()?.similarity
-        return QueryResponse(
+        val response = QueryResponse(
             query = text,
             embedModel = provider.model,
             hits = hits,
@@ -100,11 +108,23 @@ class RagService(
             reranked = reranked,
             topSimilarity = topSim,
             relevant = topSim != null && topSim >= CONFIDENCE_FLOOR,
-            searched = legs.primary,
+            searched = queryLegs.primary,
         )
+        val trace = RetrievalTrace(
+            legs = fused.legs,
+            fused = TracedHit.of(fused.hits),
+            rerankRequested = request.rerank,
+            reranked = reranked,
+            final = TracedHit.of(hits),
+        )
+        return QueryExecution(response, trace)
     }
 
     suspend fun stats(): RagStats = store.stats()
+
+    private data class LegHits(val role: QueryExpansion.LegRole, val text: String, val hits: List<Hit>)
+
+    private data class FusedStage(val hits: List<Hit>, val legs: List<LegTrace>)
 
     /**
      * The retrieval stage with its legs ([QueryExpansion.legs]): the primary
@@ -116,18 +136,19 @@ class RagService(
      * leg alone when nothing adds, retrieval never degrades because an
      * expansion could not run (each leg can only ADD recall).
      */
-    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): List<Hit> {
-        val text = legs.primary
-        val original = store.search(provider.embed(listOf(text)).single(), text, provider.model, k)
-        if (legs.extras.isEmpty()) return original
-        val ranked = mutableListOf(original.map { it.chunkId })
-        val byId = original.associateBy { it.chunkId }.toMutableMap()
-        for (extra in legs.extras) {
-            val hits = store.search(provider.embed(listOf(extra)).single(), extra, provider.model, k)
-            ranked.add(hits.map { it.chunkId })
-            hits.forEach { byId.putIfAbsent(it.chunkId, it) }
+    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): FusedStage {
+        val found = (listOf(legs.primary) + legs.extras).mapIndexed { index, text ->
+            val hits = store.search(provider.embed(listOf(text)).single(), text, provider.model, k)
+            LegHits(legs.roleAt(index), text, hits)
         }
-        return Rrf.fuse(ranked).mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }.take(k)
+        val byId = found.flatMap { it.hits }.distinctBy { it.chunkId }.associateBy { it.chunkId }
+        val fused = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId } })
+            .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
+            .take(k)
+        return FusedStage(
+            hits = fused,
+            legs = found.map { LegTrace(it.role, it.text, TracedHit.of(it.hits)) },
+        )
     }
 
     /** The English restatement, or null when there is nothing to add. Never throws. */
@@ -153,12 +174,10 @@ class RagService(
      * retrieval never breaks because the loop could not ask (the rerank's
      * law, restated for the loop).
      */
-    private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int): List<Hit> {
-        val fused = searchFused(legs, k)
+    private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int): FusedStage {
+        val base = searchFused(legs, k)
         val subQueries = decompose(text)
-        val ranked = mutableListOf(fused.map { it.chunkId })
-        val byId: MutableMap<Long, Hit> = fused.associateBy { it.chunkId }.toMutableMap()
-        for (sub in subQueries) {
+        val subLegs = subQueries.map { sub ->
             val hits = try {
                 store.search(provider.embed(listOf(sub)).single(), sub, provider.model, k)
             } catch (e: dev.lattenero.brain.embeddings.ProviderException) {
@@ -168,10 +187,17 @@ class RagService(
                 log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
             }
-            ranked.add(hits.map { it.chunkId })
-            hits.forEach { byId.putIfAbsent(it.chunkId, it) }
+            LegHits(QueryExpansion.LegRole.SUB_QUERY, sub, hits)
         }
-        return Rrf.fuse(ranked).mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }.take(k)
+        val byId = (base.hits + subLegs.flatMap { it.hits })
+            .distinctBy { it.chunkId }
+            .associateBy { it.chunkId }
+        val ranked = listOf(base.hits.map { it.chunkId }) + subLegs.map { leg -> leg.hits.map { it.chunkId } }
+        val fused = Rrf.fuse(ranked).mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }.take(k)
+        return FusedStage(
+            hits = fused,
+            legs = base.legs + subLegs.map { LegTrace(it.role, it.text, TracedHit.of(it.hits)) },
+        )
     }
 
     /** The independent sub-queries, or an empty list when there is nothing to add. Never throws. */

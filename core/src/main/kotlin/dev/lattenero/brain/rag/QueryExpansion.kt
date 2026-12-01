@@ -1,5 +1,6 @@
 package dev.lattenero.brain.rag
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -87,8 +88,24 @@ object QueryExpansion {
     private fun normalize(text: String): String =
         text.lowercase().replace(Regex("\\s+"), " ").trim().trimEnd('.', '?', '!')
 
-    /** What the store is searched with: the text of the first leg, and every leg added to it. */
-    data class Legs(val primary: String, val extras: List<String>)
+    /** Where one retrieval leg came from: the trace names it instead of guessing. */
+    @Serializable
+    enum class LegRole { ORIGINAL, RESTATEMENT, SYNONYM, SUB_QUERY }
+
+    /**
+     * What the store is searched with: the text of the first leg, every leg
+     * added to it, and the provenance of each leg in the same order (primary
+     * first). [roles] defaults to empty for the historical two-argument shape.
+     */
+    data class Legs(
+        val primary: String,
+        val extras: List<String>,
+        val roles: List<LegRole> = emptyList(),
+    ) {
+        fun roleAt(index: Int): LegRole = roles.getOrElse(index) {
+            if (index == 0) LegRole.ORIGINAL else LegRole.SYNONYM
+        }
+    }
 
     /**
      * The legs of a query under the English-input law (26/11). An English
@@ -101,8 +118,25 @@ object QueryExpansion {
      * translation could not run.
      */
     fun legs(text: String, restatement: String?): Legs {
+        val synonym = synonyms(text)
         val foreign = English.foreignQuestion(text)
-        if (!foreign || restatement == null) return Legs(text, listOfNotNull(restatement, synonyms(text)))
-        return Legs(restatement, listOfNotNull(synonyms(text)))
+        if (!foreign || restatement == null) {
+            val extras = listOfNotNull(restatement, synonym)
+            val roles = buildList {
+                add(LegRole.ORIGINAL)
+                if (restatement != null) add(LegRole.RESTATEMENT)
+                if (synonym != null) add(LegRole.SYNONYM)
+            }
+            return Legs(text, extras, roles)
+        }
+        val extras = listOfNotNull(synonym)
+        return Legs(
+            restatement,
+            extras,
+            buildList {
+                add(LegRole.RESTATEMENT)
+                if (synonym != null) add(LegRole.SYNONYM)
+            },
+        )
     }
 }
