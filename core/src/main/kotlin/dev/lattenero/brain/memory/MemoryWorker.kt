@@ -232,16 +232,30 @@ class MemoryWorker(
             val items = extraction.items
             val vectors = if (items.isEmpty()) emptyList() else embed.embedAll(items.map { it.second }).evalGraph()
             val rows = items.zip(vectors) { (kind, content), vector -> MemoryStore.MemoryRow(kind, content, vector) }
-            val report = store.insertAllDeduped(transcript, embed.model, rows)
+            val report = store.insertAllDeduped(
+                transcript,
+                embed.model,
+                rows,
+                MemoryStore.DuplicatePolicy.JUDGE,
+            )
             store.markProcessed(turn.eventId)
-            // The verdict-driven second stage: the turn is already marked, so a
-            // skipped verdict (chat outage — the reconciler never throws) loses
-            // nothing; the next similar landing re-proposes the pair.
-            val reconciled = reconciler
-                ?.reconcileInserted(report.insertedIds, embed.model, params.halfLifeDays)
-                ?.changes
-                ?: 0
-            StoredTurn(report, reconciled)
+            // The verdict-driven second stage: every unresolved row (this turn
+            // and any earlier chat outage) is judged against the full semantic
+            // band. The turn is already marked, so a skipped verdict loses
+            // nothing — the row stays pending and the next cycle retries it.
+            val reconciliation = reconciler?.reconcilePending(embed.model, params.halfLifeDays)
+            // A Same verdict absorbs the provisional row this turn inserted.
+            // Report it as merged (not as a surviving memory) and keep it out
+            // of the edge builder's input: the row no longer exists.
+            val absorbed = reconciliation?.pairs.orEmpty()
+                .filter { it.action == ReconcileAction.MergeIntoOld && it.newId in report.insertedIds }
+                .map { it.newId }
+            val finalReport = report.copy(
+                inserted = report.inserted - absorbed.size,
+                merged = report.merged + absorbed,
+                insertedIds = report.insertedIds.filterNot { it in absorbed },
+            )
+            StoredTurn(finalReport, reconciliation?.changes ?: 0)
         }
             .attempt()
             .map { settled ->
@@ -541,6 +555,7 @@ class MemoryService(
             .with { chatModel from extractor.model }
             .with { embedModel from provider.model }
             .with { edgesByKind from graph?.countByKind().orEmpty() }
+            .with { reconciliationsPending from store.countPendingReconciliations() }
             .evalGraph()
     }
 

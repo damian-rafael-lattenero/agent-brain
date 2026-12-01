@@ -46,16 +46,19 @@ data class MemoryStatus(
     val chatModel: String,
     val embedModel: String,
     val edgesByKind: Map<String, Long> = emptyMap(),
+    /** Live rows still waiting for their Same/Supersede/Distinct verdict. */
+    val reconciliationsPending: Long = 0,
 )
 
 /**
  * memories, memory_quarantine and the worker's bookkeeping columns on bus_events.
  *
- * Inserts are dedup-aware ([insertAllDeduped], [saveManual]): a new memory
- * whose embedding is cosine-similar to an existing row at or above
- * [MemoryDedup.SIMILARITY] is NOT inserted — the existing row is reinforced
- * (salience and last_accessed, the decay system's own fields) and its
- * identity returned. The comparison spans ALL kinds and ALL sessions (the
+ * The worker's inserts use [DuplicatePolicy.JUDGE]: a near-duplicate is
+ * inserted provisionally and left pending for the verdict pass, because a
+ * high-similarity status flip ("in progress" vs "complete") must be judged,
+ * not absorbed into the stale row. Legacy callers may still request
+ * [DuplicatePolicy.MERGE]; [saveManual] keeps the historical dedup for an
+ * explicit manual save. The comparison spans ALL kinds and ALL sessions (the
  * measured duplicates cross kinds, `scripts/memory-dedup-evidence.sql`),
  * filtered by embed_model: cosine across embedding models is meaningless
  * (ADR-004). The store is small, so the exact per-insert scan is fine.
@@ -73,6 +76,15 @@ class MemoryStore(private val db: Database) {
      * edge builder walks exactly these).
      */
     data class InsertReport(val inserted: Int, val merged: List<Long>, val insertedIds: List<Long> = emptyList())
+
+    /**
+     * How a near-duplicate landing is treated. [MERGE] keeps the historical
+     * insert-time dedup for callers that want it; [JUDGE] inserts the candidate
+     * provisionally so the verdict pass can decide Same/Supersede/Distinct —
+     * the worker path uses JUDGE so a high-similarity contradiction is never
+     * absorbed into the stale claim before a judge sees it.
+     */
+    enum class DuplicatePolicy { MERGE, JUDGE }
 
     /**
      * One candidate a verdict pass (reconcile, dream) may judge: the row's
@@ -131,9 +143,8 @@ class MemoryStore(private val db: Database) {
     /** The raw insert: exactly these rows, ON CONFLICT DO NOTHING, no dedup. */
     suspend fun insertAll(transcript: Transcript, embedModel: String, rows: List<MemoryRow>): Int = db.withDriver { brainDb ->
         if (rows.isEmpty()) return@withDriver 0
-        var landed = 0
-        for (row in rows) {
-            landed += brainDb.memoriesQueries.insertMemoryNoReturn(
+        rows.fold(0) { landed, row ->
+            val id = brainDb.memoriesQueries.insertMemory(
                 transcript.sessionId,
                 transcript.turnId,
                 row.kind,
@@ -141,23 +152,33 @@ class MemoryStore(private val db: Database) {
                 embedModel,
                 row.embedding.toVectorText(),
                 transcript.eventId,
-            ).value.toInt()
+            ).executeAsOneOrNull()
+            if (id == null) {
+                landed
+            } else {
+                // This path is a direct write, not a provisional candidate.
+                brainDb.memoriesQueries.markReconciled(id)
+                landed + 1
+            }
         }
-        landed
     }
 
     /**
      * The dedup-aware insert (one transaction per turn): per row, in order —
      * an exact replay of the same (event, kind, content) is absorbed silently
      * (a crash between insert and mark re-runs the turn; that is idempotence,
-     * never a salience bump); a row cosine-similar to an existing row at or
-     * above [MemoryDedup.SIMILARITY] reinforces the OLDEST such row instead of
-     * landing (the same rule the backfill clusters with, so running the
-     * backfill after insert-time dedup is a no-op); anything else is inserted.
-     * Rows of one extraction see each other: a summary that restates this
-     * turn's fact merges into it.
+     * never a salience bump). A near-duplicate is either reinforced (MERGE) or
+     * landed provisionally (JUDGE); the JUDGE path is what lets the reconciler
+     * see a contradiction at cosine 0.94 instead of losing it inside the old
+     * row. Rows of one extraction see each other, so a summary that restates
+     * this turn's fact is judged by the same rule.
      */
-    suspend fun insertAllDeduped(transcript: Transcript, embedModel: String, rows: List<MemoryRow>): InsertReport {
+    suspend fun insertAllDeduped(
+        transcript: Transcript,
+        embedModel: String,
+        rows: List<MemoryRow>,
+        policy: DuplicatePolicy = DuplicatePolicy.MERGE,
+    ): InsertReport {
         if (rows.isEmpty()) return InsertReport(0, emptyList())
         return db.withDriver { brainDb ->
             val merged = mutableListOf<Long>()
@@ -172,11 +193,11 @@ class MemoryStore(private val db: Database) {
                             row.embedding.toVectorText(),
                             MemoryDedup.SIMILARITY,
                         ).executeAsOneOrNull()
-                        if (duplicate != null) {
+                        if (duplicate != null && policy == DuplicatePolicy.MERGE) {
                             brainDb.memoriesQueries.reinforceOne(REINFORCE_STEP, duplicate)
                             merged += duplicate
                         } else {
-                            insertedIds += brainDb.memoriesQueries.insertMemory(
+                            val id = brainDb.memoriesQueries.insertMemory(
                                 transcript.sessionId,
                                 transcript.turnId,
                                 row.kind,
@@ -185,6 +206,10 @@ class MemoryStore(private val db: Database) {
                                 row.embedding.toVectorText(),
                                 transcript.eventId,
                             ).executeAsOne()
+                            // MERGE has already made the dedup decision; only
+                            // JUDGE leaves the row pending for the verdict pass.
+                            if (policy == DuplicatePolicy.MERGE) brainDb.memoriesQueries.markReconciled(id)
+                            insertedIds += id
                         }
                     }
                 }
@@ -203,7 +228,11 @@ class MemoryStore(private val db: Database) {
             db.withDriver { brainDb -> brainDb.memoriesQueries.reinforceOne(REINFORCE_STEP, duplicate) }
             return duplicate
         }
-        return saveRaw(MemoryRow(kind, content, embedding), embedModel, sessionId)
+        val saved = saveRaw(MemoryRow(kind, content, embedding), embedModel, sessionId)
+        // The manual path made its dedup decision above; the row is not a
+        // provisional worker candidate.
+        db.withDriver { brainDb -> brainDb.memoriesQueries.markReconciled(saved) }
+        return saved
     }
 
     /**
@@ -293,12 +322,12 @@ class MemoryStore(private val db: Database) {
     }
 
     /**
-     * The nearest neighbor of [embedding] that dedup did NOT merge — cosine
-     * in the band (its high edge reads [MemoryDedup.SIMILARITY], so the band
-     * ends exactly where dedup takes over), same embed model, never the row
-     * itself, never an invalidated row (dead claims are not verdict inputs)
-     * and never a forgotten one (B3: archived rows are not reconcile/dream
-     * inputs). Nearest first — the ONE candidate a reconcile verdict sees.
+     * The nearest live neighbor in the reconcile band — same embed model,
+     * never the row itself, never an invalidated row (dead claims are not
+     * verdict inputs) and never a forgotten one (B3: archived rows are not
+     * reconcile/dream inputs). The band now reaches above cosine 1.0, so the
+     * verdict pass owns the old dedup range too. Nearest first — the ONE
+     * candidate a reconcile verdict sees.
      */
     suspend fun nearestNeighbor(
         embedding: FloatArray,
@@ -377,6 +406,26 @@ class MemoryStore(private val db: Database) {
 
     suspend fun bumpAttempts(eventId: String) {
         db.withDriver { it.busEventsQueries.bumpAttempts(eventId) }
+    }
+
+    /** The live rows whose verdict has not settled yet: the reconciler's durable queue. */
+    suspend fun pendingReconciliations(limit: Int, maxAttempts: Int): List<Long> = db.withDriver { brainDb ->
+        brainDb.memoriesQueries.pendingReconciliations(maxAttempts, limit.toLong()).executeAsList()
+    }
+
+    /** Unresolved rows, including those past the attempt cap — the visible backlog. */
+    suspend fun countPendingReconciliations(): Long = db.withDriver { brainDb ->
+        brainDb.memoriesQueries.countPendingReconciliations().executeAsOne()
+    }
+
+    /** The pair is settled (judged, merged, invalidated, or no candidate existed). */
+    suspend fun markReconciled(id: Long) {
+        db.withDriver { brainDb -> brainDb.memoriesQueries.markReconciled(id) }
+    }
+
+    /** A skipped verdict is a real attempt: the row waits for a later pass. */
+    suspend fun bumpReconcileAttempt(id: Long) {
+        db.withDriver { brainDb -> brainDb.memoriesQueries.bumpReconcileAttempt(id) }
     }
 
     suspend fun quarantine(transcript: Transcript?, eventId: String, reason: String, raw: String) {

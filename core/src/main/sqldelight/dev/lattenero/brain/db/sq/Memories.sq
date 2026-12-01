@@ -20,7 +20,9 @@ CREATE TABLE memories (
   -- and the insert below must be allowed to omit it.
   content_tsv TEXT,
   invalid_at TIMESTAMPTZ,
-  translated_at TIMESTAMPTZ
+  translated_at TIMESTAMPTZ,
+  reconciled_at TIMESTAMPTZ,
+  reconcile_attempts INT NOT NULL DEFAULT 0
 );
 
 -- The quarantine table only backs quarantine reads/writes.
@@ -224,10 +226,33 @@ quarantineInsert:
 INSERT INTO memory_quarantine (turn_id, reason, raw, event_id, session_id)
 VALUES (:turnId, :reason, :raw, :eventId, :sessionId);
 
+-- The durable reconciliation queue: live rows that no verdict has settled yet,
+-- oldest first, bounded by an attempt cap so an outage cannot burn the model
+-- forever. An exhausted row stays visible (reconciled_at is still null) and
+-- stops spending calls.
+pendingReconciliations:
+SELECT id FROM memories
+WHERE invalid_at IS NULL AND reconciled_at IS NULL AND reconcile_attempts < :maxAttempts
+ORDER BY created_at, id
+LIMIT :lim;
+
+countPendingReconciliations:
+SELECT count(*) AS n FROM memories
+WHERE invalid_at IS NULL AND reconciled_at IS NULL;
+
+markReconciled:
+UPDATE memories SET reconciled_at = now()
+WHERE id = :id AND reconciled_at IS NULL;
+
+bumpReconcileAttempt:
+UPDATE memories SET reconcile_attempts = reconcile_attempts + 1
+WHERE id = :id AND reconciled_at IS NULL;
+
 -- M3 retrieval laws. nearestNeighbor: the ONE candidate a reconcile verdict
--- sees — cosine in the band (high edge reads MemoryDedup.SIMILARITY so the
--- band ends exactly where dedup takes over), same embed model, never self,
--- never invalidated, never forgotten (B3).
+-- sees — cosine in the full semantic band [BAND_LOW, BAND_HIGH), same embed
+-- model, never self, never invalidated, never forgotten (B3). The high edge is
+-- now above 1.0 because the verdict, not insert-time dedup, owns the top of
+-- the band.
 nearestNeighbor:
 WITH params AS (SELECT :halfLife::int AS half_life, :forgetFloor::float8 AS forget_floor),
      q AS (SELECT :qv::vector AS v)
@@ -254,21 +279,24 @@ SELECT embedding::text AS embedding_text FROM memories WHERE id = :id;
 isInvalidated:
 SELECT invalid_at IS NOT NULL AS invalidated FROM memories WHERE id = :id;
 
--- Every row the dedup backfill reads, oldest first — invalidated rows
--- excluded (a live claim must never be absorbed by a dead one).
+-- Every row the dedup backfill reads, oldest first — invalidated rows and
+-- rows still awaiting their verdict are excluded: a live claim must never be
+-- absorbed by a dead one, and an unresolved pair is not a merge candidate.
 dedupRows:
 SELECT id, kind, content, embed_model, salience, created_at, embedding::text AS embedding_text
-FROM memories WHERE invalid_at IS NULL ORDER BY created_at, id;
+FROM memories WHERE invalid_at IS NULL AND reconciled_at IS NOT NULL ORDER BY created_at, id;
 
 -- Every COOLING row the dream pass reads, oldest first — B3's law as ONE SQL
 -- classification (life-weight in [forget_floor, cooling_floor)), the SAME
 -- expression the status buckets count with. Invalidated rows are not dream
--- inputs; neither are forgotten (ARCHIVED) ones.
+-- inputs; neither are forgotten (ARCHIVED) ones nor rows still awaiting their
+-- own verdict.
 dreamRows:
 WITH params AS (SELECT :halfLife::int AS half_life, :coolingFloor::float8 AS cooling_floor, :forgetFloor::float8 AS forget_floor)
 SELECT m.id, m.kind, m.content, m.embed_model, m.salience, m.created_at, m.embedding::text AS embedding_text
 FROM memories m, params p
 WHERE m.invalid_at IS NULL
+  AND m.reconciled_at IS NOT NULL
   AND (m.salience * power(2.0, -extract(epoch FROM (now() - COALESCE(m.last_accessed, m.created_at))) / (86400.0 * p.half_life))) >= p.forget_floor
   AND (m.salience * power(2.0, -extract(epoch FROM (now() - COALESCE(m.last_accessed, m.created_at))) / (86400.0 * p.half_life))) < p.cooling_floor
 ORDER BY m.created_at, m.id

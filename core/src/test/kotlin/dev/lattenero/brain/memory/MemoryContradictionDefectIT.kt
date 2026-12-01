@@ -2,6 +2,7 @@ package dev.lattenero.brain.memory
 
 import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
+import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.db.Migrator
@@ -9,37 +10,30 @@ import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.OllamaProvider
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * THE LATENT DEFECT, pinned with a measured number (the reconcile unit's
- * test-first proof): today's dedup ([MemoryDedup.SIMILARITY] = 0.90) fuses
- * statements that CONTRADICT each other when their embeddings land in or
- * near the merge band — and the survivor keeps the stale claim.
+ * The high-band contradiction regression, measured with the real local
+ * embedder (nomic-embed-text, 2026-11-15):
  *
- * Measured with the real local embedder (nomic-embed-text, 2026-11-15):
+ * - the NAIVE contradiction "The deploy is pending." vs "The deploy
+ *   completed today." measures ~0.81, below the merge threshold;
+ * - realistic STATUS-FLIP pairs share nearly all their tokens and land at or
+ *   above 0.90: failover in-progress/complete ~0.95, rollout
+ *   in-progress/finished ~0.94, migration will-run/ran ~0.94.
  *
- * - the NAIVE contradiction the defect was first suspected with — "The deploy
- *   is pending." vs "The deploy completed today." — measures ~0.81: BELOW the
- *   band, in the merely-related band. Naive antonyms do not fuse; the defect
- *   is band-dependent, not universal;
- * - realistic STATUS-FLIP pairs share nearly all their tokens and DO fuse:
- *   "The orders database failover is in progress." vs "The orders database
- *   failover is complete." measures ~0.95; "The rollout of the new search
- *   index is in progress." vs "... is finished." ~0.94; the tense flip "The
- *   migration will run on Saturday." vs "The migration ran on Saturday."
- *   ~0.94 — all at or above 0.90.
- *
- * The failure mode, executed against the REAL dedup path
- * ([MemoryStore.insertAllDeduped]) with real embeddings: the first claim
- * lands, the contradicting claim is ABSORBED into it (merged, not inserted),
- * and the store keeps the stale claim as the only retrievable truth. A later
- * reconcile pass (the Verdict machinery) is the fix this test motivates.
+ * The old worker merged that band before reconciliation, so the store kept
+ * the stale claim as its only truth. The JUDGE path inserts the update
+ * provisionally, the durable queue hands both rows to the existing verdict
+ * judge, and Supersede invalidates the old claim. This test is the red that
+ * the fix turns green; it is not a test of the old defect any more.
  */
 @Tag("integration")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -69,7 +63,7 @@ class MemoryContradictionDefectIT {
         client?.close()
     }
 
-    /** The real dedup path: two turns, one contradicting statement each. */
+    /** The worker's JUDGE path: two turns, one contradicting statement each. */
     private suspend fun insert(memory: String): MemoryStore.InsertReport {
         val vector = embedder.embed(listOf(memory)).single()
         val transcript = Transcript("e-$memory", "ses-defect", "turn-${memory.hashCode()}", "test", memory, "", emptyList())
@@ -77,7 +71,18 @@ class MemoryContradictionDefectIT {
             transcript,
             embedder.model,
             listOf(MemoryStore.MemoryRow(MemoryKind.FACT.wire, memory, vector)),
+            MemoryStore.DuplicatePolicy.JUDGE,
         )
+    }
+
+    private fun supersedeJudge(): VerdictJudge {
+        val chat = FakeChatProvider { _, _ ->
+            FakeChatProvider.json(
+                "verdict" to JsonPrimitive("supersede"),
+                "rationale" to JsonPrimitive("the newer status flip wins"),
+            )
+        }
+        return VerdictJudge(chat, 10.seconds)
     }
 
     private suspend fun contents(): List<String> = db.withConnection { conn ->
@@ -118,7 +123,7 @@ class MemoryContradictionDefectIT {
     }
 
     @Test
-    fun `dedup fuses the contradiction - the stale claim survives, the update never lands`() = runBlocking<Unit> {
+    fun `the contradiction reaches the verdict judge and the update wins`() = runBlocking<Unit> {
         val stale = "The orders database failover is in progress."
         val fresh = "The orders database failover is complete."
         val vectors = embedder.embed(listOf(stale, fresh))
@@ -131,20 +136,25 @@ class MemoryContradictionDefectIT {
         assertThat(first.inserted).isEqualTo(1)
         assertThat(first.merged).isEmpty()
 
-        // The contradicting update arrives — and the REAL dedup path absorbs it
-        // into the stale row instead of landing it.
+        // The contradicting update is NOT absorbed: it lands provisionally so
+        // the durable queue can put both claims in front of the judge.
         val second = insert(fresh)
-        assertThat(second.inserted)
-            .withFailMessage("the contradicting claim was inserted; cosine $measured is in the merge band")
-            .isZero()
-        assertThat(second.merged).hasSize(1)
+        assertThat(second.inserted).isEqualTo(1)
+        assertThat(second.merged).isEmpty()
+        assertThat(contents()).containsExactly(stale, fresh)
 
-        // The store now holds ONE claim — the STALE one. The update is gone.
-        assertThat(contents()).containsExactly(stale)
+        val report = MemoryReconciler(store, supersedeJudge())
+            .reconcilePending(embedder.model, halfLifeDays = 30)
+        assertThat(report.invalidated).isEqualTo(1)
+        assertThat(report.skipped).isZero()
 
-        // And retrieval surfaces the false claim as the only answer.
+        assertThat(store.isInvalidated(first.insertedIds.single())).isTrue()
+        assertThat(store.isInvalidated(second.insertedIds.single())).isFalse()
+
+        // Invalidation preserves the stale row as evidence, but retrieval
+        // surfaces only the new claim.
         val queryVector = embedder.embed(listOf("did the orders database failover complete?")).single()
         val hits = store.search(queryVector, "failover complete", embedder.model, k = 5, lifecycle = Lifecycle.Params(30))
-        assertThat(hits.map { it.content }).containsExactly(stale)
+        assertThat(hits.map { it.content }).containsExactly(fresh)
     }
 }

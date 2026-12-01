@@ -9,3 +9,4 @@
 0009_memory_translation.sql
 0010_corrections.sql
 0011_rag_query_log_source.sql
+0012_memory_reconcile.sql

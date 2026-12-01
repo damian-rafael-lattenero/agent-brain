@@ -62,9 +62,30 @@ class MemoryReconciler(private val store: MemoryStore, private val judge: Verdic
         }
 
     /**
+     * The durable queue: live rows whose verdict has not settled, oldest first.
+     * A skipped verdict increments the row's attempt counter and leaves it
+     * pending; a decided or candidate-free row is marked reconciled. The cap
+     * bounds model calls without hiding the backlog (the row stays visible and
+     * the status surface counts it).
+     */
+    suspend fun reconcilePending(
+        embedModel: String,
+        halfLifeDays: Int,
+        limit: Int = DEFAULT_PENDING_LIMIT,
+    ): ReconcileReport {
+        val pending = store.pendingReconciliations(limit, MAX_RECONCILE_ATTEMPTS)
+        return pending.fold(ReconcileReport()) { report, id ->
+            val pair = reconcileOne(id, embedModel, halfLifeDays)
+            if (pair == null) report else report.plus(pair)
+        }
+    }
+
+    /**
      * One new row: its ONE band candidate, its ONE verdict call, its ONE
      * state change. No stored embedding, no candidate in the band or missing
-     * row (a concurrent writer deleted it) — honestly no pair to report.
+     * row (a concurrent writer deleted it) is a settled row — mark it and
+     * move on. A skipped verdict is NOT settled: it increments the attempt
+     * and leaves the row pending for the next pass.
      */
     suspend fun reconcileOne(newId: Long, embedModel: String, halfLifeDays: Int): ReconciledPair? {
         val embedding = store.embeddingOf(newId)
@@ -72,15 +93,28 @@ class MemoryReconciler(private val store: MemoryStore, private val judge: Verdic
             store.nearestNeighbor(it, newId, embedModel, MemoryReconcile.band(halfLifeDays))
         }
         val newRow = candidate?.let { store.rowAsNeighbor(newId) }
-        if (candidate == null || newRow == null) return null
+        if (candidate == null || newRow == null) {
+            store.markReconciled(newId)
+            return null
+        }
         val (old, new) = MemoryReconcile.order(candidate, newRow)
         return when (val attempt = judge.judge(old.content, new.content)) {
             is VerdictAttempt.Skipped -> {
+                store.bumpReconcileAttempt(newId)
                 log.info("verdict skipped for pair ({}, {}): {}", old.id, new.id, attempt.reason)
                 ReconciledPair.skipped(old, new, candidate.cosine)
             }
-            is VerdictAttempt.Decided -> apply(old, new, attempt, candidate.cosine)
+            is VerdictAttempt.Decided -> {
+                val pair = apply(old, new, attempt, candidate.cosine)
+                store.markReconciled(newId)
+                pair
+            }
         }
+    }
+
+    companion object {
+        const val DEFAULT_PENDING_LIMIT = 20
+        const val MAX_RECONCILE_ATTEMPTS = 5
     }
 
     /** The decision's effect on the rows — the ONLY place a verdict touches the store. */

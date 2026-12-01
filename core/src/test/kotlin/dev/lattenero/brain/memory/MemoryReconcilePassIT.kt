@@ -69,8 +69,13 @@ class MemoryReconcilePassIT {
         )
     }
 
+    /** Raw claims: both sides of the pair are pending verdict candidates, as in the worker path. */
     private suspend fun Fixture.plant(content: String, vector: FloatArray): Long =
-        store.saveManual(MemoryKind.FACT.wire, content, embedder.model, vector, "ses-reconcile")
+        store.saveRaw(
+            MemoryStore.MemoryRow(MemoryKind.FACT.wire, content, vector),
+            embedder.model,
+            sessionId = "ses-reconcile",
+        )
 
     /** The row's (invalidated, salience) — the pass must only ever touch the first. */
     private suspend fun Fixture.rowState(id: Long): Pair<Boolean, Double> = db.withConnection { conn ->
@@ -171,6 +176,31 @@ class MemoryReconcilePassIT {
             assertThat(f.rowState(oldId).first).isFalse() // nothing invalidated
             assertThat(f.rowState(oldId).second).isCloseTo(oldSalienceBefore, within(1e-9)) // nothing reinforced
             assertThat(f.aliveIds()).containsExactlyInAnyOrder(oldId, newId) // nothing deleted
+            // A skipped verdict is durable: the row stays pending for a later pass.
+            assertThat(f.store.pendingReconciliations(limit = 10, maxAttempts = 5)).contains(newId)
+            assertThat(f.store.countPendingReconciliations()).isGreaterThanOrEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `a pending verdict heals on the next pass after the chat returns`() = runBlocking<Unit> {
+        TestEnv.needPostgres()
+        fixture("rec_heal").use { f ->
+            val (oldVector, newVector) = pairVectors(0.85)
+            val oldId = f.plant(oldClaim, oldVector)
+            val newId = f.plant(newClaim, newVector)
+
+            val down = VerdictJudge(FakeChatProvider { _, _ -> throw IllegalStateException("ollama is down") }, 10.seconds)
+            assertThat(MemoryReconciler(f.store, down).reconcileInserted(listOf(newId), embedder.model, 30).skipped)
+                .isEqualTo(1)
+            assertThat(f.store.pendingReconciliations(limit = 10, maxAttempts = 5)).contains(newId)
+
+            val up = VerdictJudge(scriptedChat(oldClaim, "supersede"), 10.seconds)
+            val healed = MemoryReconciler(f.store, up).reconcilePending(embedder.model, halfLifeDays = 30)
+
+            assertThat(healed.invalidated).isEqualTo(1)
+            assertThat(f.rowState(oldId).first).isTrue()
+            assertThat(f.store.pendingReconciliations(limit = 10, maxAttempts = 5)).doesNotContain(newId)
         }
     }
 

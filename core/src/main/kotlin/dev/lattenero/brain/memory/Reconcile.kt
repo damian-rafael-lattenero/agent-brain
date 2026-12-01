@@ -7,26 +7,27 @@ import kotlinx.serialization.Serializable
  * ordering, all total functions of values; the passes (worker reconcile,
  * dream) are the effects around them.
  *
- * The BAND: after insert-time dedup, a new memory's nearest neighbor that
- * dedup did NOT merge sits at a cosine in [BAND_LOW, BAND_HIGH) — BAND_HIGH
- * reads [MemoryDedup.SIMILARITY] (at or above it, dedup already merged), so
- * the two thresholds can never drift apart. Inside the band the embeddings
- * alone cannot say "same" or "contradicting" (the measured evidence: true
- * duplicates start at 0.9123, merely-related pairs end at 0.8789 — the band
- * is the gray zone), which is exactly why a verdict call decides there.
+ * The BAND: every new memory's nearest live neighbor at a cosine in
+ * [BAND_LOW, BAND_HIGH) is a verdict candidate. The high edge is now ABOVE
+ * 1.0 because insert-time dedup no longer consumes the top of the band: a
+ * status flip measured at 0.94 was being merged into the stale claim before
+ * the judge could see it. Inside the band the embeddings alone cannot say
+ * "same" or "contradicting" (the measured evidence: true duplicates start at
+ * 0.9123, merely-related pairs end at 0.8789), which is exactly why a verdict
+ * call decides — including the former dedup range.
  */
 object MemoryReconcile {
     /** The band's low edge: below it, related-but-distinct claims are left alone. */
     const val BAND_LOW: Double = 0.80
 
-    /** The band's high edge: the dedup constant itself — dedup owns everything at or above it. */
-    val BAND_HIGH: Double = MemoryDedup.SIMILARITY
+    /** The band's high edge: above 1.0 so cosine 1.0 itself is judged, not merged. */
+    const val BAND_HIGH: Double = 1.0 + 1e-9
 
     /** The band as the store's query takes it, with the caller's forgetting half-life. */
     fun band(halfLifeDays: Int): MemoryStore.NeighborBand =
         MemoryStore.NeighborBand(BAND_LOW, BAND_HIGH, halfLifeDays)
 
-    /** The band membership test: high edge EXCLUSIVE (dedup owns that side). */
+    /** The band membership test: high edge EXCLUSIVE, but far above the cosine maximum. */
     fun bandContains(cosine: Double): Boolean = cosine >= BAND_LOW && cosine < BAND_HIGH
 
     /**

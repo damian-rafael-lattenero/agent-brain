@@ -23,9 +23,10 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The worker's honest outcome end-to-end (ADR-008 quality fix): two real
  * turns on the bus, a scripted chat that restates one memory verbatim, the
- * hash embedder making the restatement cosine 1.0. The second turn must NOT
- * add a new row for it: the stored memory is reinforced and the report says
- * merged, not memories. Distinct extractions still land (below threshold).
+ * hash embedder making the restatement cosine 1.0. The JUDGE insert path
+ * lands the restatement provisionally, the scripted verdict says Same, and
+ * the reconciler absorbs it: the stored memory is reinforced and the report
+ * says merged, not memories. Distinct extractions still land untouched.
  */
 @Tag("integration")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -59,7 +60,19 @@ class MemoryWorkerDedupIT {
 
     private fun worker(f: Fixture, chat: FakeChatProvider): MemoryWorker {
         val extractor = MemoryExtractor(chat, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes))
-        return MemoryWorker(f.store, extractor, EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes)))
+        val verdictChat = FakeChatProvider { _, _ ->
+            FakeChatProvider.json(
+                "verdict" to JsonPrimitive("same"),
+                "rationale" to JsonPrimitive("the hash embedder makes the restatement identical"),
+            )
+        }
+        val reconciler = MemoryReconciler(f.store, VerdictJudge(verdictChat, 10.seconds))
+        return MemoryWorker(
+            f.store,
+            extractor,
+            EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes)),
+            reconciler = reconciler,
+        )
     }
 
     private suspend fun plantTurn(f: Fixture, eventId: String, sid: String, turn: String, prompt: String, reply: String) {
