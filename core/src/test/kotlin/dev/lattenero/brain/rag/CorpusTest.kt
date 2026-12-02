@@ -118,6 +118,7 @@ class CorpusTest {
         write("bot/app/src/test/kotlin/LockTest.kt")
         write("bot/app/src/jvmTest/kotlin/MultiplatformTest.kt")
         write("bot/app/src/commonTest/kotlin/SharedTest.kt")
+        write("bot/app/src/nativeTest/kotlin/NativeTest.kt")
         write("bot/app/src/testFixtures/kotlin/Fixture.kt")
         write("bot/.worktrees/agent-x/src/Feature.kt")
         write("bot/.nu-orphans-archive/old.nu")

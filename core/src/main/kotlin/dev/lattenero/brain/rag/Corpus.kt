@@ -143,7 +143,9 @@ class Corpus(
          */
         val REPO_PRUNED_PATH_PARTS = listOf(
             "/src/test/", "/src/jvmTest/", "/src/commonTest/", "/src/testFixtures/",
-            "/src/integrationTest/", "/src/androidTest/",
+            "/src/integrationTest/", "/src/androidTest/", "/src/nativeTest/", "/src/jsTest/",
+            "/src/wasmJsTest/", "/src/iosTest/", "/src/macosTest/", "/src/linuxTest/",
+            "/src/mingwTest/", "/src/appleTest/",
             "/eval/corpus/", "/distractor", "/.zcode/", "/evals/", "/tests/",
             "/.worktrees/", "/.nu-orphans-archive/",
         )
