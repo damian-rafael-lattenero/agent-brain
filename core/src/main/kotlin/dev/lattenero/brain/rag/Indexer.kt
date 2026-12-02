@@ -5,6 +5,8 @@ import kap.KapTypeSafe
 import kap.andThen
 import kap.evalGraph
 import kap.map
+import kap.peek
+import kap.recoverWith
 import kap.traced
 import kap.traverseSettled
 import kotlinx.serialization.Serializable
@@ -12,6 +14,20 @@ import org.slf4j.LoggerFactory
 import kotlin.time.TimeSource
 
 private val log = LoggerFactory.getLogger("agent-brain.index")
+
+/** One observable event per finished document; the index CLI's stdout follows these lines live. */
+private fun logOutcome(outcome: Indexer.Outcome) {
+    when (outcome) {
+        is Indexer.Outcome.Unchanged -> log.debug("index-unchanged uri={}", outcome.uri)
+        is Indexer.Outcome.Indexed -> log.info(
+            "index-complete uri={} chunks={} context={}",
+            outcome.uri,
+            outcome.chunks,
+            outcome.contextOrigin?.wire ?: "none",
+        )
+        is Indexer.Outcome.Empty -> log.warn("index-empty uri={}", outcome.uri)
+    }
+}
 
 @Serializable
 data class IndexFailure(val uri: String, val reason: String)
@@ -103,6 +119,11 @@ class Indexer(
                     is RagStore.Upsert.Changed -> indexChunks(doc, upsert.docId, reuseContext = false)
                 }
             }
+            .recoverWith { error ->
+                log.warn("index-failed uri={} reason={}", doc.uri, error.message ?: error::class.simpleName)
+                Kap.failed(error)
+            }
+            .peek { outcome -> logOutcome(outcome) }
 
     private fun indexChunks(doc: Corpus.Document, docId: Long, reuseContext: Boolean): Kap<Outcome> {
         val chunks = chunker.chunk(doc.title, doc.content)
