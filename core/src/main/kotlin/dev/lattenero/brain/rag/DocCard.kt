@@ -11,8 +11,8 @@ data class DocCard(val text: String) {
         private const val MAX_OUTLINE_CHARS = 900
         private const val MAX_OPENING_CHARS = 1_000
 
-        fun from(title: String, content: String, chunker: Chunker = Chunker()): DocCard {
-            val sections = chunker.sections(title, content)
+        fun from(title: String, content: String, chunker: Chunker = Chunker(), markdown: Boolean = true): DocCard {
+            val sections = chunker.sections(title, content, markdown)
             val outline = sections.map { it.heading }.distinct().filter { it != title.trim() }
             val opening = sections.firstOrNull()?.text.orEmpty()
             val text = buildList {

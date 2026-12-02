@@ -33,8 +33,8 @@ class Chunker(
 
     internal data class Piece(val heading: String, val text: String)
 
-    fun chunk(title: String, text: String): List<Chunk> {
-        val pieces = sections(title, text).flatMap { split(it) }
+    fun chunk(title: String, text: String, markdown: Boolean = true): List<Chunk> {
+        val pieces = sections(title, text, markdown).flatMap { split(it) }
         if (pieces.isEmpty()) return emptyList()
         val chunks = ArrayList<Chunk>()
         var heading = pieces.first().heading
@@ -58,7 +58,11 @@ class Chunker(
         return chunks
     }
 
-    internal fun sections(title: String, text: String): List<Piece> {
+    internal fun sections(title: String, text: String, markdown: Boolean = true): List<Piece> {
+        if (!markdown) {
+            val body = text.trim()
+            return if (body.isEmpty()) emptyList() else listOf(Piece(title.trim(), body))
+        }
         val out = ArrayList<Piece>()
         val chain = ArrayDeque<String>()
         var heading = title.trim()
@@ -149,5 +153,19 @@ class Chunker(
         const val MIN_TARGET_CHARS = 200
         const val SEPARATOR = "\n\n"
         private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
+        private val MARKDOWN_EXTENSIONS = setOf("md", "markdown", "mdx")
+        private val MARKDOWN_NAMES = setOf("readme", "changelog")
+
+        /**
+         * `#` is a heading in Markdown and a comment in Python, Nushell and
+         * most shell-adjacent files. Treating comments as headings deleted the
+         * evidence lines from every code chunk (measured: the 12:33-storm
+         * comment never entered a chunk while the document owned it).
+         */
+        fun isMarkdown(name: String): Boolean {
+            val base = name.substringAfterLast('/').substringBefore('.').lowercase()
+            val extension = name.substringAfterLast('.', "").lowercase()
+            return extension in MARKDOWN_EXTENSIONS || (extension.isEmpty() && base in MARKDOWN_NAMES)
+        }
     }
 }

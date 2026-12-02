@@ -57,6 +57,25 @@ class ChunkerTest {
     }
 
     @Test
+    fun `a python comment stays in the chunk body`() {
+        val text = "def settled():\n    # 12:33 storm: keyed by position\n    key = stable()\n    return key"
+        val chunks = chunker.chunk("reasoning.py", text, markdown = false)
+        assertThat(chunks).hasSize(1)
+        assertThat(chunks[0].heading).isEqualTo("reasoning.py")
+        assertThat(chunks[0].content)
+            .contains("# 12:33 storm: keyed by position")
+            .contains("key = stable()")
+    }
+
+    @Test
+    fun `markdown classification is by extension, not by the presence of hashes`() {
+        assertThat(Chunker.isMarkdown("docs/README.md")).isTrue()
+        assertThat(Chunker.isMarkdown("README")).isTrue()
+        assertThat(Chunker.isMarkdown("src/reasoning.py")).isFalse()
+        assertThat(Chunker.isMarkdown("scripts/run.nu")).isFalse()
+    }
+
+    @Test
     fun `small sections are packed together up to the target`() {
         val text = (1..6).joinToString("\n") { "## S$it\nshort body $it" }
         val chunks = chunker.chunk("T", text)

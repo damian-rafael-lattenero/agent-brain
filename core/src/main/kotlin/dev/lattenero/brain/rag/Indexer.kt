@@ -126,13 +126,14 @@ class Indexer(
             .peek { outcome -> logOutcome(outcome) }
 
     private fun indexChunks(doc: Corpus.Document, docId: Long, reuseContext: Boolean): Kap<Outcome> {
-        val chunks = chunker.chunk(doc.title, doc.content)
+        val markdown = Chunker.isMarkdown(doc.uri)
+        val chunks = chunker.chunk(doc.title, doc.content, markdown)
         if (chunks.isEmpty()) {
             // Storing a document no query can ever reach is dead weight in the corpus.
             return Kap { store.deleteDocument(docId) }.traced(PHASE_STORE, tracer)
                 .map { Outcome.Empty(doc.uri) }
         }
-        val card = DocCard.from(doc.title, doc.content, chunker)
+        val card = DocCard.from(doc.title, doc.content, chunker, markdown)
         val cached: Kap<DocumentContext?> = if (reuseContext) {
             contextualizer?.let { c -> Kap { store.documentContext(docId, c.model) } } ?: Kap.of(null)
         } else {
