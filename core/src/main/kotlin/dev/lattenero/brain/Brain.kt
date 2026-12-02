@@ -2,6 +2,7 @@ package dev.lattenero.brain
 
 import dev.lattenero.brain.bus.BusPipeline
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.OllamaChatProvider
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import kap.Meter
@@ -34,6 +35,7 @@ import dev.lattenero.brain.eval.UsageEval
 import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.http.Readiness
 import dev.lattenero.brain.rag.CountingTracer
+import dev.lattenero.brain.rag.ChunkContextualizer
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.RagQueryLogger
@@ -109,11 +111,34 @@ class Brain private constructor(
             successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
         ),
     )
+
+    /** Opt-in contextual retrieval: one bounded local chat call per document, deterministic fallback on outage. */
+    val contextChat: ChatProvider = OllamaChatProvider(
+        client = chatHttpClient,
+        baseUrl = config.ollamaBaseUrl,
+        model = config.ragContextModel,
+        numPredict = ChunkContextualizer.MAX_OUTPUT_TOKENS,
+    )
+    val contextualizer: ChunkContextualizer? = if (config.ragContext) {
+        ChunkContextualizer(
+            chat = contextChat,
+            timeout = config.chatTimeoutS.seconds,
+            tracer = tracer,
+            breaker = CircuitBreaker(
+                maxFailures = config.embedBreakerFailures,
+                retryAfter = config.embedBreakerResetS.seconds,
+                successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            ),
+        )
+    } else {
+        null
+    }
     val indexer: Indexer = Indexer(
         store = ragStore,
         embed = embedPipeline,
         tracer = tracer,
         docConcurrency = config.indexDocConcurrency,
+        contextualizer = contextualizer,
     )
     val memoryStore: MemoryStore = MemoryStore(db)
 

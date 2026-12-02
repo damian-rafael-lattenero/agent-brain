@@ -64,6 +64,8 @@ class ConfigLawsTest {
         "bus_transport" to { c -> c.busTransport },
         "bus_poll_ms" to { c -> c.busPollMs },
         "index_doc_concurrency" to { c -> c.indexDocConcurrency },
+        "rag_context" to { c -> c.ragContext },
+        "rag_context_model" to { c -> c.ragContextModel },
         "embed_concurrency" to { c -> c.embedConcurrency },
         "embed_breaker_failures" to { c -> c.embedBreakerFailures },
         "embed_breaker_reset_s" to { c -> c.embedBreakerResetS },

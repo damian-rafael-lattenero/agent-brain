@@ -11,3 +11,4 @@
 0011_rag_query_log_source.sql
 0012_memory_reconcile.sql
 0013_document_cards.sql
+0014_contextual_chunks.sql

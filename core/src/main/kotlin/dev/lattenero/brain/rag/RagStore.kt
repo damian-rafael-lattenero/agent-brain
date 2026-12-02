@@ -36,7 +36,13 @@ data class RagStats(val documents: Long, val chunks: Long, val bySource: Map<Str
  * oranges. Every hit carries its citation: uri, title, heading, ordinal.
  */
 class RagStore(private val db: Database) {
-    data class ChunkRow(val ordinal: Int, val heading: String, val content: String, val embedding: FloatArray)
+    data class ChunkRow(
+        val ordinal: Int,
+        val heading: String,
+        val content: String,
+        val embedding: FloatArray,
+        val context: String? = null,
+    )
     data class DocumentCardRow(val text: String, val embedding: FloatArray)
 
     @KapTypeSafe
@@ -55,12 +61,13 @@ class RagStore(private val db: Database) {
         Upsert.Changed(id, inserted = existing == null)
     }
 
-    /** Replaces a document's chunks and optional card in one transaction. */
+    /** Replaces a document's chunks, card and contextual retrieval fields in one transaction. */
     suspend fun replaceChunks(
         docId: Long,
         embedModel: String,
         rows: List<ChunkRow>,
         card: DocumentCardRow? = null,
+        context: DocumentContext? = null,
     ): Int = db.withDriver { brainDb ->
         brainDb.transaction {
             brainDb.ragQueries.deleteChunksByDoc(docId)
@@ -70,6 +77,7 @@ class RagStore(private val db: Database) {
                     row.ordinal,
                     row.heading,
                     row.content,
+                    row.context,
                     embedModel,
                     row.embedding.toVectorText(),
                 )
@@ -80,6 +88,14 @@ class RagStore(private val db: Database) {
                     cardText = card.text,
                     embedModel = embedModel,
                     embedding = card.embedding.toVectorText(),
+                )
+            }
+            if (context != null) {
+                brainDb.ragQueries.updateDocumentContext(
+                    docId = docId,
+                    contextText = context.text,
+                    contextModel = context.model,
+                    contextOrigin = context.origin.wire,
                 )
             }
         }
@@ -132,6 +148,14 @@ class RagStore(private val db: Database) {
         .with { documents from searchDocumentCards(queryEmbedding, embedModel, DOCUMENT_LEG_DEPTH) }
         .evalGraph()
 
+    /** The stored context for a resumable forced reindex; null when absent or produced by another model. */
+    suspend fun documentContext(docId: Long, model: String): DocumentContext? = db.withDriver { brainDb ->
+        brainDb.ragQueries.existingDocumentContext(docId, model).executeAsOneOrNull()?.let { row ->
+            val origin = ContextOrigin.entries.firstOrNull { it.wire == row.context_origin } ?: ContextOrigin.FALLBACK
+            DocumentContext(row.context_text.orEmpty(), row.context_model.orEmpty(), origin)
+        }
+    }
+
     /** Each ranked card contributes its document's nearest chunk to the candidate pool. */
     suspend fun searchDocumentCards(
         queryEmbedding: FloatArray,
@@ -163,18 +187,14 @@ class RagStore(private val db: Database) {
 
     /** Three independent queries, three pooled connections, one typed graph. */
     suspend fun stats(): RagStats = kap(::RagStats)
-        .with { documents from countDocuments() }
-        .with { chunks from countChunks() }
-        .with { bySource from bySource() }
+        .with { documents from db.withDriver { it.ragQueries.countDocuments().executeAsOne() } }
+        .with { chunks from db.withDriver { it.ragQueries.countChunks().executeAsOne() } }
+        .with {
+            bySource from db.withDriver { brainDb ->
+                brainDb.ragQueries.documentsBySource().executeAsList().associate { it.source to it.n }
+            }
+        }
         .evalGraph()
-
-    private suspend fun countDocuments(): Long = db.withDriver { it.ragQueries.countDocuments().executeAsOne() }
-
-    private suspend fun countChunks(): Long = db.withDriver { it.ragQueries.countChunks().executeAsOne() }
-
-    private suspend fun bySource(): Map<String, Long> = db.withDriver { brainDb ->
-        brainDb.ragQueries.documentsBySource().executeAsList().associate { it.source to it.n }
-    }
 
     companion object {
         const val DEFAULT_K = 5
@@ -212,7 +232,7 @@ class RagStore(private val db: Database) {
               ) top
             ), fts AS (
               SELECT id, row_number() OVER (ORDER BY rank DESC, id) AS r FROM (
-                SELECT c.id, ts_rank_cd(c.content_tsv, p.tsq) AS rank
+                SELECT c.id, ts_rank_cd(c.indexed_tsv, p.tsq) AS rank
                 FROM chunks c, params p
                 WHERE c.embed_model = p.model AND c.content_tsv @@ p.tsq
                 ORDER BY rank DESC, c.id LIMIT (SELECT n FROM params)

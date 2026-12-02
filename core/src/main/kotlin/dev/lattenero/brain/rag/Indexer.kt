@@ -32,6 +32,10 @@ data class IndexReport(
     val durationMs: Long,
     val embedModel: String,
     val phases: Map<String, PhaseStat>,
+    val contextsGenerated: Int = 0,
+    val contextFallbacks: Int = 0,
+    val contextsReused: Int = 0,
+    val contextModel: String? = null,
 )
 
 /**
@@ -47,6 +51,7 @@ class Indexer(
     private val tracer: CountingTracer,
     private val chunker: Chunker = Chunker(),
     private val docConcurrency: Int = 2,
+    private val contextualizer: ChunkContextualizer? = null,
     // /tests/ is pruned everywhere (ADR-009's hygiene): a hub test file ranked
     // first on a QuickCheck question — test trees are for tests, not the corpus.
     private val corpus: Corpus = Corpus(prunedPathParts = listOf("/tests/")),
@@ -56,11 +61,20 @@ class Indexer(
         val uri: String
 
         data class Unchanged(override val uri: String) : Outcome
-        data class Indexed(override val uri: String, val chunks: Int, val batches: Int) : Outcome
+        data class Indexed(
+            override val uri: String,
+            val chunks: Int,
+            val batches: Int,
+            val contextOrigin: ContextOrigin? = null,
+            val contextReused: Boolean = false,
+        ) : Outcome
 
         /** A document that chunks to nothing (title-only or empty): the upsert is rolled back, never stored. */
         data class Empty(override val uri: String) : Outcome
     }
+
+    /** A context that either came from the durable cache or was computed in this run. */
+    private data class ContextSlot(val value: DocumentContext?, val reused: Boolean)
 
     /**
      * [force] re-embeds an unchanged document. It exists for an embedding
@@ -73,12 +87,16 @@ class Indexer(
             .andThen { upsert ->
                 when (upsert) {
                     is RagStore.Upsert.Unchanged ->
-                        if (force) indexChunks(doc, upsert.docId) else Kap.of(Outcome.Unchanged(doc.uri))
-                    is RagStore.Upsert.Changed -> indexChunks(doc, upsert.docId)
+                        if (force) {
+                            indexChunks(doc, upsert.docId, reuseContext = true)
+                        } else {
+                            Kap.of(Outcome.Unchanged(doc.uri))
+                        }
+                    is RagStore.Upsert.Changed -> indexChunks(doc, upsert.docId, reuseContext = false)
                 }
             }
 
-    private fun indexChunks(doc: Corpus.Document, docId: Long): Kap<Outcome> {
+    private fun indexChunks(doc: Corpus.Document, docId: Long, reuseContext: Boolean): Kap<Outcome> {
         val chunks = chunker.chunk(doc.title, doc.content)
         if (chunks.isEmpty()) {
             // Storing a document no query can ever reach is dead weight in the corpus.
@@ -86,22 +104,85 @@ class Indexer(
                 .map { Outcome.Empty(doc.uri) }
         }
         val card = DocCard.from(doc.title, doc.content, chunker)
-        val inputs = listOf(card.text) + chunks.map { it.content }
-        val batches = (inputs.size + embed.batchSize - 1) / embed.batchSize
-        return embed.embedAll(inputs.map { RagEmbeddingText.document(embed.model, it) })
-            .map { vectors ->
-                val rows = chunks.zip(vectors.drop(1)) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) }
-                rows to RagStore.DocumentCardRow(card.text, vectors.first())
+        val cached: Kap<DocumentContext?> = if (reuseContext) {
+            contextualizer?.let { c -> Kap { store.documentContext(docId, c.model) } } ?: Kap.of(null)
+        } else {
+            Kap.of(null)
+        }
+        val context: Kap<ContextSlot> = cached.andThen { stored ->
+            stored?.let { Kap.of(ContextSlot(it, reused = true)) }
+                ?: contextualizer?.generate(doc, card)?.map { ContextSlot(it, reused = false) }
+                ?: Kap.of(ContextSlot(null, reused = false))
+        }
+        return context.andThen { slot ->
+            val generated = slot.value
+            val representations = chunks.map { chunk ->
+                generated?.text?.let { "$it\n\n${chunk.content}" } ?: chunk.content
             }
-            .andThen { (rows, cardRow) ->
-                Kap { store.replaceChunks(docId, embed.model, rows, cardRow) }.traced(PHASE_STORE, tracer)
-            }
-            .map { Outcome.Indexed(doc.uri, chunks.size, batches) }
+            val inputs = listOf(card.text) + representations
+            val batches = (inputs.size + embed.batchSize - 1) / embed.batchSize
+            embed.embedAll(inputs.map { RagEmbeddingText.document(embed.model, it) })
+                .map { vectors ->
+                    val rows = chunks.zip(vectors.drop(1)) { chunk, vector ->
+                        RagStore.ChunkRow(chunk.ordinal, chunk.heading, chunk.content, vector, generated?.text)
+                    }
+                    rows to RagStore.DocumentCardRow(card.text, vectors.first())
+                }
+                .andThen { (rows, cardRow) ->
+                    Kap {
+                        store.replaceChunks(docId, embed.model, rows, cardRow, generated)
+                    }.traced(PHASE_STORE, tracer)
+                }
+                .map {
+                    Outcome.Indexed(
+                        doc.uri,
+                        chunks.size,
+                        batches,
+                        generated?.origin,
+                        contextReused = slot.reused,
+                    )
+                }
+        }
     }
 
     /** Indexing and pruning touch disjoint rows, so the typed builder runs them as two parallel phases. */
     @KapTypeSafe
     data class Run(val outcomes: List<Result<Outcome>>, val pruned: Int)
+
+    /** The immutable index receipt accumulated by one fold; no counter is mutable state. */
+    private data class Tally(
+        val indexed: Int = 0,
+        val unchanged: Int = 0,
+        val chunks: Int = 0,
+        val embedCalls: Int = 0,
+        val failed: List<IndexFailure> = emptyList(),
+        val skipped: List<String>,
+        val contextsGenerated: Int = 0,
+        val contextFallbacks: Int = 0,
+        val contextsReused: Int = 0,
+    ) {
+        fun with(outcome: Outcome): Tally = when (outcome) {
+            is Outcome.Unchanged -> copy(unchanged = unchanged + 1)
+            is Outcome.Empty -> copy(skipped = skipped + "${outcome.uri}: no chunks (title-only or empty)")
+            is Outcome.Indexed -> {
+                val embedded = copy(
+                    indexed = indexed + 1,
+                    chunks = chunks + outcome.chunks,
+                    embedCalls = embedCalls + outcome.batches,
+                    contextsReused = contextsReused + if (outcome.contextReused) 1 else 0,
+                )
+                when (outcome.contextOrigin) {
+                    ContextOrigin.GENERATED -> embedded.copy(
+                        contextsGenerated = contextsGenerated + if (outcome.contextReused) 0 else 1,
+                    )
+                    ContextOrigin.FALLBACK -> embedded.copy(
+                        contextFallbacks = contextFallbacks + if (outcome.contextReused) 0 else 1,
+                    )
+                    null -> embedded
+                }
+            }
+        }
+    }
 
     /** Indexes the documents; `pruneKept` maps a source glob to the uris that still exist under it. */
     suspend fun index(
@@ -116,46 +197,39 @@ class Indexer(
             .with { pruned from prune(pruneKept) }
             .evalGraph()
         val results = run.outcomes
-        var indexed = 0
-        var unchanged = 0
-        var chunks = 0
-        var embedCalls = 0
-        val failed = ArrayList<IndexFailure>()
-        val skippedAll = ArrayList<String>(skipped)
-        results.zip(documents).forEach { (result, doc) ->
+        val tally = results.zip(documents).fold(Tally(skipped = skipped)) { counts, (result, doc) ->
             result.fold(
-                onSuccess = { outcome ->
-                    when (outcome) {
-                        is Outcome.Unchanged -> unchanged += 1
-                        is Outcome.Indexed -> {
-                            indexed += 1
-                            chunks += outcome.chunks
-                            embedCalls += outcome.batches
-                        }
-                        is Outcome.Empty -> skippedAll += "${outcome.uri}: no chunks (title-only or empty)"
-                    }
-                },
+                onSuccess = { counts.with(it) },
                 onFailure = { error ->
                     log.warn("index failed for {}: {}: {}", doc.uri, error::class.simpleName, error.message)
-                    failed += IndexFailure(doc.uri, "${error::class.simpleName}: ${error.message}")
+                    counts.copy(
+                        failed = counts.failed + IndexFailure(
+                            doc.uri,
+                            "${error::class.simpleName}: ${error.message}",
+                        ),
+                    )
                 },
             )
         }
         return IndexReport(
             documents = documents.size,
-            indexed = indexed,
-            unchanged = unchanged,
-            failed = failed,
+            indexed = tally.indexed,
+            unchanged = tally.unchanged,
+            failed = tally.failed,
             pruned = run.pruned,
-            chunks = chunks,
-            embedCalls = embedCalls,
-            skipped = skippedAll,
+            chunks = tally.chunks,
+            embedCalls = tally.embedCalls,
+            skipped = tally.skipped,
             durationMs = mark.elapsedNow().inWholeMilliseconds,
             embedModel = embed.model,
             phases = tracer.phases.mapValues { (_, p) ->
                 val counters = p.snapshot()
                 PhaseStat(counters.count, counters.failures, counters.totalMillis)
             },
+            contextsGenerated = tally.contextsGenerated,
+            contextFallbacks = tally.contextFallbacks,
+            contextsReused = tally.contextsReused,
+            contextModel = contextualizer?.model,
         )
     }
 

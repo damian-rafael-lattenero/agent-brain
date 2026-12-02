@@ -16,7 +16,13 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** POST {base}/api/chat with `format` = the JSON schema (Ollama structured outputs), temperature 0, no streaming. */
-class OllamaChatProvider(private val client: HttpClient, baseUrl: String, override val model: String) : ChatProvider {
+class OllamaChatProvider(
+    private val client: HttpClient,
+    baseUrl: String,
+    override val model: String,
+    private val numPredict: Int = DEFAULT_NUM_PREDICT,
+    private val numCtx: Int = DEFAULT_NUM_CTX,
+) : ChatProvider {
     override val name = "ollama"
     private val baseUrl = baseUrl.trimEnd('/')
 
@@ -37,8 +43,6 @@ class OllamaChatProvider(private val client: HttpClient, baseUrl: String, overri
      *  cache at 8192 on a 1.5 B model is ~1 GB of unified memory). A cut from
      *  here on is visible as `done_reason: length` and the extractor
      *  quarantines it as truncated, not as bad JSON. */
-    private val numPredict = 2560
-    private val numCtx = 8192
 
     @Serializable
     private data class Message(val role: String, val content: String)
@@ -80,6 +84,11 @@ class OllamaChatProvider(private val client: HttpClient, baseUrl: String, overri
             parsed.eval_count,
             truncated = parsed.doneReason == "length",
         )
+    }
+
+    companion object {
+        const val DEFAULT_NUM_PREDICT = 2_560
+        const val DEFAULT_NUM_CTX = 8_192
     }
 }
 

@@ -55,7 +55,7 @@ class UsageSamplingIT {
         ).executeAsOne()
         brainDb.ragQueries.insertChunk(
             docId = doc, ordinal = 1, heading = "h1",
-            content = "chunk one about the mailbox timeout", embedModel = "nomic-test",
+            content = "chunk one about the mailbox timeout", contextText = null, embedModel = "nomic-test",
             embedding = "[1,0,0,0]",
         )
     }

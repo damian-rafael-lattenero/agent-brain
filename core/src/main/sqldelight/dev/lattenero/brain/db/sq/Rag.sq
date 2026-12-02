@@ -7,6 +7,9 @@ CREATE TABLE documents (
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   content_sha TEXT NOT NULL,
+  context_text TEXT,
+  context_model TEXT,
+  context_origin TEXT,
   card_text TEXT,
   card_embed_model TEXT,
   card_embedding TEXT,
@@ -21,7 +24,9 @@ CREATE TABLE chunks (
   ordinal INTEGER NOT NULL,
   heading TEXT NOT NULL DEFAULT '',
   content TEXT NOT NULL,
+  context_text TEXT,
   content_tsv TEXT,
+  indexed_tsv TEXT,
   embed_model TEXT NOT NULL,
   embedding TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -40,6 +45,10 @@ SELECT source, count(*) AS n FROM documents GROUP BY source ORDER BY source;
 existingDoc:
 SELECT id, content_sha FROM documents WHERE uri = :uri;
 
+existingDocumentContext:
+SELECT context_text, context_model, context_origin FROM documents
+WHERE id = :docId AND context_model = :model AND context_text IS NOT NULL;
+
 upsertDocument:
 INSERT INTO documents (source, uri, title, content, content_sha)
 VALUES (:source, :uri, :title, :content, :sha)
@@ -54,8 +63,13 @@ deleteDocument:
 DELETE FROM documents WHERE id = :docId RETURNING id;
 
 insertChunk:
-INSERT INTO chunks (doc_id, ordinal, heading, content, embed_model, embedding)
-VALUES (:docId, :ordinal, :heading, :content, :embedModel, :embedding::vector);
+INSERT INTO chunks (doc_id, ordinal, heading, content, context_text, embed_model, embedding)
+VALUES (:docId, :ordinal, :heading, :content, :contextText, :embedModel, :embedding::vector);
+
+updateDocumentContext:
+UPDATE documents
+SET context_text = :contextText, context_model = :contextModel, context_origin = :contextOrigin
+WHERE id = :docId;
 
 updateDocumentCard:
 UPDATE documents
@@ -87,9 +101,9 @@ WITH params AS (
   ) top
 ), fts AS (
   SELECT id, row_number() OVER (ORDER BY rank DESC, id) AS r FROM (
-    SELECT c.id, ts_rank_cd(c.content_tsv, p.tsq) AS rank
+    SELECT c.id, ts_rank_cd(c.indexed_tsv, p.tsq) AS rank
     FROM chunks c, params p
-    WHERE c.embed_model = p.model AND c.content_tsv @@ p.tsq
+    WHERE c.embed_model = p.model AND c.indexed_tsv @@ p.tsq
     ORDER BY rank DESC, c.id LIMIT (SELECT n FROM params)
   ) top
 ), fused AS (

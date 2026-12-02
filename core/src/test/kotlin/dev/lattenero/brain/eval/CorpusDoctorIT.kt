@@ -83,7 +83,7 @@ class CorpusDoctorIT {
         for (ordinal in 1..3) {
             brainDb.ragQueries.insertChunk(
                 docId = doc, ordinal = ordinal, heading = "h$ordinal",
-                content = "chunk $ordinal content about the corpus", embedModel = "nomic-test",
+                content = "chunk $ordinal content about the corpus", contextText = null, embedModel = "nomic-test",
                 embedding = "[1,0,0,0]",
             )
         }

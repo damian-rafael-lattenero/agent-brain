@@ -64,6 +64,8 @@ data class Config(
     val busTransport: String,
     val busPollMs: Int,
     val indexDocConcurrency: Int,
+    val ragContext: Boolean,
+    val ragContextModel: String,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -110,6 +112,8 @@ data class Config(
             put("group", kafkaGroup)
         }
         put("bus_poll_ms", busPollMs)
+        put("rag_context", ragContext)
+        put("rag_context_model", ragContextModel)
         put("bus_file", busFile.toString())
         put("corpus_file", corpusFile.toString())
     }
@@ -157,6 +161,8 @@ data class Config(
             "bus_transport" to "file",
     "bus_poll_ms" to 500,
     "index_doc_concurrency" to 2,
+    "rag_context" to false,
+    "rag_context_model" to "qwen2.5:3b",
     "embed_concurrency" to 2,
     "embed_breaker_failures" to 5,
     "embed_breaker_reset_s" to 30,
@@ -189,10 +195,7 @@ data class Config(
             // to the primary chat). The chat key rides the same relay: its own
             // env, else the judge key.
             fun secret(name: String): String = env[name]?.trim().takeUnless { it.isNullOrEmpty() }.orEmpty()
-            val judgeKey: String = secret("JUDGE_API_KEY").ifBlank {
-                val keyFile = base.resolve("judge-api-key")
-                if (Files.exists(keyFile)) Files.readString(keyFile).trim() else ""
-            }
+            val judgeKey: String = secret("JUDGE_API_KEY").ifBlank { judgeKeyFile(base) }
             return Config(
                 base = base,
                 configPath = configPath,
@@ -228,6 +231,8 @@ data class Config(
                 busTransport = validTransport(str("bus_transport")),
                 busPollMs = int("bus_poll_ms"),
                 indexDocConcurrency = int("index_doc_concurrency"),
+                ragContext = bool("rag_context"),
+                ragContextModel = str("rag_context_model"),
                 embedConcurrency = int("embed_concurrency"),
                 embedBreakerFailures = int("embed_breaker_failures"),
                 embedBreakerResetS = int("embed_breaker_reset_s"),
@@ -264,6 +269,12 @@ data class Config(
             is Boolean -> value.booleanOrNull ?: throw ConfigException("$name expects true or false in config.json, got $value")
             is Int -> value.intOrNull ?: throw ConfigException("$name expects an integer in config.json, got $value")
             else -> if (value.isString) value.content else throw ConfigException("$name expects a string in config.json, got $value")
+        }
+
+        /** The durable judge key file: a plist rewrite cannot lose what lives on disk. */
+        private fun judgeKeyFile(base: Path): String {
+            val keyFile = base.resolve("judge-api-key")
+            return if (Files.exists(keyFile)) Files.readString(keyFile).trim() else ""
         }
 
         private fun readFile(path: Path): Map<String, JsonPrimitive> {

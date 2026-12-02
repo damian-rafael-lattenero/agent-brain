@@ -59,7 +59,7 @@ class UsageEvalIT {
         for (ordinal in 1..3) {
             brainDb.ragQueries.insertChunk(
                 docId = doc, ordinal = ordinal, heading = "h$ordinal",
-                content = "chunk $ordinal content about usage eval", embedModel = "nomic-test",
+                content = "chunk $ordinal content about usage eval", contextText = null, embedModel = "nomic-test",
                 embedding = "[1,0,0,0]",
             )
         }
