@@ -80,6 +80,12 @@ class IndexerIT {
         assertThat(second.embedCalls).isZero
         assertThat(second.phases).doesNotContainKey(EmbedPipeline.PHASE_EMBED)
 
+        // A convention change re-embeds unchanged content on purpose.
+        val forced = indexer().indexGlobs(listOf(glob), force = true)
+        assertThat(forced.indexed).isEqualTo(3)
+        assertThat(forced.unchanged).isZero
+        assertThat(forced.embedCalls).isGreaterThanOrEqualTo(3)
+
         write("docs/kafka.md", "# Kafka\nConsumer groups rebalance partitions; idempotent consumers dedupe by key.\nNew paragraph about Redpanda.")
         val third = indexer().indexGlobs(listOf(glob))
         assertThat(third.indexed).isEqualTo(1)

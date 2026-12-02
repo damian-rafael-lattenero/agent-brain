@@ -62,38 +62,50 @@ class Indexer(
         data class Empty(override val uri: String) : Outcome
     }
 
-    fun indexDocument(doc: Corpus.Document): Kap<Outcome> =
+    /**
+     * [force] re-embeds an unchanged document. It exists for an embedding
+     * convention change (the nomic task prefixes): the content sha is the
+     * same, but the vectors must be rebuilt.
+     */
+    fun indexDocument(doc: Corpus.Document, force: Boolean = false): Kap<Outcome> =
         Kap { store.upsertDocument(doc.source, doc.uri, doc.title, doc.content, doc.sha) }
             .traced(PHASE_UPSERT, tracer)
             .andThen { upsert ->
                 when (upsert) {
-                    is RagStore.Upsert.Unchanged -> Kap.of(Outcome.Unchanged(doc.uri))
-                    is RagStore.Upsert.Changed -> {
-                        val chunks = chunker.chunk(doc.title, doc.content)
-                        if (chunks.isEmpty()) {
-                            // Storing a document no query can ever reach is dead weight in the corpus.
-                            Kap { store.deleteDocument(upsert.docId) }.traced(PHASE_STORE, tracer)
-                                .map { Outcome.Empty(doc.uri) }
-                        } else {
-                            val batches = (chunks.size + embed.batchSize - 1) / embed.batchSize
-                            embed.embedAll(chunks.map { it.content })
-                                .map { vectors -> chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) } }
-                                .andThen { rows -> Kap { store.replaceChunks(upsert.docId, embed.model, rows) }.traced(PHASE_STORE, tracer) }
-                                .map { Outcome.Indexed(doc.uri, chunks.size, batches) }
-                        }
-                    }
+                    is RagStore.Upsert.Unchanged ->
+                        if (force) indexChunks(doc, upsert.docId) else Kap.of(Outcome.Unchanged(doc.uri))
+                    is RagStore.Upsert.Changed -> indexChunks(doc, upsert.docId)
                 }
             }
+
+    private fun indexChunks(doc: Corpus.Document, docId: Long): Kap<Outcome> {
+        val chunks = chunker.chunk(doc.title, doc.content)
+        if (chunks.isEmpty()) {
+            // Storing a document no query can ever reach is dead weight in the corpus.
+            return Kap { store.deleteDocument(docId) }.traced(PHASE_STORE, tracer)
+                .map { Outcome.Empty(doc.uri) }
+        }
+        val batches = (chunks.size + embed.batchSize - 1) / embed.batchSize
+        return embed.embedAll(chunks.map { RagEmbeddingText.document(embed.model, it.content) })
+            .map { vectors -> chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) } }
+            .andThen { rows -> Kap { store.replaceChunks(docId, embed.model, rows) }.traced(PHASE_STORE, tracer) }
+            .map { Outcome.Indexed(doc.uri, chunks.size, batches) }
+    }
 
     /** Indexing and pruning touch disjoint rows, so the typed builder runs them as two parallel phases. */
     @KapTypeSafe
     data class Run(val outcomes: List<Result<Outcome>>, val pruned: Int)
 
     /** Indexes the documents; `pruneKept` maps a source glob to the uris that still exist under it. */
-    suspend fun index(documents: List<Corpus.Document>, skipped: List<String> = emptyList(), pruneKept: Map<String, List<String>> = emptyMap()): IndexReport {
+    suspend fun index(
+        documents: List<Corpus.Document>,
+        skipped: List<String> = emptyList(),
+        pruneKept: Map<String, List<String>> = emptyMap(),
+        force: Boolean = false,
+    ): IndexReport {
         val mark = TimeSource.Monotonic.markNow()
         val run = kap(::Run)
-            .with(IndexerRunKap.outcomes from documents.traverseSettled(docConcurrency) { indexDocument(it) })
+            .with(IndexerRunKap.outcomes from documents.traverseSettled(docConcurrency) { indexDocument(it, force) })
             .with { pruned from prune(pruneKept) }
             .evalGraph()
         val results = run.outcomes
@@ -140,10 +152,10 @@ class Indexer(
         )
     }
 
-    suspend fun indexGlobs(globs: List<String>): IndexReport {
+    suspend fun indexGlobs(globs: List<String>, force: Boolean = false): IndexReport {
         val scan = corpus.scan(globs)
         val kept = globs.associateWith { glob -> scan.documents.filter { it.source == glob }.map { it.uri } }
-        return index(scan.documents, scan.skipped, kept)
+        return index(scan.documents, scan.skipped, kept, force)
     }
 
     private suspend fun prune(pruneKept: Map<String, List<String>>): Int {

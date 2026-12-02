@@ -142,7 +142,8 @@ class RagService(
      */
     private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): FusedStage {
         val found = (listOf(legs.primary) + legs.extras).mapIndexed { index, text ->
-            val hits = store.search(provider.embed(listOf(text)).single(), text, provider.model, k)
+            val embedding = provider.embed(listOf(RagEmbeddingText.query(provider.model, text))).single()
+            val hits = store.search(embedding, text, provider.model, k)
             LegHits(legs.roleAt(index), text, hits)
         }
         val byId = found.flatMap { it.hits }.distinctBy { it.chunkId }.associateBy { it.chunkId }
@@ -183,7 +184,12 @@ class RagService(
         val subQueries = decompose(text)
         val subLegs = subQueries.map { sub ->
             val hits = try {
-                store.search(provider.embed(listOf(sub)).single(), sub, provider.model, k)
+                store.search(
+                    provider.embed(listOf(RagEmbeddingText.query(provider.model, sub))).single(),
+                    sub,
+                    provider.model,
+                    k,
+                )
             } catch (e: dev.lattenero.brain.embeddings.ProviderException) {
                 log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()

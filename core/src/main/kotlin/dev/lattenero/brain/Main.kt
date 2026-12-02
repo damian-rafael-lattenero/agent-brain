@@ -106,10 +106,13 @@ const val USAGE = """usage: agent-brain <command> [args]
   ingest [--once]    tail the bus into Postgres without HTTP; --once drains and exits
   bus status         the tailer/ingest counters and the database count
   bridge [--once]    tail the bus file into the Kafka topic (bus_transport=kafka deployments)
-  index [GLOB...]    index the corpus (globs from args, else ~/.zcode/agent-brain/corpus.txt)
-  index-repos [--dry-run] [--repo NAME]...
+  index [GLOB...] [--force]
+                     index the corpus (globs from args, else ~/.zcode/agent-brain/corpus.txt);
+                     --force re-embeds unchanged documents after an embedding-law change
+  index-repos [--dry-run] [--force] [--repo NAME]...
                      index the owner's repos under ~/Projects (kap, bot, zcode-bot-kotlin,
-                     agent-brain); --dry-run scans and reports, no Postgres needed
+                     agent-brain); --dry-run scans and reports, no Postgres needed;
+                     --force re-embeds unchanged documents
   query TEXT [--k N] [--iterate]
                      hybrid retrieval with citations (no generation); --iterate runs the
                      agentic loop: decompose into sub-queries and fuse every leg
@@ -310,12 +313,13 @@ private fun ingest(once: Boolean): Int {
 
 private fun index(args: List<String>): Int {
     val config = Config.load()
-    val globs = args.ifEmpty { readCorpusFile(config) }
+    val force = "--force" in args
+    val globs = args.filterNot { it == "--force" }.ifEmpty { readCorpusFile(config) }
     if (globs.isEmpty()) return fail("index: no globs given and ${config.corpusFile} is empty or missing")
     return withBrain(config) { brain ->
         brain.migrator.apply()
         val report = try {
-            brain.indexer.indexGlobs(globs)
+            brain.indexer.indexGlobs(globs, force)
         } catch (e: IllegalArgumentException) {
             return@withBrain fail("index: ${e.message}")
         }
@@ -324,31 +328,36 @@ private fun index(args: List<String>): Int {
     }
 }
 
-private data class RepoArgs(val dryRun: Boolean, val names: List<String>)
+private data class RepoArgs(val dryRun: Boolean = false, val force: Boolean = false, val names: List<String>)
+
+/** The parser's state is a value: a fold, not mutable flags. */
+private data class RepoState(
+    val dryRun: Boolean = false,
+    val force: Boolean = false,
+    val names: List<String> = emptyList(),
+    val repoPending: Boolean = false,
+    val error: Boolean = false,
+)
 
 private fun parseRepoArgs(args: List<String>): RepoArgs? {
-    var dryRun = false
-    val names = ArrayList<String>()
-    var error = false
-    var index = 0
-    while (index < args.size && !error) {
-        when (args[index]) {
-            "--dry-run" -> dryRun = true
-            "--repo" -> {
-                val name = args.getOrNull(index + 1)
-                if (name == null) error = true else { names += name; index++ }
-            }
-            else -> error = true
+    val state = args.fold(RepoState()) { current, arg ->
+        when {
+            current.error -> current
+            current.repoPending -> current.copy(names = current.names + arg, repoPending = false)
+            arg == "--dry-run" -> current.copy(dryRun = true)
+            arg == "--force" -> current.copy(force = true)
+            arg == "--repo" -> current.copy(repoPending = true)
+            else -> current.copy(error = true)
         }
-        index++
     }
-    return if (error) null else RepoArgs(dryRun, names.ifEmpty { Repos.DEFAULT_NAMES })
+    if (state.error || state.repoPending) return null
+    return RepoArgs(state.dryRun, state.force, state.names.ifEmpty { Repos.DEFAULT_NAMES })
 }
 
 /** `index-repos`: one glob per repository, the same Corpus/Chunker/RagStore/Indexer path as `index`. */
 internal fun indexRepos(args: List<String>, repos: Repos = Repos()): Int {
     val request = parseRepoArgs(args)
-        ?: return fail("index-repos: usage: index-repos [--dry-run] [--repo NAME]...")
+        ?: return fail("index-repos: usage: index-repos [--dry-run] [--force] [--repo NAME]...")
     return runRepoIndex(request, repos)
 }
 
@@ -362,18 +371,18 @@ private fun runRepoIndex(request: RepoArgs, repos: Repos): Int {
         printJson(responseJson.encodeToJsonElement(RepoScanReport.serializer(), plan.report))
         EXIT_OK
     } else {
-        indexPlan(plan)
+        indexPlan(plan, request.force)
     }
 }
 
-private fun indexPlan(plan: Repos.Plan): Int {
+private fun indexPlan(plan: Repos.Plan, force: Boolean): Int {
     if (plan.repositories.none { it.present }) {
         return fail("index-repos: no repository roots found under ${plan.report.projectsDir}")
     }
     val config = Config.load()
     return withBrain(config) { brain ->
         brain.migrator.apply()
-        val report = brain.indexer.index(plan.scan.documents, plan.scan.skipped, plan.pruneKept)
+        val report = brain.indexer.index(plan.scan.documents, plan.scan.skipped, plan.pruneKept, force)
         printJson(responseJson.encodeToJsonElement(IndexReport.serializer(), report))
         if (report.failed.isEmpty()) EXIT_OK else EXIT_FAIL
     }
