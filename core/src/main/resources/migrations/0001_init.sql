@@ -51,7 +51,11 @@ CREATE TABLE IF NOT EXISTS chunks (
   created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (doc_id, ordinal)
 );
-CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
+DO $$ BEGIN
+  IF __EMBED_DIM__ <= 2000 THEN
+    CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS chunks_tsv ON chunks USING gin (content_tsv);
 
 CREATE TABLE IF NOT EXISTS memories (
@@ -66,7 +70,11 @@ CREATE TABLE IF NOT EXISTS memories (
   last_accessed timestamptz NOT NULL DEFAULT now(),
   created_at    timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS memories_embedding_hnsw ON memories USING hnsw (embedding vector_cosine_ops);
+DO $$ BEGIN
+  IF __EMBED_DIM__ <= 2000 THEN
+    CREATE INDEX IF NOT EXISTS memories_embedding_hnsw ON memories USING hnsw (embedding vector_cosine_ops);
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS memories_session ON memories (session_id, created_at);
 
 -- A failed extraction is never silent: the raw model output and the reason
