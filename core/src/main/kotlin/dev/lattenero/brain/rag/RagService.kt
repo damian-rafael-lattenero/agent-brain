@@ -9,11 +9,17 @@ import org.slf4j.LoggerFactory
 import java.sql.SQLException
 
 /**
- * `rerank` asks for the listwise second stage ([Rerank]): the fused order
- * stands when no chat is wired (a config error — ask loudly) while a chat
- * failure mid-run degrades honestly to the fused order. The bot's
- * memory-injection path never asks (a rerank spends a chat call per query);
- * the eval and the tools that can afford it do.
+ * `rerank` asks for the listwise second stage ([Rerank]) over a pool of
+ * document representatives. The fused document order stands when no chat is
+ * wired (a config error — ask loudly) while a chat failure mid-run degrades
+ * honestly to it. The bot's memory-injection path never asks (a rerank spends
+ * a chat call per query); the eval and the tools that can afford it do. The
+ * measured chunk-level A/B lost multi-URI answers, so this stays opt-in.
+ *
+ * The default product path is document-first: candidates are grouped by
+ * document, scored by hierarchical RRF (best rank per leg), and selected one
+ * chunk per document before any second chunk is allowed. See
+ * [DocumentFusion] and [DocumentSelection].
  *
  * `iterate` asks for the agentic loop ([MultiHop]): the question is decomposed
  * into independent sub-queries, each one retrieved, and every leg fuses with
@@ -51,8 +57,10 @@ data class Citation(val uri: String, val title: String, val heading: String, val
  *
  * `topSimilarity`/`relevant` are the confidence floor: RRF scores are
  * rank-based and saturate (~0.03 for hits and noise alike, measured 22/11),
- * so the top hit's VECTOR similarity is the only signal that separates
- * "the corpus is about this" from garbage served with an answer's face.
+ * so the best returned hit's VECTOR similarity is the only signal that
+ * separates "the corpus is about this" from garbage served with an answer's
+ * face. It is the maximum over the selected hits, not the first chunk, because
+ * document selection chooses the evidence carrier.
  *
  * `searched` is the English text the store was searched with: the query as
  * asked, or its restatement when the question came in another language (the
@@ -101,6 +109,7 @@ class RagService(
     private val provider: EmbeddingProvider,
     private val store: RagStore,
     private val chat: ChatProvider? = null,
+    private val documentTexts: DocumentTextReader? = null,
 ) {
     private val log = LoggerFactory.getLogger(RagService::class.java)
 
@@ -131,17 +140,31 @@ class RagService(
         if (text.isEmpty()) throw RagQueryException("query must not be empty")
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
         val queryLegs = QueryExpansion.legs(text, restate(text))
-        // The reranker must see candidates the fused top-k already cut; it
-        // orders a bounded pool, and only then does the public k apply.
+        // The reranker sees the document-level pool; a document is ranked once,
+        // never once per chunk. The public k cuts after that ranking.
         val retrievalK = if (request.rerank) maxOf(request.k, RERANK_DEPTH) else request.k
         val fused = if (request.iterate) {
             searchIterated(queryLegs, text, retrievalK, request.hyde, request.relaxed)
         } else {
             searchFused(queryLegs, retrievalK, request.hyde, request.relaxed)
         }
-        val (ordered, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
-        val hits = if (request.rerank) selectDiverse(ordered, request.k) else ordered.take(request.k)
-        val topSim = hits.firstOrNull()?.similarity
+        val terms = relaxedTerms(text)
+        val coverage = DocumentCoverage.of(
+            documentTexts,
+            fused.documents.take(COVERAGE_DOCS),
+            terms,
+        ) { reason ->
+            log.warn("document coverage: the read failed ({}); ranking falls back to the leg votes", reason)
+        }
+        val selected = DocumentSelection.select(fused.documents, request.k, terms, coverage)
+        val (hits, reranked) = if (request.rerank) {
+            val pool = DocumentSelection.select(fused.documents, retrievalK, terms, coverage)
+            val (ordered, applied) = rerank(text, pool)
+            ordered.take(request.k) to applied
+        } else {
+            selected to false
+        }
+        val topSim = hits.mapNotNull { it.similarity }.maxOrNull()
         val response = QueryResponse(
             query = text,
             embedModel = provider.model,
@@ -164,9 +187,12 @@ class RagService(
 
     suspend fun stats(): RagStats = store.stats()
 
-    private data class LegHits(val role: QueryExpansion.LegRole, val text: String, val hits: List<Hit>)
-
-    private data class FusedStage(val hits: List<Hit>, val legs: List<LegTrace>)
+    private data class FusedStage(
+        val hits: List<Hit>,
+        val legs: List<LegTrace>,
+        val documents: List<DocumentCandidate>,
+        val found: List<LegHits>,
+    )
 
     /** One query text proposes both detailed chunks and document-level representatives. */
     private suspend fun retrieve(
@@ -185,12 +211,16 @@ class RagService(
 
     private fun fuse(found: List<LegHits>, k: Int): FusedStage {
         val byId = found.flatMap { it.hits }.distinctBy { it.chunkId }.associateBy { it.chunkId }
-        val fused = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId } })
+        val ranked = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId } })
+        val chunkScores = ranked.associate { it.id to it.score }
+        val fused = ranked
             .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
             .take(k)
         return FusedStage(
             hits = fused,
             legs = found.map { LegTrace(it.role, it.text, TracedHit.of(it.hits)) },
+            documents = DocumentFusion.rank(found, chunkScores),
+            found = found,
         )
     }
 
@@ -275,15 +305,7 @@ class RagService(
                 emptyList()
             }
         }
-        val byId = (base.hits + subLegs.flatMap { it.hits })
-            .distinctBy { it.chunkId }
-            .associateBy { it.chunkId }
-        val ranked = listOf(base.hits.map { it.chunkId }) + subLegs.map { leg -> leg.hits.map { it.chunkId } }
-        val fused = Rrf.fuse(ranked).mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }.take(k)
-        return FusedStage(
-            hits = fused,
-            legs = base.legs + subLegs.map { LegTrace(it.role, it.text, TracedHit.of(it.hits)) },
-        )
+        return fuse(base.found + subLegs, k)
     }
 
     /** The independent sub-queries, or an empty list when there is nothing to add. Never throws. */
@@ -325,6 +347,8 @@ class RagService(
     companion object {
         const val MAX_K = 50
         const val RERANK_DEPTH = 30
+        /** Full-document coverage is fetched only for the leading candidates. */
+        const val COVERAGE_DOCS = 20
 
         /**
          * The confidence floor, measured 22/11 on the live corpus with

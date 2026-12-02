@@ -33,8 +33,12 @@ data class RagStats(val documents: Long, val chunks: Long, val bySource: Map<Str
  * not one chunk, so document-level facts (needles split across chunks) are
  * checked against this reader rather than the selected snippet.
  */
-class RagDocumentReader(private val db: Database) {
-    suspend fun contents(ids: Collection<Long>): Map<Long, String> {
+interface DocumentTextReader {
+    suspend fun contents(ids: Collection<Long>): Map<Long, String>
+}
+
+class RagDocumentReader(private val db: Database) : DocumentTextReader {
+    override suspend fun contents(ids: Collection<Long>): Map<Long, String> {
         if (ids.isEmpty()) return emptyMap()
         return db.withDriver { brainDb ->
             brainDb.ragQueries.documentContentsByIds(ids.toTypedArray())

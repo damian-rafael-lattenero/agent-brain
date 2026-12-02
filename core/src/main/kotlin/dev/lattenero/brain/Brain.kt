@@ -94,10 +94,10 @@ class Brain private constructor(
      * client keeps the fast legs (embeddings, Main's outbound HTTP).
      */
     val judgeChat: ChatProvider = ChatProviders.judge(config, chatHttpClient) ?: chat
-    val rag: RagService = RagService(provider, ragStore, judgeChat)
+    val rag: RagService = RagService(provider, ragStore, judgeChat, ragDocuments)
 
     /** The deterministic retrieval core: no expansion, decomposition or rerank model calls. */
-    val kernelRag: RagService = RagService(provider, ragStore)
+    val kernelRag: RagService = RagService(provider, ragStore, documentTexts = ragDocuments)
     val tracer: CountingTracer = CountingTracer()
     val embedPipeline: EmbedPipeline = EmbedPipeline(
         provider = provider,
