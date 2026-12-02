@@ -85,10 +85,17 @@ class Indexer(
             return Kap { store.deleteDocument(docId) }.traced(PHASE_STORE, tracer)
                 .map { Outcome.Empty(doc.uri) }
         }
-        val batches = (chunks.size + embed.batchSize - 1) / embed.batchSize
-        return embed.embedAll(chunks.map { RagEmbeddingText.document(embed.model, it.content) })
-            .map { vectors -> chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) } }
-            .andThen { rows -> Kap { store.replaceChunks(docId, embed.model, rows) }.traced(PHASE_STORE, tracer) }
+        val card = DocCard.from(doc.title, doc.content, chunker)
+        val inputs = listOf(card.text) + chunks.map { it.content }
+        val batches = (inputs.size + embed.batchSize - 1) / embed.batchSize
+        return embed.embedAll(inputs.map { RagEmbeddingText.document(embed.model, it) })
+            .map { vectors ->
+                val rows = chunks.zip(vectors.drop(1)) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) }
+                rows to RagStore.DocumentCardRow(card.text, vectors.first())
+            }
+            .andThen { (rows, cardRow) ->
+                Kap { store.replaceChunks(docId, embed.model, rows, cardRow) }.traced(PHASE_STORE, tracer)
+            }
             .map { Outcome.Indexed(doc.uri, chunks.size, batches) }
     }
 

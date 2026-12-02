@@ -7,6 +7,9 @@ CREATE TABLE documents (
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   content_sha TEXT NOT NULL,
+  card_text TEXT,
+  card_embed_model TEXT,
+  card_embedding TEXT,
   meta TEXT NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -53,6 +56,11 @@ DELETE FROM documents WHERE id = :docId RETURNING id;
 insertChunk:
 INSERT INTO chunks (doc_id, ordinal, heading, content, embed_model, embedding)
 VALUES (:docId, :ordinal, :heading, :content, :embedModel, :embedding::vector);
+
+updateDocumentCard:
+UPDATE documents
+SET card_text = :cardText, card_embed_model = :embedModel, card_embedding = :embedding::vector
+WHERE id = :docId;
 
 deleteDocumentsNotIn:
 DELETE FROM documents WHERE source = :source
@@ -103,6 +111,35 @@ JOIN documents d ON d.id = c.doc_id
 LEFT JOIN vec ON vec.id = c.id
 LEFT JOIN fts ON fts.id = c.id
 ORDER BY f.score DESC, c.id
+LIMIT :k;
+
+-- A card recalls its document; the representative is the document's nearest
+-- chunk to the same query vector, so the public result remains cited evidence.
+searchDocumentCards:
+WITH params AS (
+  SELECT :qv::vector AS qv, :model::text AS model, :n::int AS n
+), ranked_documents AS (
+  SELECT id, dist, row_number() OVER (ORDER BY dist, id) AS card_rank FROM (
+    SELECT d.id, d.card_embedding <=> p.qv AS dist
+    FROM documents d, params p
+    WHERE d.card_embed_model = p.model AND d.card_embedding IS NOT NULL
+    ORDER BY dist, d.id LIMIT (SELECT n FROM params)
+  ) top
+), nearest AS (
+  SELECT c.id, c.doc_id, d.uri, d.title, c.heading, c.ordinal, c.content,
+         rd.card_rank, rd.dist AS card_dist, c.embedding <=> p.qv AS chunk_dist,
+         row_number() OVER (PARTITION BY rd.id ORDER BY c.embedding <=> p.qv, c.id) AS chunk_rank
+  FROM ranked_documents rd
+  CROSS JOIN params p
+  JOIN documents d ON d.id = rd.id
+  JOIN chunks c ON c.doc_id = rd.id
+  WHERE c.embed_model = p.model
+)
+SELECT id, doc_id, uri, title, heading, ordinal, content, card_rank,
+       1 - chunk_dist AS sim
+FROM nearest
+WHERE chunk_rank = 1
+ORDER BY card_rank, id
 LIMIT :k;
 
 -- The usage eval's re-materialization: the content a logged query was served,

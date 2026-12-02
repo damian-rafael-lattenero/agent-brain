@@ -4,9 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * One hit as a trace records it: identity, final leg rank and the two store
- * leg ranks that produced it. `vectorRank`/`textRank` null means that store
- * leg did not propose the chunk; both null is an FTS/vector disagreement worth
- * seeing.
+ * leg ranks that produced it. A null `vectorRank`/`textRank` means that chunk
+ * leg did not propose the hit; a document-card representative has both null.
  */
 @Serializable
 data class TracedHit(

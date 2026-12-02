@@ -3,8 +3,10 @@ package dev.lattenero.brain.rag
 import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.embeddings.EmbeddingProvider
+import dev.lattenero.brain.embeddings.ProviderException
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
+import java.sql.SQLException
 
 /**
  * `rerank` asks for the listwise second stage ([Rerank]): the fused order
@@ -130,22 +132,17 @@ class RagService(
 
     private data class FusedStage(val hits: List<Hit>, val legs: List<LegTrace>)
 
-    /**
-     * The retrieval stage with its legs ([QueryExpansion.legs]): the primary
-     * text runs first, and each extra leg — the English restatement of an
-     * English question, the deterministic synonym terms
-     * ([QueryExpansion.synonyms], the corpus laws' canonical vocabulary for a
-     * paraphrase's concept words) — adds a ranked list when it has something
-     * to add; every leg fuses with the same [Rrf] the SQL uses. The primary
-     * leg alone when nothing adds, retrieval never degrades because an
-     * expansion could not run (each leg can only ADD recall).
-     */
-    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): FusedStage {
-        val found = (listOf(legs.primary) + legs.extras).mapIndexed { index, text ->
-            val embedding = provider.embed(listOf(RagEmbeddingText.query(provider.model, text))).single()
-            val hits = store.search(embedding, text, provider.model, k)
-            LegHits(legs.roleAt(index), text, hits)
-        }
+    /** One query text proposes both detailed chunks and document-level representatives. */
+    private suspend fun retrieve(role: QueryExpansion.LegRole, text: String, k: Int): List<LegHits> {
+        val embedding = provider.embed(listOf(RagEmbeddingText.query(provider.model, text))).single()
+        val candidates = store.searchCandidates(embedding, text, provider.model, k)
+        return listOf(
+            LegHits(role, text, candidates.chunks),
+            LegHits(QueryExpansion.LegRole.DOCUMENT, text, candidates.documents),
+        )
+    }
+
+    private fun fuse(found: List<LegHits>, k: Int): FusedStage {
         val byId = found.flatMap { it.hits }.distinctBy { it.chunkId }.associateBy { it.chunkId }
         val fused = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId } })
             .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
@@ -155,6 +152,15 @@ class RagService(
             legs = found.map { LegTrace(it.role, it.text, TracedHit.of(it.hits)) },
         )
     }
+
+    /** Every expansion adds chunk and document candidates; no new leg replaces an existing one. */
+    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): FusedStage =
+        fuse(
+            (listOf(legs.primary) + legs.extras)
+                .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k) }
+                .flatten(),
+            k,
+        )
 
     /** The English restatement, or null when there is nothing to add. Never throws. */
     private suspend fun restate(text: String): String? {
@@ -182,22 +188,16 @@ class RagService(
     private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int): FusedStage {
         val base = searchFused(legs, k)
         val subQueries = decompose(text)
-        val subLegs = subQueries.map { sub ->
-            val hits = try {
-                store.search(
-                    provider.embed(listOf(RagEmbeddingText.query(provider.model, sub))).single(),
-                    sub,
-                    provider.model,
-                    k,
-                )
-            } catch (e: dev.lattenero.brain.embeddings.ProviderException) {
+        val subLegs = subQueries.flatMap { sub ->
+            try {
+                retrieve(QueryExpansion.LegRole.SUB_QUERY, sub, k)
+            } catch (e: ProviderException) {
                 log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
-            } catch (e: java.sql.SQLException) {
+            } catch (e: SQLException) {
                 log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
             }
-            LegHits(QueryExpansion.LegRole.SUB_QUERY, sub, hits)
         }
         val byId = (base.hits + subLegs.flatMap { it.hits })
             .distinctBy { it.chunkId }

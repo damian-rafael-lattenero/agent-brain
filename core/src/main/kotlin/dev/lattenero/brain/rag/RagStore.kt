@@ -37,6 +37,10 @@ data class RagStats(val documents: Long, val chunks: Long, val bySource: Map<Str
  */
 class RagStore(private val db: Database) {
     data class ChunkRow(val ordinal: Int, val heading: String, val content: String, val embedding: FloatArray)
+    data class DocumentCardRow(val text: String, val embedding: FloatArray)
+
+    @KapTypeSafe
+    data class SearchCandidates(val chunks: List<Hit>, val documents: List<Hit>)
 
     sealed interface Upsert {
         data class Unchanged(val docId: Long) : Upsert
@@ -51,8 +55,13 @@ class RagStore(private val db: Database) {
         Upsert.Changed(id, inserted = existing == null)
     }
 
-    /** Replaces every chunk of a document in one transaction. */
-    suspend fun replaceChunks(docId: Long, embedModel: String, rows: List<ChunkRow>): Int = db.withDriver { brainDb ->
+    /** Replaces a document's chunks and optional card in one transaction. */
+    suspend fun replaceChunks(
+        docId: Long,
+        embedModel: String,
+        rows: List<ChunkRow>,
+        card: DocumentCardRow? = null,
+    ): Int = db.withDriver { brainDb ->
         brainDb.transaction {
             brainDb.ragQueries.deleteChunksByDoc(docId)
             for (row in rows) {
@@ -63,6 +72,14 @@ class RagStore(private val db: Database) {
                     row.content,
                     embedModel,
                     row.embedding.toVectorText(),
+                )
+            }
+            if (card != null) {
+                brainDb.ragQueries.updateDocumentCard(
+                    docId = docId,
+                    cardText = card.text,
+                    embedModel = embedModel,
+                    embedding = card.embedding.toVectorText(),
                 )
             }
         }
@@ -99,6 +116,46 @@ class RagStore(private val db: Database) {
                 score = it.score?.toDouble() ?: 0.0,
                 vectorRank = it.vec_rank?.toInt(),
                 textRank = it.fts_rank?.toInt(),
+                similarity = it.sim,
+            )
+        }
+    }
+
+    /** Chunk hybrid search and document-card search are independent and share one embedding. */
+    suspend fun searchCandidates(
+        queryEmbedding: FloatArray,
+        queryText: String,
+        embedModel: String,
+        k: Int = DEFAULT_K,
+    ): SearchCandidates = kap(::SearchCandidates)
+        .with { chunks from search(queryEmbedding, queryText, embedModel, k) }
+        .with { documents from searchDocumentCards(queryEmbedding, embedModel, k) }
+        .evalGraph()
+
+    /** Each ranked card contributes its document's nearest chunk to the candidate pool. */
+    suspend fun searchDocumentCards(
+        queryEmbedding: FloatArray,
+        embedModel: String,
+        k: Int = DEFAULT_K,
+    ): List<Hit> = db.withDriver { brainDb ->
+        val candidates = maxOf(k * CANDIDATE_FACTOR, MIN_CANDIDATES)
+        brainDb.ragQueries.searchDocumentCards(
+            queryEmbedding.toVectorText(),
+            embedModel,
+            candidates,
+            k.toLong(),
+        ).executeAsList().map {
+            Hit(
+                chunkId = it.id,
+                docId = it.doc_id,
+                uri = it.uri,
+                title = it.title,
+                heading = it.heading,
+                ordinal = it.ordinal,
+                content = it.content,
+                score = Rrf.contribution(it.card_rank.toInt()),
+                vectorRank = null,
+                textRank = null,
                 similarity = it.sim,
             )
         }
