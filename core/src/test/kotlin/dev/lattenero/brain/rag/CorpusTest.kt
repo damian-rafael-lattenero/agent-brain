@@ -113,10 +113,15 @@ class CorpusTest {
     }
 
     @Test
-    fun `a repo tests tree is pruned like the other working files`() {
+    fun `every repo test source set is pruned like the other working files`() {
         write("bot/tests/helpers.py")
-        val scan = Corpus(prunedPathParts = Corpus.REPO_PRUNED_PATH_PARTS).scan(listOf("$tmp/bot/**/*.py"))
-        assertThat(scan.documents).isEmpty()
+        write("bot/app/src/test/kotlin/LockTest.kt")
+        write("bot/app/src/jvmTest/kotlin/MultiplatformTest.kt")
+        write("bot/app/src/commonTest/kotlin/SharedTest.kt")
+        write("bot/app/src/testFixtures/kotlin/Fixture.kt")
+        write("bot/docs/keep.md")
+        val scan = Corpus(prunedPathParts = Corpus.REPO_PRUNED_PATH_PARTS).scan(listOf("$tmp/bot/**/*"))
+        assertThat(scan.documents.map { it.title }).containsExactly("docs/keep.md")
     }
 
     @Test

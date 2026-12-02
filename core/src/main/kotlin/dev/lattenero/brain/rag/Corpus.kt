@@ -130,12 +130,20 @@ class Corpus(
          * for tests, not for the corpus. Opt-in: only index-repos passes
          * this — the KB globs and the recall-gate fixtures index unpruned.
          *
+         * Test SOURCE sets joined on 01/12 after the production traces:
+         * `src/test/kotlin`, `src/jvmTest`, `src/commonTest` and fixtures were
+         * returning exact-token hits that outranked the docs. The test's words
+         * are not production knowledge; a test that pins a constant must not
+         * become the corpus's answer to it.
+         *
          * The agent's working files and the eval's own data joined on 26/11
          * (the English-corpus inventory): session plans are not knowledge, and
          * a suite file holds the very questions an eval asks.
          */
         val REPO_PRUNED_PATH_PARTS = listOf(
-            "/src/test/resources/", "/eval/corpus/", "/distractor", "/.zcode/", "/evals/", "/tests/",
+            "/src/test/", "/src/jvmTest/", "/src/commonTest/", "/src/testFixtures/",
+            "/src/integrationTest/", "/src/androidTest/",
+            "/eval/corpus/", "/distractor", "/.zcode/", "/evals/", "/tests/",
         )
 
         /**
