@@ -178,13 +178,11 @@ object SuiteMetricsCalculator {
             evidenceSupported = evidenceChecked?.let { cases.count { case -> case.supportedAtK == true } },
             abstentionChecked = abstentionChecked,
             staleAnswers = abstentionChecked?.let { cases.count { case -> case.abstained == true && !case.ok } },
-            retrieval = if (
-                (kind == EvalKind.RECALL || kind == EvalKind.MEMORY || kind == EvalKind.USAGE) &&
-                rankedCases.isNotEmpty()
-            ) {
-                RetrievalMetrics.summary(rankedCases.map { it.rank }, EvalRunner.RECALL_K)
-            } else {
-                null
+            retrieval = when (kind) {
+                EvalKind.RECALL, EvalKind.MEMORY, EvalKind.USAGE ->
+                    rankedCases.takeIf { it.isNotEmpty() }
+                        ?.let { RetrievalMetrics.summary(it.map { case -> case.rank }, EvalRunner.RECALL_K) }
+                else -> null
             },
         )
     }

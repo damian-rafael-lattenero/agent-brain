@@ -346,7 +346,10 @@ object BrainServer {
      * without blocking, release stops it with the same grace/timeout bounds.
      * A JVM shutdown hook covers SIGTERM, where the coroutine scope may never
      * resume; normal cancellation and failures use the Resource release.
+     * The parameter list mirrors the composition root's optional routes; a
+     * bundle object would only hide the wiring the caller owns.
      */
+    @Suppress("LongParameterList")
     fun resource(
         config: Config,
         readiness: Readiness,

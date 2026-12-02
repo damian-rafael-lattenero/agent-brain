@@ -97,7 +97,11 @@ class RagService(
         if (text.isEmpty()) throw RagQueryException("query must not be empty")
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
         val queryLegs = QueryExpansion.legs(text, restate(text))
-        val fused = if (request.iterate) searchIterated(queryLegs, text, request.k) else searchFused(queryLegs, request.k)
+        val fused = if (request.iterate) {
+            searchIterated(queryLegs, text, request.k)
+        } else {
+            searchFused(queryLegs, request.k)
+        }
         val (hits, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
         val topSim = hits.firstOrNull()?.similarity
         val response = QueryResponse(

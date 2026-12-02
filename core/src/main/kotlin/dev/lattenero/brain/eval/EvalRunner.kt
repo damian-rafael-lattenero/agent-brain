@@ -488,10 +488,14 @@ class EvalRunner(
                 appendLine("- citation support@1: ${report.metrics.supported}/$it top hits contain a needle")
             }
             report.metrics.evidenceChecked?.let {
-                appendLine("- evidence support@5: ${report.metrics.evidenceSupported}/$it cases had a supporting hit in the top 5")
+                appendLine(
+                    "- evidence support@5: ${report.metrics.evidenceSupported}/$it " +
+                        "cases had a supporting hit in the top 5",
+                )
             }
             report.metrics.abstentionChecked?.let {
-                appendLine("- abstention: ${it - (report.metrics.staleAnswers ?: 0)}/$it clean · stale answers ${report.metrics.staleAnswers}")
+                val stale = report.metrics.staleAnswers ?: 0
+                appendLine("- abstention: ${it - stale}/$it clean · stale answers $stale")
             }
             report.metrics.retrieval?.let { r ->
                 appendLine(

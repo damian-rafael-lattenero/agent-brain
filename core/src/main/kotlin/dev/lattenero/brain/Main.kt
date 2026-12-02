@@ -67,8 +67,8 @@ import kap.ProcessStoppedException
 import kap.evalGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
@@ -255,12 +255,21 @@ private fun serve(): Int {
                     busProcess = busProcess, evalLedger = brain.evalLedger,
                     metricsRegistry = brain.metricsRegistry, ragQueryLogger = brain.ragQueryLog,
                 ).use {
-                    awaitCancellation()
+                    holdUntilCancelled()
                 }
             }
         }
     }
     return EXIT_OK
+}
+
+/**
+ * Parks `serve` while its Resource block is open. The continuation is
+ * intentionally never resumed: cancellation is the only exit, and the
+ * enclosing `use` then releases the HTTP engine and every Brain component.
+ */
+private suspend fun holdUntilCancelled() {
+    suspendCancellableCoroutine<Unit> { }
 }
 
 /**
@@ -370,6 +379,9 @@ private fun indexPlan(plan: Repos.Plan): Int {
     }
 }
 
+/** The eval's chat-policy switches, parsed once and passed as one value. */
+private data class EvalFlags(val rerank: Boolean = false, val chatFree: Boolean = false)
+
 /** The parsed invocation shared by the single run and the matrix: one place for flags and defaults. */
 private class EvalInvocation(
     val suites: List<EvalSuite>,
@@ -377,8 +389,7 @@ private class EvalInvocation(
     val prices: PriceTable,
     val config: Config,
     val outDir: java.nio.file.Path,
-    val rerank: Boolean = false,
-    val chatFree: Boolean = false,
+    val flags: EvalFlags = EvalFlags(),
 )
 
 /**
@@ -412,8 +423,7 @@ private fun parseEvalInvocation(args: List<String>): EvalInvocation {
         prices = PriceTable.load(),
         config = Config.load(),
         outDir = outDir,
-        rerank = "--rerank" in args,
-        chatFree = "--kernel" in args,
+        flags = EvalFlags(rerank = "--rerank" in args, chatFree = "--kernel" in args),
     )
 }
 
@@ -427,8 +437,8 @@ private fun evalSuite(invocation: EvalInvocation): Int {
         EvalOptions(
             gate = gate,
             prices = invocation.prices,
-            rerank = invocation.rerank,
-            chatFree = invocation.chatFree,
+            rerank = invocation.flags.rerank,
+            chatFree = invocation.flags.chatFree,
         ),
     ).run()
     val name = "eval-${stamp(report.startedAt)}"

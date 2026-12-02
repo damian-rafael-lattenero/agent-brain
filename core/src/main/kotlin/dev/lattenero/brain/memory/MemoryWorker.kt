@@ -538,7 +538,12 @@ class MemoryService(
 
     suspend fun quarantined(limit: Int): List<QuarantineRow> = store.quarantined(limit.coerceIn(1, MAX_K))
 
-    /** Independent counts in parallel, three plain values: one typed graph. */
+    /**
+     * Independent counts in parallel, three plain values: one typed graph.
+     * The complexity is the field count of the status surface, not branching
+     * logic: the @KapTypeSafe builder requires one `.with` per field.
+     */
+    @Suppress("CyclomaticComplexMethod")
     suspend fun status(): MemoryStatus {
         val lifecycle: LifecycleCounts = store.lifecycleCounts(halfLifeDays)
         return kap(::MemoryStatus)
