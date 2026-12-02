@@ -49,6 +49,10 @@ existingDocumentContext:
 SELECT context_text, context_model, context_origin FROM documents
 WHERE id = :docId AND context_model = :model AND context_text IS NOT NULL;
 
+documentContentsByIds:
+SELECT id, content FROM documents
+WHERE id IN (SELECT unnest(:ids::bigint[]));
+
 upsertDocument:
 INSERT INTO documents (source, uri, title, content, content_sha)
 VALUES (:source, :uri, :title, :content, :sha)

@@ -296,7 +296,17 @@ class EvalRunner(
             // Candidate reach is a generation metric: the reranker grades the
             // canonical top-five path, never the depth-50 pool it is measured against.
             val candidate = retrieval.execute(request.copy(k = CANDIDATE_K, relaxed = true, rerank = false))
-            recallCase(case, canonical.response.hits, canonical.trace, candidate.response.hits, durationMs)
+            val evidenceDocs = brain.ragDocuments.contents(
+                (canonical.response.hits + candidate.response.hits).map { it.docId }.toSet(),
+            )
+            recallCase(
+                case,
+                canonical.response.hits,
+                canonical.trace,
+                candidate.response.hits,
+                durationMs,
+                evidenceDocs,
+            )
         }
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
@@ -685,6 +695,7 @@ private fun recallCase(
     trace: RetrievalTrace,
     candidateHits: List<Hit>,
     durationMs: Long,
+    evidenceDocuments: Map<Long, String>,
 ): CaseResult {
     val canonicalRank = rankOf(canonicalHits) { it.uri.endsWith(case.uri) }
     val answerRank = rankOf(canonicalHits) { hit -> case.expectedUris.any { hit.uri.endsWith(it) } }
@@ -693,7 +704,7 @@ private fun recallCase(
     val supported = top?.let { hit ->
         if (case.needles.isEmpty()) null else EvalAssertions.supports(hit.content, case.needles)
     }
-    val supportRank = evidenceRank(canonicalHits, case.needles)
+    val supportRank = documentEvidenceRank(canonicalHits, case.needles, evidenceDocuments)
     val supportedAtK = if (case.needles.isEmpty()) null else supportRank != null && supportRank <= EvalRunner.RECALL_K
     return CaseResult(
         id = case.id,
@@ -707,7 +718,7 @@ private fun recallCase(
         answerRank = answerRank,
         answerAtK = answerRank?.let { it <= EvalRunner.RECALL_K },
         candidateRank = rankOf(candidateHits) { it.uri.endsWith(case.uri) },
-        evidenceCandidateRank = evidenceRank(candidateHits, case.needles),
+        evidenceCandidateRank = documentEvidenceRank(candidateHits, case.needles, evidenceDocuments),
         topUri = top?.uri,
         supported = supported,
         supportRank = supportRank,
@@ -729,8 +740,25 @@ private fun gateOk(threshold: Double?, passed: Int?, checked: Int?): Boolean? = 
 private fun rankOf(hits: List<Hit>, predicate: (Hit) -> Boolean): Int? =
     hits.indexOfFirst(predicate).takeIf { it >= 0 }?.plus(1)
 
-private fun evidenceRank(hits: List<Hit>, needles: List<String>): Int? =
-    if (needles.isEmpty()) null else rankOf(hits) { EvalAssertions.supports(it.content, needles) }
+/**
+ * Document-level evidence: a citation points at a whole document, so the
+ * needles are checked against that document's text, not the one chunk the
+ * retrieval happened to select. This is what lets a question whose answer
+ * spans chunks grade truthfully; the top-1 [CaseResult.supported] column
+ * remains the strict served-context signal.
+ */
+internal fun documentEvidenceRank(
+    hits: List<Hit>,
+    needles: List<String>,
+    documents: Map<Long, String>,
+): Int? {
+    if (needles.isEmpty()) return null
+    val supportedDocs = hits.mapNotNull { hit ->
+        val text = documents[hit.docId] ?: return@mapNotNull null
+        if (needles.all { text.contains(it, ignoreCase = true) }) hit.docId else null
+    }.toSet()
+    return rankOf(hits) { it.docId in supportedDocs }
+}
 
 /** The failure line names where an expected URI was lost: canonical candidate, answer, leg, fused stage. */
 private fun recallFailure(

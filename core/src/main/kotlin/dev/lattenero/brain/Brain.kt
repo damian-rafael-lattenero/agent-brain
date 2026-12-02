@@ -39,6 +39,7 @@ import dev.lattenero.brain.rag.ChunkContextualizer
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.IndexerOptions
+import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
@@ -75,6 +76,7 @@ class Brain private constructor(
     val migrator: Migrator = Migrator(db, config.embedDim)
     val readiness: Readiness = Readiness(config, db, migrator, provider)
     val ragStore: RagStore = RagStore(db)
+    val ragDocuments: RagDocumentReader = RagDocumentReader(db)
 
     /**
      * E3's split-provider: verdicts, rerank and dream ride [judgeChat] — a

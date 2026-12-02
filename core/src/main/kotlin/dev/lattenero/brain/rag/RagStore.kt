@@ -28,6 +28,22 @@ data class Hit(
 @KapTypeSafe
 data class RagStats(val documents: Long, val chunks: Long, val bySource: Map<String, Long>)
 
+/**
+ * Full document texts for evidence grading: a citation points at a document,
+ * not one chunk, so document-level facts (needles split across chunks) are
+ * checked against this reader rather than the selected snippet.
+ */
+class RagDocumentReader(private val db: Database) {
+    suspend fun contents(ids: Collection<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return db.withDriver { brainDb ->
+            brainDb.ragQueries.documentContentsByIds(ids.toTypedArray())
+                .executeAsList()
+                .associate { it.id to it.content }
+        }
+    }
+}
+
 /** A bounded OR query: enough recall without letting a long question become a term dump. */
 private const val MAX_RELAXED_TERMS = 32
 private const val MIN_RELAXED_TERM_LENGTH = 3
