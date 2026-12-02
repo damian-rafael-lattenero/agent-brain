@@ -40,7 +40,7 @@ object ContextPrompts {
     const val MAX_SOURCE_CHARS = 6_000
     const val MAX_CONTEXT_CHARS = 600
     const val MAX_TITLE_CHARS = 200
-    private const val PROMPT_CONTEXT_TARGET = 500
+    private const val PROMPT_CONTEXT_TARGET = 350
     private const val HEAD_CHARS = 2_900
     private const val MIDDLE_CHARS = 1_400
     private const val TAIL_CHARS = 1_400
@@ -87,7 +87,7 @@ object ContextPrompts {
         return parts.joinToString("\n\n[...]\n\n").take(MAX_SOURCE_CHARS)
     }
 
-    /** The model's answer as bounded context; null for blank, truncated, oversized or unparsable output. */
+    /** The model's answer as bounded context; null for blank, truncated or unparsable output. */
     fun parse(raw: String, truncated: Boolean = false): String? {
         val normalized = if (truncated) {
             null
@@ -97,7 +97,15 @@ object ContextPrompts {
                 (parsed?.get("context") as? JsonPrimitive)?.content
             }.getOrNull()?.replace(whitespace, " ")?.trim().orEmpty().takeIf { it.length >= MIN_CONTEXT_CHARS }
         }
-        return normalized?.takeIf { it.length <= MAX_CONTEXT_CHARS }
+        return normalized?.let(::atSentenceBoundary)
+    }
+
+    /** Oversized answers keep their complete leading sentences, never a mid-word cut. */
+    private fun atSentenceBoundary(text: String): String? {
+        if (text.length <= MAX_CONTEXT_CHARS) return text
+        val cut = text.take(MAX_CONTEXT_CHARS)
+        val boundary = maxOf(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "))
+        return if (boundary >= MIN_CONTEXT_CHARS) cut.take(boundary + 1) else null
     }
 }
 
@@ -162,7 +170,7 @@ class ChunkContextualizer(
     companion object {
         const val PHASE_CONTEXT = "context"
         const val MAX_OUTPUT_TOKENS = 300
-        const val PROMPT_REVISION = "ctx-v1"
+        const val PROMPT_REVISION = "ctx-v2"
         val DEFAULT_BACKOFF_BASE = 500.milliseconds
     }
 }
