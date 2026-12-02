@@ -51,6 +51,7 @@ import dev.lattenero.brain.memory.LegacyTranslation
 import dev.lattenero.brain.memory.LORA_DEFAULT_TRIVIAL_MAX
 import dev.lattenero.brain.memory.LoraExport
 import dev.lattenero.brain.memory.datasetReport
+import dev.lattenero.brain.rag.Corpus
 import dev.lattenero.brain.rag.IndexReport
 import dev.lattenero.brain.rag.RepoScanReport
 import dev.lattenero.brain.rag.Repos
@@ -106,9 +107,10 @@ const val USAGE = """usage: agent-brain <command> [args]
   ingest [--once]    tail the bus into Postgres without HTTP; --once drains and exits
   bus status         the tailer/ingest counters and the database count
   bridge [--once]    tail the bus file into the Kafka topic (bus_transport=kafka deployments)
-  index [GLOB...] [--force]
+  index [GLOB...] [--force] [--repo-prune]
                      index the corpus (globs from args, else ~/.zcode/agent-brain/corpus.txt);
-                     --force re-embeds unchanged documents after an embedding-law change
+                     --force re-embeds unchanged documents after an embedding-law change;
+                     --repo-prune also skips test source sets, eval fixtures and worktrees
   index-repos [--dry-run] [--force] [--repo NAME]...
                      index the owner's repos under ~/Projects (kap, bot, zcode-bot-kotlin,
                      agent-brain); --dry-run scans and reports, no Postgres needed;
@@ -315,12 +317,17 @@ private fun ingest(once: Boolean): Int {
 private fun index(args: List<String>): Int {
     val config = Config.load()
     val force = "--force" in args
-    val globs = args.filterNot { it == "--force" }.ifEmpty { readCorpusFile(config) }
+    val repoPrune = "--repo-prune" in args
+    val globs = args.filterNot { it == "--force" || it == "--repo-prune" }.ifEmpty { readCorpusFile(config) }
     if (globs.isEmpty()) return fail("index: no globs given and ${config.corpusFile} is empty or missing")
     return withBrain(config) { brain ->
         brain.migrator.apply()
         val report = try {
-            brain.indexer.indexGlobs(globs, force)
+            brain.indexer.indexGlobs(
+                globs,
+                force,
+                extraPrunedPathParts = if (repoPrune) Corpus.REPO_PRUNED_PATH_PARTS else emptyList(),
+            )
         } catch (e: IllegalArgumentException) {
             return@withBrain fail("index: ${e.message}")
         }

@@ -119,9 +119,19 @@ class CorpusTest {
         write("bot/app/src/jvmTest/kotlin/MultiplatformTest.kt")
         write("bot/app/src/commonTest/kotlin/SharedTest.kt")
         write("bot/app/src/testFixtures/kotlin/Fixture.kt")
+        write("bot/.worktrees/agent-x/src/Feature.kt")
+        write("bot/.nu-orphans-archive/old.nu")
         write("bot/docs/keep.md")
         val scan = Corpus(prunedPathParts = Corpus.REPO_PRUNED_PATH_PARTS).scan(listOf("$tmp/bot/**/*"))
         assertThat(scan.documents.map { it.title }).containsExactly("docs/keep.md")
+    }
+
+    @Test
+    fun `a caller can add prune parts without changing the corpus defaults`() {
+        write("docs/keep.md")
+        write("docs/scratch/skip.md")
+        val scan = Corpus().scan(listOf("$tmp/docs/**/*.md"), extraPrunedPathParts = listOf("/scratch/"))
+        assertThat(scan.documents.map { it.title }).containsExactly("keep.md")
     }
 
     @Test

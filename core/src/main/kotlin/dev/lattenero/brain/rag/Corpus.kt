@@ -48,7 +48,8 @@ class Corpus(
         return Source(glob, root, matchers)
     }
 
-    fun scan(globs: List<String>): Scan {
+    fun scan(globs: List<String>, extraPrunedPathParts: List<String> = emptyList()): Scan {
+        val prunedParts = prunedPathParts + extraPrunedPathParts
         val documents = LinkedHashMap<String, Document>()
         val skipped = ArrayList<String>()
         for (glob in globs) {
@@ -62,7 +63,7 @@ class Corpus(
                     .filter { path -> path.none { it.toString() in prunedDirs } }
                     .filter { path ->
                         val p = path.toString().replace('\\', '/')
-                        prunedPathParts.none { p.contains(it) }
+                        prunedParts.none { p.contains(it) }
                     }
                     .filter { source.matches(it) }
                     .filter { it.fileName.toString().substringAfterLast('.', "").lowercase() in extensions }
@@ -144,6 +145,7 @@ class Corpus(
             "/src/test/", "/src/jvmTest/", "/src/commonTest/", "/src/testFixtures/",
             "/src/integrationTest/", "/src/androidTest/",
             "/eval/corpus/", "/distractor", "/.zcode/", "/evals/", "/tests/",
+            "/.worktrees/", "/.nu-orphans-archive/",
         )
 
         /**

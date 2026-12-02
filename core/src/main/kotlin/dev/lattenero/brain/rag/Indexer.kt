@@ -263,8 +263,12 @@ class Indexer(
         )
     }
 
-    suspend fun indexGlobs(globs: List<String>, force: Boolean = false): IndexReport {
-        val scan = corpus.scan(globs)
+    suspend fun indexGlobs(
+        globs: List<String>,
+        force: Boolean = false,
+        extraPrunedPathParts: List<String> = emptyList(),
+    ): IndexReport {
+        val scan = corpus.scan(globs, extraPrunedPathParts)
         val kept = globs.associateWith { glob -> scan.documents.filter { it.source == glob }.map { it.uri } }
         return index(scan.documents, scan.skipped, kept, force)
     }
