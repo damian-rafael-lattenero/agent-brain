@@ -153,4 +153,49 @@ class EvalMetricsTest {
         val extraction = SuiteMetricsCalculator.of(cases, EvalKind.EXTRACTION, PriceTable(), identity, 0).retrieval
         assertThat(extraction).isNull()
     }
+
+    @Test
+    fun `multi-uri and evidence candidate columns are counted separately`() {
+        val cases = listOf(
+            CaseResult(
+                id = "canonical",
+                ok = true,
+                durationMs = 10,
+                rank = 1,
+                answerRank = 1,
+                answerAtK = true,
+                candidateRank = 1,
+                evidenceCandidateRank = 1,
+            ),
+            CaseResult(
+                id = "alternate",
+                ok = false,
+                durationMs = 10,
+                answerRank = 3,
+                answerAtK = true,
+            ),
+            CaseResult(
+                id = "evidence",
+                ok = false,
+                durationMs = 10,
+                answerRank = null,
+                answerAtK = false,
+                candidateRank = 12,
+                evidenceCandidateRank = 8,
+            ),
+        )
+        val metrics = SuiteMetricsCalculator.of(
+            cases,
+            EvalKind.RECALL,
+            PriceTable(),
+            ModelIdentity("m", "ollama", "n"),
+            0,
+        )
+
+        assertThat(metrics.answerChecked).isEqualTo(3)
+        assertThat(metrics.answerSupportedAt5).isEqualTo(2)
+        assertThat(metrics.candidateChecked).isEqualTo(3)
+        assertThat(metrics.candidateTargetAt50).isEqualTo(2)
+        assertThat(metrics.candidateEvidenceAt50).isEqualTo(2)
+    }
 }

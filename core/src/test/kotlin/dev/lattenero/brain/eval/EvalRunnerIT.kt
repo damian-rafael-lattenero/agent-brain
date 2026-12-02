@@ -69,7 +69,7 @@ class EvalRunnerIT {
             .contains("${report.passed}/${report.total} passed")
             .contains("latency p50")
             .contains("evidence support@5")
-            .contains("| case | question | expected | rank@5 | top hit | support@1 | support@5 |")
+            .contains("| case | question | expected | rank@5 | answer@5 | candidate@50 | evidence@50 | top hit | support@1 | support@5 |")
     }
 
     @Test
@@ -107,6 +107,10 @@ class EvalRunnerIT {
             .filterIsInstance<RecallCase>().forEach { case ->
                 assertThat(case.uri).startsWith("/")
                 assertThat(case.uri.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
+                assertThat(case.alternateUris).allSatisfy { alternate ->
+                    assertThat(alternate).startsWith("/")
+                    assertThat(alternate.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
+                }
                 assertThat(case.needles).isNotEmpty
             }
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)

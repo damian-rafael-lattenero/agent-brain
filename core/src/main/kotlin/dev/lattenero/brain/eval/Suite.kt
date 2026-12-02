@@ -108,10 +108,16 @@ sealed interface EvalCase {
 data class RecallCase(
     override val id: String,
     val question: String,
+    /** The canonical answer-owning document; the exact-URI columns stay keyed to this one. */
     val uri: String,
+    /** Other documents that validly answer the same question; answer@5 accepts any one. */
+    val alternateUris: List<String> = emptyList(),
     /** Optional support facts: if the top hit contains any needle, it really answers the question. */
     val needles: List<String> = emptyList(),
-) : EvalCase
+) : EvalCase {
+    /** Canonical first, then the curated alternatives. */
+    val expectedUris: List<String> get() = listOf(uri) + alternateUris
+}
 
 @Serializable
 @SerialName("grounded")
@@ -208,7 +214,10 @@ data class ExtractionExpect(
 data class EvalSuite(
     val name: String,
     val kind: EvalKind,
+    /** The canonical-URI rank@5 gate; reported exactly as declared, never relaxed by the columns below. */
     val gate: Double,
+    /** Optional second gate over evidence-bearing candidates at depth 50 (multi-URI/needle reach). */
+    val candidateGate: Double? = null,
     val cases: List<EvalCase>,
     val description: String = "",
     /**
@@ -239,6 +248,13 @@ data class EvalSuite(
     private fun requireHeader() {
         if (name.isBlank()) throw EvalSuiteException("a suite needs a name")
         if (gate !in 0.0..1.0) throw EvalSuiteException("$name: gate must be within 0.0..1.0, got $gate")
+        requireCandidateGate()
+    }
+
+    private fun requireCandidateGate() {
+        candidateGate?.let {
+            if (it !in 0.0..1.0) throw EvalSuiteException("$name: candidateGate must be within 0.0..1.0, got $it")
+        }
     }
 
     private fun requireLive() {
@@ -251,6 +267,7 @@ data class EvalSuite(
         if (duplicates.isNotEmpty()) throw EvalSuiteException("$name: duplicate case ids ${duplicates.sorted()}")
         cases.forEach { requireCase(it) }
         cases.filterIsInstance<GroundedCase>().forEach { requireGrounded(it) }
+        cases.filterIsInstance<RecallCase>().forEach { requireRecall(it) }
     }
 
     private fun requireCase(case: EvalCase) {
@@ -295,6 +312,16 @@ data class EvalSuite(
             throw EvalSuiteException("$name: grounded case ${case.id} needs at least one needle to verify its answer")
         }
         if (case.k < 1) throw EvalSuiteException("$name: grounded case ${case.id} has k < 1")
+    }
+
+    private fun requireRecall(case: RecallCase) {
+        if (case.uri.isBlank() || case.alternateUris.any { it.isBlank() }) {
+            throw EvalSuiteException("$name: recall case ${case.id} has a blank expected uri")
+        }
+        val duplicate = case.expectedUris.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        if (duplicate.isNotEmpty()) {
+            throw EvalSuiteException("$name: recall case ${case.id} repeats expected uris ${duplicate.sorted()}")
+        }
     }
 
     companion object {

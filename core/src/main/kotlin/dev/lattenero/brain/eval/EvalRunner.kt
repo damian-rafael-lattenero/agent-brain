@@ -42,7 +42,16 @@ data class CaseResult(
     val tokensEstimated: Boolean = false,
     val question: String? = null,
     val expectedUri: String? = null,
+    /** Canonical URI rank inside the existing top-5 gate; null means the gate fails. */
     val rank: Int? = null,
+    /** Multi-URI answer rank across the returned depth; any curated expected URI counts. */
+    val answerRank: Int? = null,
+    /** Multi-URI answer at the same top-5 window as the canonical gate. */
+    val answerAtK: Boolean? = null,
+    /** Exact canonical URI anywhere in the candidate depth (50). */
+    val candidateRank: Int? = null,
+    /** First evidence-bearing hit in the candidate depth; null when no hit carries every needle. */
+    val evidenceCandidateRank: Int? = null,
     val topUri: String? = null,
     /** Recall: whether the TOP hit contains a needle (the original support@1 signal). */
     val supported: Boolean? = null,
@@ -86,6 +95,11 @@ data class EvalReport(
     val passed: Int,
     val total: Int,
     val ok: Boolean,
+    /** The second gate: evidence-bearing candidates at depth 50. Null when the suite declares none. */
+    val candidateGate: Double? = null,
+    val candidatePassed: Int? = null,
+    val candidateChecked: Int? = null,
+    val candidateOk: Boolean? = null,
     val metrics: SuiteMetrics,
     val cases: List<CaseResult>,
     val startedAt: String,
@@ -255,50 +269,22 @@ class EvalRunner(
         return report(cases, startedAt, mark, identity)
     }
 
-    /** Rank@5 under hybrid retrieval, with the top hit's support as an informational column. */
+    /** Rank@5 canonical gate plus the multi-URI and evidence columns at candidate depth 50. */
     private suspend fun recallCases(brain: Brain): List<CaseResult> =
         suite.cases.filterIsInstance<RecallCase>().map { case ->
-        val mark = options.timeSource.markNow()
-        val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
-        val execution = retrieval.execute(
-            QueryRequest(
-                case.question,
-                k = RECALL_K,
-                rerank = !options.chatFree && options.rerank,
-                iterate = !options.chatFree && suite.iterate,
-                hyde = !options.chatFree && options.hyde,
-            ),
-        )
-        val hits = execution.response.hits
-        val durationMs = mark.elapsedNow().inWholeMilliseconds
-        val rank = hits.indexOfFirst { it.uri.endsWith(case.uri) }.let { if (it >= 0) it + 1 else null }
-        val top = hits.firstOrNull()
-        val supported = if (case.needles.isEmpty()) {
-            null
-        } else {
-            top?.let { EvalAssertions.supports(it.content, case.needles) }
+            val mark = options.timeSource.markNow()
+            val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
+            val execution = retrieval.execute(
+                QueryRequest(
+                    case.question,
+                    k = CANDIDATE_K,
+                    rerank = !options.chatFree && options.rerank,
+                    iterate = !options.chatFree && suite.iterate,
+                    hyde = !options.chatFree && options.hyde,
+                ),
+            )
+            recallCase(case, execution.response.hits, mark.elapsedNow().inWholeMilliseconds, execution.trace)
         }
-        val supportRank = hits.indexOfFirst { EvalAssertions.supports(it.content, case.needles) }
-            .takeIf { case.needles.isNotEmpty() && it >= 0 }
-            ?.plus(1)
-        val supportedAtK = if (case.needles.isEmpty()) null else supportRank != null
-        CaseResult(
-            id = case.id,
-            ok = EvalAssertions.recall(rank),
-            durationMs = durationMs,
-            promptTokens = Tokens.estimate(case.question),
-            tokensEstimated = true,
-            question = case.question,
-            expectedUri = case.uri,
-            rank = rank,
-            topUri = top?.uri,
-            supported = supported,
-            supportRank = supportRank,
-            supportedAtK = supportedAtK,
-            trace = execution.trace,
-            failure = if (rank == null) recallFailure(case.uri, top?.uri, execution.trace, RECALL_K) else null,
-        )
-    }
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
     private suspend fun groundedCases(brain: Brain): List<CaseResult> =
@@ -388,6 +374,10 @@ class EvalRunner(
     ): EvalReport {
         val durationMs = mark.elapsedNow().inWholeMilliseconds
         val passed = cases.count { it.ok }
+        val metrics = SuiteMetricsCalculator.of(cases, suite.kind, options.prices, identity, durationMs)
+        val candidateGate = suite.candidateGate
+        val candidateChecked = metrics.candidateChecked
+        val candidatePassed = metrics.candidateEvidenceAt50
         return EvalReport(
             runId = options.runId,
             suite = suite.name,
@@ -401,7 +391,14 @@ class EvalRunner(
             passed = passed,
             total = cases.size,
             ok = cases.isNotEmpty() && passed.toDouble() / cases.size >= options.gate,
-            metrics = SuiteMetricsCalculator.of(cases, suite.kind, options.prices, identity, durationMs),
+            candidateGate = candidateGate,
+            candidatePassed = candidatePassed,
+            candidateChecked = candidateChecked,
+            candidateOk = candidateGate?.let { threshold ->
+                candidateChecked != null && candidateChecked > 0 &&
+                    candidatePassed != null && candidatePassed.toDouble() / candidateChecked >= threshold
+            },
+            metrics = metrics,
             cases = cases,
             startedAt = startedAt.toString(),
             durationMs = durationMs,
@@ -412,6 +409,7 @@ class EvalRunner(
 
     companion object {
         const val RECALL_K = 5
+        const val CANDIDATE_K = 50
         const val GROUNDED_SYSTEM =
             "You answer questions about the developer's own system using ONLY the numbered context. " +
                 "Return JSON only: {\"answer\": string, \"citations\": [int]}. " +
@@ -479,6 +477,13 @@ class EvalRunner(
             appendLine("- started: ${report.startedAt} · ${report.durationMs} ms")
             val verdict = if (report.ok) "PASS" else "FAIL"
             appendLine("- **${report.passed}/${report.total} passed (gate ${report.gate}) → $verdict**")
+            report.candidateGate?.let { threshold ->
+                val candidateVerdict = if (report.candidateOk == true) "PASS" else "FAIL"
+                appendLine(
+                    "- **candidate evidence: ${report.candidatePassed}/${report.candidateChecked} " +
+                        "(gate $threshold) → $candidateVerdict**",
+                )
+            }
             appendLine("- ${metricsLine(report)}")
             report.metrics.supportChecked?.let {
                 appendLine("- citation support@1: ${report.metrics.supported}/$it top hits contain a needle")
@@ -487,6 +492,15 @@ class EvalRunner(
                 appendLine(
                     "- evidence support@5: ${report.metrics.evidenceSupported}/$it " +
                         "cases had a supporting hit in the top 5",
+                )
+            }
+            report.metrics.answerChecked?.let {
+                appendLine("- multi-URI answer@5: ${report.metrics.answerSupportedAt5}/$it cases")
+            }
+            report.metrics.candidateChecked?.let {
+                appendLine(
+                    "- candidates@50: exact canonical ${report.metrics.candidateTargetAt50}/$it · " +
+                        "evidence ${report.metrics.candidateEvidenceAt50}/$it",
                 )
             }
             report.metrics.abstentionChecked?.let {
@@ -517,20 +531,7 @@ class EvalRunner(
         }
 
         fun casesMarkdown(report: EvalReport): String = when (report.kind) {
-            EvalKind.RECALL -> table(
-                listOf("case", "question", "expected", "rank@5", "top hit", "support@1", "support@5"),
-                report.cases.map { row ->
-                    listOf(
-                        row.id,
-                        row.question,
-                        row.expectedUri?.substringAfterLast('/'),
-                        row.rank?.toString(),
-                        row.topUri?.substringAfterLast('/'),
-                        row.supported?.let { if (it) "yes" else "no" },
-                        row.supportedAtK?.let { if (it) "rank ${row.supportRank}" else "no" },
-                    )
-                },
-            )
+            EvalKind.RECALL -> table(RECALL_HEADER, report.cases.map(::recallRow))
             EvalKind.USAGE -> table(
                 listOf("query", "first relevant rank", "relevant of served"),
                 report.cases.map { row ->
@@ -584,12 +585,88 @@ class EvalRunner(
     }
 }
 
-/** The failure line names where an expected URI was lost: candidate leg, fused stage, or nowhere. */
-private fun recallFailure(expectedUri: String, topUri: String?, trace: RetrievalTrace, k: Int): String {
-    val candidate = trace.bestLegRank(expectedUri)?.toString() ?: "absent"
+private val RECALL_HEADER = listOf(
+    "case",
+    "question",
+    "expected",
+    "rank@5",
+    "answer@5",
+    "candidate@50",
+    "evidence@50",
+    "top hit",
+    "support@1",
+    "support@5",
+)
+
+private fun recallRow(row: CaseResult): List<String?> = listOf(
+    row.id,
+    row.question,
+    row.expectedUri?.substringAfterLast('/'),
+    row.rank?.toString(),
+    row.answerAtK?.let { if (it) "yes" else "no" },
+    row.candidateRank?.toString(),
+    row.evidenceCandidateRank?.let { "rank $it" },
+    row.topUri?.substringAfterLast('/'),
+    row.supported?.let { if (it) "yes" else "no" },
+    row.supportedAtK?.let { if (it) "rank ${row.supportRank}" else "no" },
+)
+
+/** One recall case as a pure projection of its returned hits and trace. */
+private fun recallCase(case: RecallCase, hits: List<Hit>, durationMs: Long, trace: RetrievalTrace): CaseResult {
+    val canonicalRank = rankOf(hits) { it.uri.endsWith(case.uri) }
+    val answerRank = rankOf(hits) { hit -> case.expectedUris.any { hit.uri.endsWith(it) } }
+    val rank = canonicalRank?.takeIf { it <= EvalRunner.RECALL_K }
+    val top = hits.firstOrNull()
+    val supported = top?.let { hit ->
+        if (case.needles.isEmpty()) null else EvalAssertions.supports(hit.content, case.needles)
+    }
+    val evidenceRank = evidenceRank(hits, case.needles)
+    val supportedAtK = if (case.needles.isEmpty()) null else evidenceRank != null && evidenceRank <= EvalRunner.RECALL_K
+    return CaseResult(
+        id = case.id,
+        ok = EvalAssertions.recall(rank),
+        durationMs = durationMs,
+        promptTokens = Tokens.estimate(case.question),
+        tokensEstimated = true,
+        question = case.question,
+        expectedUri = case.uri,
+        rank = rank,
+        answerRank = answerRank,
+        answerAtK = answerRank?.let { it <= EvalRunner.RECALL_K },
+        candidateRank = canonicalRank,
+        evidenceCandidateRank = evidenceRank,
+        topUri = top?.uri,
+        supported = supported,
+        supportRank = evidenceRank,
+        supportedAtK = supportedAtK,
+        trace = trace,
+        failure = if (rank == null) {
+            recallFailure(case.uri, trace, EvalRunner.RECALL_K, canonicalRank, answerRank)
+        } else {
+            null
+        },
+    )
+}
+
+private fun rankOf(hits: List<Hit>, predicate: (Hit) -> Boolean): Int? =
+    hits.indexOfFirst(predicate).takeIf { it >= 0 }?.plus(1)
+
+private fun evidenceRank(hits: List<Hit>, needles: List<String>): Int? =
+    if (needles.isEmpty()) null else rankOf(hits) { EvalAssertions.supports(it.content, needles) }
+
+/** The failure line names where an expected URI was lost: canonical candidate, answer, leg, fused stage. */
+private fun recallFailure(
+    expectedUri: String,
+    trace: RetrievalTrace,
+    k: Int,
+    candidateRank: Int?,
+    answerRank: Int?,
+): String {
+    val legRank = trace.bestLegRank(expectedUri)?.toString() ?: "absent"
     val fusedRank = trace.fusedRank(expectedUri)?.toString() ?: "absent"
-    return "expected $expectedUri in the top $k, top hit was ${topUri ?: "none"}; " +
-        "candidate rank $candidate, fused rank $fusedRank"
+    val topUri = trace.final.firstOrNull()?.uri ?: "none"
+    return "expected $expectedUri in the top $k, top hit was $topUri; " +
+        "canonical candidate $candidateRank, answer $answerRank, leg $legRank, fused $fusedRank"
 }
 
 private const val MAX_CELL = 160

@@ -75,19 +75,71 @@ let needleOverrides: record = {
     'graph-traversal-law-paraphrase': ['union all', '223 ms']
     'extraction-concurrency': ['one turn at a time', 'runner']
 }
+# Multi-URI expectations: the 02/12 audit found another top-50 document carrying
+# every needle for these cases. Canonical stays first for the exact-URI gate;
+# answer@5 and the evidence candidate gate accept any curated uri.
+let alternateOverrides: record = {
+    'jdk-policy-literal': [
+        '/Users/lattenero/Projects/agent-brain/build.gradle.kts'
+        '/Users/lattenero/Projects/kap/.github/workflows/publish.yml'
+    ]
+    'memory-dedup-literal': ['/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt']
+    'dream-reconcile-literal': [
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt'
+        '/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/Suite.kt'
+        '/Users/lattenero/Projects/agent-brain/HANDOFF.md'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryReconciler.kt'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt'
+    ]
+    'tailer-dedupe-paraphrase': [
+        '/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql'
+        '/Users/lattenero/Projects/agent-brain/docs/book/A2.md'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0001_init.sql'
+    ]
+    'jdk-casks-paraphrase': ['/Users/lattenero/Projects/agent-brain/build.gradle.kts']
+    'memory-dedup-paraphrase': [
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt'
+        '/Users/lattenero/Projects/agent-brain/docs/book/C4.md'
+        '/Users/lattenero/Projects/zcode-bot-kotlin/docs/runbook.md'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt'
+    ]
+    'dream-reconcile-paraphrase': [
+        '/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0006_memory_invalidation.sql'
+        '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt'
+    ]
+    'why-chat-timeout-dead': [
+        '/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ChannelClient.kt'
+        '/Users/lattenero/Projects/bot/src/zcode_bot/workers.py'
+        '/Users/lattenero/Projects/bot/README.md'
+    ]
+    'dedup-pairs-not-corruption': ['/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt']
+    'judge-secrets-durable': ['/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/DeploySpawn.kt']
+    'queue-attempts-mechanics': [
+        '/Users/lattenero/Projects/bot/src/zcode_bot/poller.py'
+        '/Users/lattenero/Projects/agent-brain/docs/book/G-answers.md'
+    ]
+}
 let rc: record = (open evals/suites/recall-core.json)
 let rq: record = (open evals/suites/real-questions.json)
 let cases: list = (($rc.cases ++ $rq.cases) | each {|c|
     let uri: string = ($uriOverrides | get --optional ($c.id) | default ($remap | get --optional ($c.uri) | default ($c.uri)))
+    let alternates: list<string> = ($alternateOverrides | get --optional ($c.id) | default [])
     $c
     | update uri $uri
     | update needles {|row| $needleOverrides | get --optional ($row.id) | default ($row.needles) }
+    | insert alternateUris $alternates
 })
-let desc: string = 'DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Six canonical EXPLAINER docs replace code constants where a production document owns the answer; no test fixture is a target. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.'
+let desc: string = 'DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. The 02/12 audit classified 11 exact-URI misses as valid alternative answers; alternateUris records those documents, while the canonical uri remains the exact gate. candidateGate 0.85 grades evidence-bearing candidates at depth 50; it never changes the 0.6 canonical gate. No test fixture is a target; gates move only as a reviewable diff, never a silent relaxation.'
 {
     name: 'production-recall'
     kind: 'recall'
     gate: 0.6
+    candidateGate: 0.85
     live: true
     description: $desc
     cases: $cases

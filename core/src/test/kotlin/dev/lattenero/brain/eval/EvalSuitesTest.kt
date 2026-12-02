@@ -65,7 +65,11 @@ class EvalSuitesTest {
         // Canon over the KB notes, and the known-answer questions over the
         // whole corpus (the brain-instrument unit's production row).
         assertThat(suites.first { it.name == "canon-recall" }.live).isTrue()
-        assertThat(suites.first { it.name == "production-recall" }.live).isTrue()
+        val production = suites.first { it.name == "production-recall" }
+        assertThat(production.live).isTrue()
+        assertThat(production.gate).isEqualTo(0.6)
+        assertThat(production.candidateGate).isEqualTo(0.85)
+        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(11)
         assertThat(suites.filter { it.name !in listOf("canon-recall", "production-recall") }.map { it.live })
             .containsOnly(false)
     }
@@ -154,5 +158,26 @@ class EvalSuitesTest {
         assertThatThrownBy { EvalSuites.parse("""{"name":"x","kind":"recall"}""", "broken") }
             .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("broken")
+    }
+
+    @Test
+    fun `candidate gate range and duplicate expected uris are rejected`() {
+        val badCandidate = """
+            {"name":"bad","kind":"recall","gate":0.6,"candidateGate":1.5,"cases":[
+              {"type":"recall","id":"one","question":"a","uri":"/a.md"}
+            ]}
+        """.trimIndent()
+        assertThatThrownBy { EvalSuites.parse(badCandidate, "bad").validate() }
+            .isInstanceOf(EvalSuiteException::class.java)
+            .hasMessageContaining("candidateGate must be within")
+
+        val duplicate = """
+            {"name":"dup","kind":"recall","gate":0.6,"cases":[
+              {"type":"recall","id":"one","question":"a","uri":"/a.md","alternateUris":["/a.md","/b.md"]}
+            ]}
+        """.trimIndent()
+        assertThatThrownBy { EvalSuites.parse(duplicate, "dup").validate() }
+            .isInstanceOf(EvalSuiteException::class.java)
+            .hasMessageContaining("repeats expected uris")
     }
 }

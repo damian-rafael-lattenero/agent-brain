@@ -466,7 +466,7 @@ private fun evalSuite(invocation: EvalInvocation): Int {
     writeArtifact(invocation.outDir, name, markdown, json)
     writeArtifact(invocation.outDir, "latest", markdown, json)
     printJson(responseJson.encodeToJsonElement(EvalReport.serializer(), report))
-    return if (report.ok) EXIT_OK else EXIT_FAIL
+    return if (report.ok && report.candidateOk != false) EXIT_OK else EXIT_FAIL
 }
 
 private fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: Boolean): Int {

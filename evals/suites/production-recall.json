@@ -2,8 +2,9 @@
   "name": "production-recall",
   "kind": "recall",
   "gate": 0.6,
+  "candidateGate": 0.85,
   "live": true,
-  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Six canonical EXPLAINER docs replace code constants where a production document owns the answer; no test fixture is a target. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
+  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. The 02/12 audit classified 11 exact-URI misses as valid alternative answers; alternateUris records those documents, while the canonical uri remains the exact gate. candidateGate 0.85 grades evidence-bearing candidates at depth 50; it never changes the 0.6 canonical gate. No test fixture is a target; gates move only as a reviewable diff, never a silent relaxation.",
   "cases": [
     {
       "type": "recall",
@@ -12,7 +13,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/0007-sqldelight-typed-migration.md",
       "needles": [
         "727001"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -21,7 +23,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md",
       "needles": [
         "768"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -31,7 +34,8 @@
       "needles": [
         "payload",
         "seven"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -41,7 +45,8 @@
       "needles": [
         "rrf",
         "60"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -51,7 +56,8 @@
       "needles": [
         "12:33 storm",
         "list index"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -60,6 +66,10 @@
       "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
       "needles": [
         "corretto"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
+        "/Users/lattenero/Projects/kap/.github/workflows/publish.yml"
       ]
     },
     {
@@ -70,7 +80,8 @@
       "needles": [
         "truncated or rotated",
         "restarts from zero"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -80,7 +91,8 @@
       "needles": [
         "timeoutcancellationexception",
         "cancellation"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -89,7 +101,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
         "DEFAULT_BREAKER_FAILURES = 5"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -98,7 +111,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/tools/e2e-real/driver.py",
       "needles": [
         "mtproto"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -107,7 +121,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
         "\"memory_half_life_days\" to 30"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -117,6 +132,9 @@
       "needles": [
         "0.90",
         "cosine"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt"
       ]
     },
     {
@@ -127,6 +145,17 @@
       "needles": [
         "judge",
         "supersede"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt",
+        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/Suite.kt",
+        "/Users/lattenero/Projects/agent-brain/HANDOFF.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryReconciler.kt",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt"
       ]
     },
     {
@@ -138,7 +167,8 @@
         "cooccur",
         "temporal",
         "related"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -148,7 +178,8 @@
       "needles": [
         "file",
         "kafka"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -158,7 +189,8 @@
       "needles": [
         "/metrics",
         "prometheus"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -167,7 +199,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "qwen"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -176,6 +209,11 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
       "needles": [
         "deduplicat"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
+        "/Users/lattenero/Projects/agent-brain/docs/book/A2.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0001_init.sql"
       ]
     },
     {
@@ -186,7 +224,8 @@
       "needles": [
         "uri",
         "ordinal"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -196,7 +235,8 @@
       "needles": [
         "timeout",
         "cancellation"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -205,6 +245,9 @@
       "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
       "needles": [
         "corretto"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/build.gradle.kts"
       ]
     },
     {
@@ -215,7 +258,8 @@
       "needles": [
         "truncated or rotated",
         "malformed"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -225,7 +269,8 @@
       "needles": [
         "storm of the unstable list-index key",
         "regression-pinned"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -234,7 +279,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "qwen"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -244,7 +290,8 @@
       "needles": [
         "telethon",
         "reads the chat back"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -254,7 +301,8 @@
       "needles": [
         "pg_advisory_lock",
         "advisory lock"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -263,7 +311,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
       "needles": [
         "DEFAULT_BREAKER_FAILURES = 5"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -274,7 +323,8 @@
         "FORGET_FLOOR",
         "0.125",
         "forgotten"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -283,6 +333,13 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
       "needles": [
         "reinforc"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+        "/Users/lattenero/Projects/agent-brain/docs/book/C4.md",
+        "/Users/lattenero/Projects/zcode-bot-kotlin/docs/runbook.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt"
       ]
     },
     {
@@ -293,6 +350,10 @@
       "needles": [
         "invalidat",
         "supersede"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0006_memory_invalidation.sql",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt"
       ]
     },
     {
@@ -303,7 +364,8 @@
       "needles": [
         "union all",
         "223 ms"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -313,7 +375,8 @@
       "needles": [
         "semi-join",
         "exact"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -324,7 +387,8 @@
         "reason",
         "template-echo",
         "invalid"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -334,6 +398,11 @@
       "needles": [
         "client",
         "timeout"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ChannelClient.kt",
+        "/Users/lattenero/Projects/bot/src/zcode_bot/workers.py",
+        "/Users/lattenero/Projects/bot/README.md"
       ]
     },
     {
@@ -344,7 +413,8 @@
       "needles": [
         "breaker",
         "attempt"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -354,7 +424,8 @@
       "needles": [
         "one turn at a time",
         "runner"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -364,6 +435,9 @@
       "needles": [
         "invalid",
         "lifecycle"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt"
       ]
     },
     {
@@ -374,7 +448,8 @@
       "needles": [
         "deepseek",
         "schema"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -384,6 +459,9 @@
       "needles": [
         "file",
         "environment"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/DeploySpawn.kt"
       ]
     },
     {
@@ -393,7 +471,8 @@
       "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
       "needles": [
         "quarantine"
-      ]
+      ],
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -403,6 +482,10 @@
       "needles": [
         "attempt",
         "pending"
+      ],
+      "alternateUris": [
+        "/Users/lattenero/Projects/bot/src/zcode_bot/poller.py",
+        "/Users/lattenero/Projects/agent-brain/docs/book/G-answers.md"
       ]
     }
   ]

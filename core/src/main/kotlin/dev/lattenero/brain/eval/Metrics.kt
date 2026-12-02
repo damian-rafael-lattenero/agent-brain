@@ -138,6 +138,13 @@ data class SuiteMetrics(
     /** Recall only: how many cases had a needle and how many had ANY supporting hit in the top k. */
     val evidenceChecked: Int? = null,
     val evidenceSupported: Int? = null,
+    /** Recall only: multi-URI answer@5 over the canonical URI plus curated alternates. */
+    val answerChecked: Int? = null,
+    val answerSupportedAt5: Int? = null,
+    /** Recall only: exact canonical URI at depth 50 versus evidence-bearing candidates at depth 50. */
+    val candidateChecked: Int? = null,
+    val candidateTargetAt50: Int? = null,
+    val candidateEvidenceAt50: Int? = null,
     /** Memory abstention only: cases that asked for absence and cases that invented an answer. */
     val abstentionChecked: Int? = null,
     val staleAnswers: Int? = null,
@@ -163,6 +170,7 @@ object SuiteMetricsCalculator {
         val supportChecked = cases.count { it.supported != null }.takeIf { it > 0 }
         val evidenceChecked = cases.count { it.supportedAtK != null }.takeIf { it > 0 }
         val abstentionChecked = cases.count { it.abstained == true }.takeIf { it > 0 }
+        val recallChecked = cases.size.takeIf { kind == EvalKind.RECALL }
         val rankedCases = cases.filter { it.abstained != true }
         return SuiteMetrics(
             p50Ms = Percentiles.of(cases.map { it.durationMs }, P50),
@@ -176,6 +184,11 @@ object SuiteMetricsCalculator {
             supported = supportChecked?.let { cases.count { case -> case.supported == true } },
             evidenceChecked = evidenceChecked,
             evidenceSupported = evidenceChecked?.let { cases.count { case -> case.supportedAtK == true } },
+            answerChecked = recallChecked,
+            answerSupportedAt5 = recallChecked?.let { cases.count { case -> case.answerAtK == true } },
+            candidateChecked = recallChecked,
+            candidateTargetAt50 = recallChecked?.let { cases.count { case -> case.candidateRank != null } },
+            candidateEvidenceAt50 = recallChecked?.let { cases.count { case -> case.evidenceCandidateRank != null } },
             abstentionChecked = abstentionChecked,
             staleAnswers = abstentionChecked?.let { cases.count { case -> case.abstained == true && !case.ok } },
             retrieval = when (kind) {
