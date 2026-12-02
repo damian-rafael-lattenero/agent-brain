@@ -27,6 +27,8 @@ data class QueryRequest(
     val k: Int = RagStore.DEFAULT_K,
     val rerank: Boolean = false,
     val iterate: Boolean = false,
+    /** Adds one HyDE leg: a hypothetical answer passage embedded as a document. */
+    val hyde: Boolean = false,
 )
 
 @Serializable
@@ -100,9 +102,9 @@ class RagService(
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
         val queryLegs = QueryExpansion.legs(text, restate(text))
         val fused = if (request.iterate) {
-            searchIterated(queryLegs, text, request.k)
+            searchIterated(queryLegs, text, request.k, request.hyde)
         } else {
-            searchFused(queryLegs, request.k)
+            searchFused(queryLegs, request.k, request.hyde)
         }
         val (hits, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
         val topSim = hits.firstOrNull()?.similarity
@@ -153,14 +155,38 @@ class RagService(
         )
     }
 
-    /** Every expansion adds chunk and document candidates; no new leg replaces an existing one. */
-    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int): FusedStage =
-        fuse(
-            (listOf(legs.primary) + legs.extras)
-                .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k) }
-                .flatten(),
-            k,
-        )
+    /**
+     * Every expansion adds chunk and document candidates; no new leg replaces
+     * an existing one. HyDE adds one hypothetical-answer document leg: its
+     * embedding uses the document prefix while full-text keeps the query.
+     */
+    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int, hyde: Boolean): FusedStage {
+        val base = (listOf(legs.primary) + legs.extras)
+            .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k) }
+            .flatten()
+        val hypothetical = if (!hyde) {
+            null
+        } else {
+            val author = chat
+            val passage = if (author == null) {
+                null
+            } else {
+                bestEffort("hyde") {
+                    val answer = author.completeJson(HyDe.systemPrompt(), HyDe.userPrompt(legs.primary), HyDe.SCHEMA)
+                    HyDe.parse(answer.text, answer.truncated)
+                }
+            }
+            passage?.let { text ->
+                val embedding = provider.embed(listOf(RagEmbeddingText.document(provider.model, text))).single()
+                LegHits(
+                    QueryExpansion.LegRole.HYPOTHETICAL,
+                    text,
+                    store.search(embedding, legs.primary, provider.model, k),
+                )
+            }
+        }
+        return fuse(base + listOfNotNull(hypothetical), k)
+    }
 
     /** The English restatement, or null when there is nothing to add. Never throws. */
     private suspend fun restate(text: String): String? {
@@ -185,8 +211,8 @@ class RagService(
      * retrieval never breaks because the loop could not ask (the rerank's
      * law, restated for the loop).
      */
-    private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int): FusedStage {
-        val base = searchFused(legs, k)
+    private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int, hyde: Boolean): FusedStage {
+        val base = searchFused(legs, k, hyde)
         val subQueries = decompose(text)
         val subLegs = subQueries.flatMap { sub ->
             try {

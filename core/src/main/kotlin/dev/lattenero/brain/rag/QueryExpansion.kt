@@ -90,7 +90,7 @@ object QueryExpansion {
 
     /** Where one retrieval leg came from: the trace names it instead of guessing. */
     @Serializable
-    enum class LegRole { ORIGINAL, RESTATEMENT, SYNONYM, SUB_QUERY, DOCUMENT }
+    enum class LegRole { ORIGINAL, RESTATEMENT, SYNONYM, SUB_QUERY, DOCUMENT, HYPOTHETICAL }
 
     /**
      * What the store is searched with: the text of the first leg, every leg

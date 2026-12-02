@@ -108,6 +108,8 @@ data class EvalOptions(
     val timeSource: TimeSource = TimeSource.Monotonic,
     val wallClock: () -> Instant = Instant::now,
     val rerank: Boolean = false,
+    /** Adds the HyDE hypothesis leg to every recall query; chat-free lanes ignore it. */
+    val hyde: Boolean = false,
     /** The deterministic lane: no restatement, decomposition or reranker model call. */
     val chatFree: Boolean = false,
 )
@@ -264,6 +266,7 @@ class EvalRunner(
                 k = RECALL_K,
                 rerank = !options.chatFree && options.rerank,
                 iterate = !options.chatFree && suite.iterate,
+                hyde = !options.chatFree && options.hyde,
             ),
         )
         val hits = execution.response.hits
@@ -293,14 +296,7 @@ class EvalRunner(
             supportRank = supportRank,
             supportedAtK = supportedAtK,
             trace = execution.trace,
-            failure = if (rank == null) {
-                val candidate = execution.trace.bestLegRank(case.uri)?.toString() ?: "absent"
-                val fusedRank = execution.trace.fusedRank(case.uri)?.toString() ?: "absent"
-                "expected ${case.uri} in the top $RECALL_K, top hit was ${top?.uri ?: "none"}; " +
-                    "candidate rank $candidate, fused rank $fusedRank"
-            } else {
-                null
-            },
+            failure = if (rank == null) recallFailure(case.uri, top?.uri, execution.trace, RECALL_K) else null,
         )
     }
 
@@ -586,6 +582,14 @@ class EvalRunner(
         private fun cell(value: String?): String =
             (value ?: "-").replace("|", "\\|").replace("\n", " ").take(MAX_CELL)
     }
+}
+
+/** The failure line names where an expected URI was lost: candidate leg, fused stage, or nowhere. */
+private fun recallFailure(expectedUri: String, topUri: String?, trace: RetrievalTrace, k: Int): String {
+    val candidate = trace.bestLegRank(expectedUri)?.toString() ?: "absent"
+    val fusedRank = trace.fusedRank(expectedUri)?.toString() ?: "absent"
+    return "expected $expectedUri in the top $k, top hit was ${topUri ?: "none"}; " +
+        "candidate rank $candidate, fused rank $fusedRank"
 }
 
 private const val MAX_CELL = 160

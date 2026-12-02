@@ -113,9 +113,10 @@ const val USAGE = """usage: agent-brain <command> [args]
                      index the owner's repos under ~/Projects (kap, bot, zcode-bot-kotlin,
                      agent-brain); --dry-run scans and reports, no Postgres needed;
                      --force re-embeds unchanged documents
-  query TEXT [--k N] [--iterate]
+  query TEXT [--k N] [--iterate] [--hyde]
                      hybrid retrieval with citations (no generation); --iterate runs the
-                     agentic loop: decompose into sub-queries and fuse every leg
+                     agentic loop: decompose into sub-queries and fuse every leg;
+                     --hyde adds a hypothetical-answer document leg
   memory search TEXT [--k N] | recent [--k N] [--kind K] | save KIND TEXT | quarantine | status | run [--once]
   memory quarantine-stats
                      quarantine reasons bucketed (template-echo / invalid-extraction / gave-up) —
@@ -389,7 +390,11 @@ private fun indexPlan(plan: Repos.Plan, force: Boolean): Int {
 }
 
 /** The eval's chat-policy switches, parsed once and passed as one value. */
-private data class EvalFlags(val rerank: Boolean = false, val chatFree: Boolean = false)
+private data class EvalFlags(
+    val rerank: Boolean = false,
+    val chatFree: Boolean = false,
+    val hyde: Boolean = false,
+)
 
 /** The parsed invocation shared by the single run and the matrix: one place for flags and defaults. */
 private class EvalInvocation(
@@ -432,7 +437,11 @@ private fun parseEvalInvocation(args: List<String>): EvalInvocation {
         prices = PriceTable.load(),
         config = Config.load(),
         outDir = outDir,
-        flags = EvalFlags(rerank = "--rerank" in args, chatFree = "--kernel" in args),
+        flags = EvalFlags(
+            rerank = "--rerank" in args,
+            chatFree = "--kernel" in args,
+            hyde = "--hyde" in args,
+        ),
     )
 }
 
@@ -447,6 +456,7 @@ private fun evalSuite(invocation: EvalInvocation): Int {
             gate = gate,
             prices = invocation.prices,
             rerank = invocation.flags.rerank,
+            hyde = invocation.flags.hyde,
             chatFree = invocation.flags.chatFree,
         ),
     ).run()
@@ -861,11 +871,11 @@ private fun backfillEdges(): Int {
 
 private fun query(args: List<String>): Int {
     val k = args.optionValue("--k")?.toIntOrNull() ?: QueryRequest(query = "").k
-    val text = args.withoutOption("--k").withoutOption("--iterate").joinToString(" ")
+    val text = args.withoutOption("--k").withoutOption("--iterate").withoutOption("--hyde").joinToString(" ")
     if (text.isBlank()) return usage()
     val config = Config.load()
     return withBrain(config) { brain ->
-        val response = brain.rag.query(QueryRequest(text, k, iterate = "--iterate" in args))
+        val response = brain.rag.query(QueryRequest(text, k, iterate = "--iterate" in args, hyde = "--hyde" in args))
         printJson(responseJson.encodeToJsonElement(QueryResponse.serializer(), response))
         EXIT_OK
     }
