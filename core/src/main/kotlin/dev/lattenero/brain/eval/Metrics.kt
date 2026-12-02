@@ -138,6 +138,9 @@ data class SuiteMetrics(
     /** Recall only: how many cases had a needle and how many had ANY supporting hit in the top k. */
     val evidenceChecked: Int? = null,
     val evidenceSupported: Int? = null,
+    /** Memory abstention only: cases that asked for absence and cases that invented an answer. */
+    val abstentionChecked: Int? = null,
+    val staleAnswers: Int? = null,
     /** Recall only: the graded retrieval columns (MRR, recall@1/@5, nDCG@5) the gate alone cannot say. */
     val retrieval: RetrievalSummary? = null,
 )
@@ -159,6 +162,8 @@ object SuiteMetricsCalculator {
         val cost = prices.cost(identity.provider, identity.model, promptTokens, completionTokens)
         val supportChecked = cases.count { it.supported != null }.takeIf { it > 0 }
         val evidenceChecked = cases.count { it.supportedAtK != null }.takeIf { it > 0 }
+        val abstentionChecked = cases.count { it.abstained == true }.takeIf { it > 0 }
+        val rankedCases = cases.filter { it.abstained != true }
         return SuiteMetrics(
             p50Ms = Percentiles.of(cases.map { it.durationMs }, P50),
             p95Ms = Percentiles.of(cases.map { it.durationMs }, P95),
@@ -171,8 +176,13 @@ object SuiteMetricsCalculator {
             supported = supportChecked?.let { cases.count { case -> case.supported == true } },
             evidenceChecked = evidenceChecked,
             evidenceSupported = evidenceChecked?.let { cases.count { case -> case.supportedAtK == true } },
-            retrieval = if (kind == EvalKind.RECALL || kind == EvalKind.MEMORY || kind == EvalKind.USAGE) {
-                RetrievalMetrics.summary(cases.map { it.rank }, EvalRunner.RECALL_K)
+            abstentionChecked = abstentionChecked,
+            staleAnswers = abstentionChecked?.let { cases.count { case -> case.abstained == true && !case.ok } },
+            retrieval = if (
+                (kind == EvalKind.RECALL || kind == EvalKind.MEMORY || kind == EvalKind.USAGE) &&
+                rankedCases.isNotEmpty()
+            ) {
+                RetrievalMetrics.summary(rankedCases.map { it.rank }, EvalRunner.RECALL_K)
             } else {
                 null
             },

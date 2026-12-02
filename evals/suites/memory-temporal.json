@@ -1,0 +1,22 @@
+{
+  "name": "memory-temporal",
+  "kind": "memory",
+  "gate": 0.6,
+  "description": "Temporal memory: the seeded facts carry explicit dates and ordering, so the question grades whether retrieval preserves the time-bearing claim rather than a date-free paraphrase.",
+  "cases": [
+    {
+      "type": "memory",
+      "id": "vega-finish",
+      "content": "The Vega rollout started on 3 November and finished on 9 November.",
+      "question": "when did the Vega rollout finish?",
+      "expect": "9 November"
+    },
+    {
+      "type": "memory",
+      "id": "kepler-before-vega",
+      "content": "The Kepler incident opened on 1 November, before the Vega rollout started.",
+      "question": "which event happened before the Vega rollout started?",
+      "expect": "Kepler incident"
+    }
+  ]
+}

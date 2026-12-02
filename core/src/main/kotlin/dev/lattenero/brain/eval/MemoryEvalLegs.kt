@@ -27,7 +27,8 @@ class MemoryEvalLegs(private val timeSource: TimeSource = TimeSource.Monotonic) 
     /** The seeded rows, in suite order (contradiction: old/new interleaved). */
     suspend fun seed(brain: Brain, suite: EvalSuite): List<Long> {
         val contents = when (suite.kind) {
-            EvalKind.MEMORY -> suite.cases.filterIsInstance<MemoryCase>().map { it.content }
+            EvalKind.MEMORY -> suite.cases.filterIsInstance<MemoryCase>()
+                .flatMap { case -> listOf(case.content) + case.context }
             EvalKind.CONTRADICTION -> suite.cases.filterIsInstance<ContradictionCase>()
                 .flatMap { listOf(it.oldFact, it.newFact) }
             else -> emptyList()
@@ -60,20 +61,27 @@ class MemoryEvalLegs(private val timeSource: TimeSource = TimeSource.Monotonic) 
             val relatedOk = case.relatedNeedle?.let { needle ->
                 response.related.any { EvalAssertions.supports(it.content, listOf(needle)) }
             }
+            // A normal case needs the expected memory; an abstention case needs
+            // its absence. Treating "no result" as an automatic pass is the
+            // mistake this field exists to make impossible.
+            val recallOk = if (case.expectAbsent) rank == null else rank != null
             CaseResult(
                 id = case.id,
-                ok = rank != null && relatedOk != false,
+                ok = recallOk && relatedOk != false,
                 durationMs = durationMs,
                 promptTokens = Tokens.estimate(case.question),
                 tokensEstimated = true,
                 question = case.question,
                 rank = rank,
                 relatedHits = response.related.size,
+                abstained = case.expectAbsent,
                 supported = relatedOk,
                 failure = when {
-                    rank == null -> "expected a hit containing '${case.expect}' in the top ${case.k}"
-                    relatedOk == false -> "the related field carried no memory matching '${case.relatedNeedle}'"
-                    else -> null
+                    recallOk && relatedOk == false ->
+                        "the related field carried no memory matching '${case.relatedNeedle}'"
+                    recallOk -> null
+                    case.expectAbsent -> "abstention failed: a hit contained '${case.expect}' at rank $rank"
+                    else -> "expected a hit containing '${case.expect}' in the top ${case.k}"
                 },
             )
         }

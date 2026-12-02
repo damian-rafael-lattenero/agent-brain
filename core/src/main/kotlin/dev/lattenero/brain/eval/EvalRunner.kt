@@ -63,6 +63,8 @@ data class CaseResult(
     val expectedVerdict: String? = null,
     /** Memory suites: how many graph neighbors traveled with the hit. */
     val relatedHits: Int? = null,
+    /** Abstention suites: true when the expected answer is absence, not a hit. */
+    val abstained: Boolean? = null,
     /** Usage suites: how many of the served chunks the judge graded relevant. */
     val relevantCount: Int? = null,
     /** Usage suites: the judge's verdict verbatim (capped evidence, also stored on the log row). */
@@ -487,6 +489,9 @@ class EvalRunner(
             }
             report.metrics.evidenceChecked?.let {
                 appendLine("- evidence support@5: ${report.metrics.evidenceSupported}/$it cases had a supporting hit in the top 5")
+            }
+            report.metrics.abstentionChecked?.let {
+                appendLine("- abstention: ${it - (report.metrics.staleAnswers ?: 0)}/$it clean · stale answers ${report.metrics.staleAnswers}")
             }
             report.metrics.retrieval?.let { r ->
                 appendLine(

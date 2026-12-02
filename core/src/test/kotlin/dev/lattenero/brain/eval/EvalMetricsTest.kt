@@ -113,6 +113,27 @@ class EvalMetricsTest {
     }
 
     @Test
+    fun `abstention cases grade absence and stay out of the rank columns`() {
+        val cases = listOf(
+            CaseResult(id = "clean", ok = true, durationMs = 10, rank = null, abstained = true),
+            CaseResult(id = "stale", ok = false, durationMs = 10, rank = 1, abstained = true),
+            CaseResult(id = "normal", ok = true, durationMs = 10, rank = 2, abstained = null),
+        )
+        val metrics = SuiteMetricsCalculator.of(
+            cases,
+            EvalKind.MEMORY,
+            PriceTable(),
+            ModelIdentity("m", "ollama", "n"),
+            0,
+        )
+        val retrieval = requireNotNull(metrics.retrieval) { "memory suites keep their rank columns" }
+        assertThat(metrics.abstentionChecked).isEqualTo(2)
+        assertThat(metrics.staleAnswers).isEqualTo(1)
+        assertThat(retrieval.cases).isEqualTo(1)
+        assertThat(retrieval.mrr).isEqualTo(0.5)
+    }
+
+    @Test
     fun `recall suites carry the graded retrieval summary, other kinds never do`() {
         val ranks = listOf<Int?>(1, 1, 3, null, 2)
         val cases = ranks.mapIndexed { index, rank ->

@@ -1,0 +1,38 @@
+{
+  "name": "memory-multi-session",
+  "kind": "memory",
+  "gate": 0.6,
+  "description": "Multi-session memory: the question needs a fact that was established across more than one seeded session, while the other cases' facts ride as distractors.",
+  "cases": [
+    {
+      "type": "memory",
+      "id": "atlas-version",
+      "content": "The Atlas migration moved the primary database to Postgres 18 on 12 November.",
+      "context": [
+        "The Atlas rollback drill ran on 14 November against the same Postgres 18 cluster."
+      ],
+      "question": "which database version did the Atlas migration use for the primary and the rollback drill?",
+      "expect": "Postgres 18"
+    },
+    {
+      "type": "memory",
+      "id": "bluefin-blocker",
+      "content": "The Bluefin deploy is blocked on the missing signing certificate.",
+      "context": [
+        "The Bluefin certificate rotation is owned by the platform team."
+      ],
+      "question": "what blocks the Bluefin deploy?",
+      "expect": "signing certificate"
+    },
+    {
+      "type": "memory",
+      "id": "orion-promotion",
+      "content": "The Orion batch job writes to the staging bucket before promotion.",
+      "context": [
+        "Promotion to production happens after the Orion checksum gate."
+      ],
+      "question": "where does Orion write before production promotion?",
+      "expect": "staging bucket"
+    }
+  ]
+}

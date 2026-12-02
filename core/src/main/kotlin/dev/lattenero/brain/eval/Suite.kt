@@ -171,6 +171,10 @@ data class MemoryCase(
     val expect: String,
     /** When set, some `related` entry's content must contain this needle. */
     val relatedNeedle: String? = null,
+    /** Facts that must be seeded too, for multi-session and temporal cases. */
+    val context: List<String> = emptyList(),
+    /** Abstention: the needle must NOT appear in any returned memory. */
+    val expectAbsent: Boolean = false,
     val k: Int = DEFAULT_MEMORY_K,
 ) : EvalCase {
     companion object {
@@ -306,6 +310,9 @@ data class EvalSuite(
             "grounded-citation",
             "contradiction-core",
             "memory-core",
+            "memory-multi-session",
+            "memory-temporal",
+            "memory-abstention",
             "real-questions",
             "multi-hop",
             "canon-recall",
