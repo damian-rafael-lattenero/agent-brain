@@ -121,7 +121,7 @@ class RagStore(private val db: Database) {
         }
     }
 
-    /** Chunk hybrid search and document-card search are independent and share one embedding. */
+    /** Chunk hybrid search and one document representative share one embedding. */
     suspend fun searchCandidates(
         queryEmbedding: FloatArray,
         queryText: String,
@@ -129,7 +129,7 @@ class RagStore(private val db: Database) {
         k: Int = DEFAULT_K,
     ): SearchCandidates = kap(::SearchCandidates)
         .with { chunks from search(queryEmbedding, queryText, embedModel, k) }
-        .with { documents from searchDocumentCards(queryEmbedding, embedModel, k) }
+        .with { documents from searchDocumentCards(queryEmbedding, embedModel, DOCUMENT_LEG_DEPTH) }
         .evalGraph()
 
     /** Each ranked card contributes its document's nearest chunk to the candidate pool. */
@@ -180,6 +180,14 @@ class RagStore(private val db: Database) {
         const val DEFAULT_K = 5
         const val CANDIDATE_FACTOR = 4
         const val MIN_CANDIDATES = 50
+
+        /**
+         * The card leg's top result only. The three-run DocCard A/B measured
+         * equal-depth document votes displacing five correct chunk targets
+         * (16 -> 14); a trace replay with one vote per query text recovered
+         * four of them. Candidate recall stays a chunk-first problem.
+         */
+        const val DOCUMENT_LEG_DEPTH = 1
 
         /** The fusion constant lives in the pure core ([Rrf]); the SQL below is its executable twin. */
         const val RRF_K = Rrf.K

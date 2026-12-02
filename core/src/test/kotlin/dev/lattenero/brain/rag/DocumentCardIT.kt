@@ -72,6 +72,29 @@ class DocumentCardIT {
         assertThat(store.searchDocumentCards(query, "another-model", k = 5)).isEmpty()
     }
 
+    @Test
+    fun `candidate search fuses only the top document card`() = runBlocking<Unit> {
+        val content = "A second document that must not contribute more than one card vote."
+        val docId = (store.upsertDocument(
+            "test",
+            "/corpus/second-card.md",
+            "second-card.md",
+            content,
+            Corpus.sha256(content),
+        ) as RagStore.Upsert.Changed).docId
+        store.replaceChunks(
+            docId,
+            MODEL,
+            listOf(RagStore.ChunkRow(0, "second-card.md", content, basis(6))),
+            RagStore.DocumentCardRow("a distinct second card", basis(5)),
+        )
+
+        val candidates = store.searchCandidates(basis(5), "ignored text", MODEL, k = 5)
+
+        assertThat(candidates.documents).hasSize(RagStore.DOCUMENT_LEG_DEPTH)
+        assertThat(candidates.documents.single().uri).isEqualTo("/corpus/second-card.md")
+    }
+
     private fun basis(index: Int): FloatArray = FloatArray(dim).also { it[index] = 1.0f }
 
     companion object {
