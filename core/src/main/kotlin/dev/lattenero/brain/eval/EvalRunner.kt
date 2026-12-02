@@ -301,11 +301,13 @@ class EvalRunner(
             )
             recallCase(
                 case,
-                canonical.response.hits,
-                canonical.trace,
-                candidate.response.hits,
-                durationMs,
-                evidenceDocs,
+                RecallInputs(
+                    canonicalHits = canonical.response.hits,
+                    trace = canonical.trace,
+                    candidateHits = candidate.response.hits,
+                    durationMs = durationMs,
+                    evidenceDocuments = evidenceDocs,
+                ),
             )
         }
 
@@ -688,15 +690,23 @@ private fun recallRow(row: CaseResult): List<String?> = listOf(
     row.supportedAtK?.let { if (it) "rank ${row.supportRank}" else "no" },
 )
 
+/** The two retrieval depths and the document texts one recall case needs. */
+private data class RecallInputs(
+    val canonicalHits: List<Hit>,
+    val trace: RetrievalTrace,
+    val candidateHits: List<Hit>,
+    val durationMs: Long,
+    val evidenceDocuments: Map<Long, String>,
+)
+
 /** One recall case as a pure projection of production-depth and candidate-depth hits. */
 private fun recallCase(
     case: RecallCase,
-    canonicalHits: List<Hit>,
-    trace: RetrievalTrace,
-    candidateHits: List<Hit>,
-    durationMs: Long,
-    evidenceDocuments: Map<Long, String>,
+    inputs: RecallInputs,
 ): CaseResult {
+    val canonicalHits = inputs.canonicalHits
+    val candidateHits = inputs.candidateHits
+    val evidenceDocuments = inputs.evidenceDocuments
     val canonicalRank = rankOf(canonicalHits) { it.uri.endsWith(case.uri) }
     val answerRank = rankOf(canonicalHits) { hit -> case.expectedUris.any { hit.uri.endsWith(it) } }
     val rank = canonicalRank?.takeIf { it <= EvalRunner.RECALL_K }
@@ -709,7 +719,7 @@ private fun recallCase(
     return CaseResult(
         id = case.id,
         ok = EvalAssertions.recall(rank),
-        durationMs = durationMs,
+        durationMs = inputs.durationMs,
         promptTokens = Tokens.estimate(case.question),
         tokensEstimated = true,
         question = case.question,
@@ -723,9 +733,9 @@ private fun recallCase(
         supported = supported,
         supportRank = supportRank,
         supportedAtK = supportedAtK,
-        trace = trace,
+        trace = inputs.trace,
         failure = if (rank == null) {
-            recallFailure(case.uri, trace, EvalRunner.RECALL_K, canonicalRank, answerRank)
+            recallFailure(case.uri, inputs.trace, EvalRunner.RECALL_K, canonicalRank, answerRank)
         } else {
             null
         },
