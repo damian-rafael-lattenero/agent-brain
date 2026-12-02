@@ -207,6 +207,7 @@ class Brain private constructor(
         halfLifeDays = config.memoryHalfLifeDays,
         graph = memoryGraph,
         edges = edgeBuilder,
+        reconciler = memoryReconciler,
     )
 
     /**

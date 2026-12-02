@@ -476,6 +476,10 @@ data class MemorySearchResponse(
 
 class MemoryRequestException(message: String) : IllegalArgumentException(message)
 
+// The constructor is the dependency surface: store, embedder, extractor,
+// lifecycle knob, graph, edge builder and the verdict pass. A bundle object
+// would hide the wiring the composition root owns.
+@Suppress("LongParameterList")
 class MemoryService(
     private val provider: EmbeddingProvider,
     private val store: MemoryStore,
@@ -483,6 +487,8 @@ class MemoryService(
     private val halfLifeDays: Int,
     private val graph: MemoryGraphStore? = null,
     private val edges: EdgeBuilder? = null,
+    /** The same judge-before-merge pass the worker uses; null keeps the row pending. */
+    private val reconciler: MemoryReconciler? = null,
 ) {
     suspend fun search(request: MemorySearchRequest): MemorySearchResponse {
         val text = request.query.trim()
@@ -515,20 +521,39 @@ class MemoryService(
         }
     }
 
+    /**
+     * A manual save follows the worker's truth-preserving path: insert the
+     * claim provisionally, then let the same reconciler decide Same / Supersede
+     * / Distinct. The old `saveManual` dedup merged a near-duplicate before a
+     * judge could see it, so a correction above cosine 0.90 was silently lost.
+     *
+     * The surviving row is returned: Same returns the reinforced old row,
+     * Supersede returns the new claim, Distinct/skipped returns the new row.
+     * A skipped verdict leaves the row pending for the worker.
+     */
     suspend fun save(request: MemorySaveRequest): Memory {
         val content = request.content.trim()
         if (content.length < MemoryExtractor.MIN_ITEM_CHARS) throw MemoryRequestException("content too short")
-        val vector = provider.embed(listOf(content)).single()
-        val id = store.saveManual(
-            request.kind.wire,
-            content.take(MemoryExtractor.MAX_ITEM_CHARS),
+        val clipped = content.take(MemoryExtractor.MAX_ITEM_CHARS)
+        val vector = provider.embed(listOf(clipped)).single()
+        val id = store.saveRaw(
+            MemoryStore.MemoryRow(request.kind.wire, clipped, vector),
             provider.model,
-            vector,
             request.sessionId,
         )
-        buildEdges(id)
-        // The id is the surviving row: a near-duplicate save returns the existing memory, reinforced.
-        return store.byId(id) ?: Memory(id, request.kind.wire, content, request.sessionId, null, 1.0, "")
+        if (reconciler == null) {
+            // No judge wired: this is a direct whole-memory save, not a
+            // provisional worker candidate.
+            store.markReconciled(id)
+        }
+        val reconciled = reconciler?.reconcileOne(id, provider.model, halfLifeDays)
+        val survivorId = reconciled
+            ?.takeIf { it.action == ReconcileAction.MergeIntoOld }
+            ?.oldId
+            ?: id
+        buildEdges(survivorId)
+        return store.byId(survivorId)
+            ?: Memory(survivorId, request.kind.wire, clipped, request.sessionId, null, 1.0, "")
     }
 
     suspend fun recent(limit: Int, kind: MemoryKind?): List<Memory> {
