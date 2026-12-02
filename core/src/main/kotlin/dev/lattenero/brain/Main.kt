@@ -67,6 +67,7 @@ import kap.ProcessStoppedException
 import kap.evalGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
@@ -249,11 +250,13 @@ private fun serve(): Int {
                         config.memoryPollMs, brain.chat.name, brain.chat.model,
                     )
                 }
-                BrainServer.start(
+                BrainServer.resource(
                     config, brain.readiness, brain.bus, brain.rag, brain.indexer, brain.memory,
-                    wait = true, busProcess = busProcess, evalLedger = brain.evalLedger,
+                    busProcess = busProcess, evalLedger = brain.evalLedger,
                     metricsRegistry = brain.metricsRegistry, ragQueryLogger = brain.ragQueryLog,
-                )
+                ).use {
+                    awaitCancellation()
+                }
             }
         }
     }

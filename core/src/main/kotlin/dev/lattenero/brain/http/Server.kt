@@ -333,27 +333,56 @@ fun readCorpusFile(config: Config): List<String> =
         emptyList()
     }
 
+/** The running HTTP engine and the JVM hook that stops it during shutdown. */
+data class ManagedServer(val server: EmbeddedServer<*, *>, val shutdownHook: Thread)
+
 object BrainServer {
-    fun start(
+    /** Grace for in-flight requests, then a hard stop bound: shutdown must terminate. */
+    private const val SHUTDOWN_GRACE_MS = 2_000L
+    private const val SHUTDOWN_TIMEOUT_MS = 10_000L
+
+    /**
+     * The HTTP server as a [kap.Resource]: acquisition starts the engine
+     * without blocking, release stops it with the same grace/timeout bounds.
+     * A JVM shutdown hook covers SIGTERM, where the coroutine scope may never
+     * resume; normal cancellation and failures use the Resource release.
+     */
+    fun resource(
         config: Config,
         readiness: Readiness,
         bus: BusPipeline?,
         rag: RagService?,
         indexer: Indexer?,
         memory: MemoryService?,
-        wait: Boolean,
         busProcess: ProcessHandle<*>? = null,
         evalLedger: EvalLedger? = null,
         metricsRegistry: PrometheusMeterRegistry? = null,
         ragQueryLogger: RagQueryLogger? = null,
-    ): EmbeddedServer<*, *> {
-        val server = embeddedServer(CIO, host = config.httpHost, port = config.httpPort) {
-            brainModule(
-                config, readiness, bus, rag, indexer, memory, busProcess, evalLedger, metricsRegistry,
-                ragQueryLogger,
+    ): kap.Resource<ManagedServer> = kap.Resource(
+        acquire = {
+            val server = embeddedServer(CIO, host = config.httpHost, port = config.httpPort) {
+                brainModule(
+                    config, readiness, bus, rag, indexer, memory, busProcess, evalLedger, metricsRegistry,
+                    ragQueryLogger,
+                )
+            }
+            server.start(wait = false)
+            val hook = Thread(
+                { server.stop(SHUTDOWN_GRACE_MS, SHUTDOWN_TIMEOUT_MS) },
+                "agent-brain-http-shutdown",
             )
-        }
-        log.info("agent-brain $VERSION listening on ${config.httpHost}:${config.httpPort}")
-        return server.start(wait = wait)
-    }
+            Runtime.getRuntime().addShutdownHook(hook)
+            log.info("agent-brain $VERSION listening on ${config.httpHost}:${config.httpPort}")
+            ManagedServer(server, hook)
+        },
+        release = { managed ->
+            try {
+                Runtime.getRuntime().removeShutdownHook(managed.shutdownHook)
+            } catch (_: IllegalStateException) {
+                // The JVM is already shutting down and the hook is running.
+            }
+            managed.server.stop(SHUTDOWN_GRACE_MS, SHUTDOWN_TIMEOUT_MS)
+            log.info("agent-brain HTTP server stopped")
+        },
+    )
 }
