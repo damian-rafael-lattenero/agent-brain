@@ -38,6 +38,7 @@ import dev.lattenero.brain.rag.CountingTracer
 import dev.lattenero.brain.rag.ChunkContextualizer
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
+import dev.lattenero.brain.rag.IndexerOptions
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
@@ -137,8 +138,10 @@ class Brain private constructor(
         store = ragStore,
         embed = embedPipeline,
         tracer = tracer,
-        docConcurrency = config.indexDocConcurrency,
-        contextualizer = contextualizer,
+        options = IndexerOptions(
+            docConcurrency = config.indexDocConcurrency,
+            contextualizer = contextualizer,
+        ),
     )
     val memoryStore: MemoryStore = MemoryStore(db)
 

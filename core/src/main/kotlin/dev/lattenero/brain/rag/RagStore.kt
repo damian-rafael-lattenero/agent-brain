@@ -152,7 +152,7 @@ class RagStore(private val db: Database) {
     suspend fun documentContext(docId: Long, model: String): DocumentContext? = db.withDriver { brainDb ->
         brainDb.ragQueries.existingDocumentContext(docId, model).executeAsOneOrNull()?.let { row ->
             val origin = ContextOrigin.entries.firstOrNull { it.wire == row.context_origin } ?: ContextOrigin.FALLBACK
-            DocumentContext(row.context_text.orEmpty(), row.context_model.orEmpty(), origin)
+            DocumentContext(row.context_text, row.context_model ?: model, origin)
         }
     }
 

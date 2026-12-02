@@ -106,6 +106,11 @@ class ContextualIndexIT {
             breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
             attempts = 1,
         )
-        return Indexer(store, pipeline, tracer, docConcurrency = 2, contextualizer = contextualizer)
+        return Indexer(
+            store,
+            pipeline,
+            tracer,
+            IndexerOptions(docConcurrency = 2, contextualizer = contextualizer),
+        )
     }
 }

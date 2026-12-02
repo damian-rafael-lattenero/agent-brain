@@ -47,7 +47,7 @@ class ReposIT {
             breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
             attempts = 1,
         )
-        return Indexer(store, pipeline, tracer, docConcurrency = 2)
+        return Indexer(store, pipeline, tracer, IndexerOptions(docConcurrency = 2))
     }
 
     private suspend fun idsByUri(db: Database): Map<String, Long> = db.withConnection { conn ->

@@ -145,7 +145,7 @@ class ChunkContextualizer(
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
                 log.warn("context retry {} in {} after {}: {}", attempt, delay, error::class.simpleName, error.message)
             }
-            .traced(PHASE_CONTEXT)
+            .traced(PHASE_CONTEXT, tracer)
             .map { answer ->
                 val generated = ContextPrompts.parse(answer.text, answer.truncated)
                 if (generated == null) {

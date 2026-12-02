@@ -45,17 +45,25 @@ data class IndexReport(
  * run with bounded parallelism under `traverseSettled`, so one failing
  * document is reported, not fatal for the rest (CONVERT discipline).
  */
+data class IndexerOptions(
+    val chunker: Chunker = Chunker(),
+    val docConcurrency: Int = 2,
+    val contextualizer: ChunkContextualizer? = null,
+    // /tests/ is pruned everywhere (ADR-009's hygiene): a hub test file ranked
+    // first on a QuickCheck question — test trees are for tests, not the corpus.
+    val corpus: Corpus = Corpus(prunedPathParts = listOf("/tests/")),
+)
+
 class Indexer(
     private val store: RagStore,
     private val embed: EmbedPipeline,
     private val tracer: CountingTracer,
-    private val chunker: Chunker = Chunker(),
-    private val docConcurrency: Int = 2,
-    private val contextualizer: ChunkContextualizer? = null,
-    // /tests/ is pruned everywhere (ADR-009's hygiene): a hub test file ranked
-    // first on a QuickCheck question — test trees are for tests, not the corpus.
-    private val corpus: Corpus = Corpus(prunedPathParts = listOf("/tests/")),
+    private val options: IndexerOptions = IndexerOptions(),
 ) {
+    private val chunker: Chunker get() = options.chunker
+    private val docConcurrency: Int get() = options.docConcurrency
+    private val contextualizer: ChunkContextualizer? get() = options.contextualizer
+    private val corpus: Corpus get() = options.corpus
 
     sealed interface Outcome {
         val uri: String
