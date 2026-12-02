@@ -48,6 +48,14 @@ let uriOverrides: record = {
     'migrator-race-paraphrase': '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/Migrator.kt'
     'memory-lifecycle-literal': '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt'
     'graph-traversal-law-paraphrase': '/Users/lattenero/Projects/agent-brain/docs/concept-map.md'
+    # Answer-owning EXPLAINERS, not the code that merely contains a constant.
+    # A canonical target must let a reader answer the question from this file.
+    'migrator-lock-literal': '/Users/lattenero/Projects/agent-brain/docs/adr/0007-sqldelight-typed-migration.md'
+    'dream-reconcile-literal': '/Users/lattenero/Projects/agent-brain/docs/concept-map.md'
+    'why-chat-timeout-dead': '/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md'
+    'dedup-pairs-not-corruption': '/Users/lattenero/Projects/agent-brain/docs/concept-map.md'
+    'judge-secrets-durable': '/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md'
+    'queue-attempts-mechanics': '/Users/lattenero/Projects/agent-brain/docs/concept-map.md'
 }
 # The audit's second failure mode: a correct target with a stale needle set.
 # Every replacement is a fact the target actually contains; the audit script
@@ -75,7 +83,7 @@ let cases: list = (($rc.cases ++ $rq.cases) | each {|c|
     | update uri $uri
     | update needles {|row| $needleOverrides | get --optional ($row.id) | default ($row.needles) }
 })
-let desc: string = 'DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.'
+let desc: string = 'DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Six canonical EXPLAINER docs replace code constants where a production document owns the answer; no test fixture is a target. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.'
 {
     name: 'production-recall'
     kind: 'recall'

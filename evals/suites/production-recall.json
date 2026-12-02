@@ -3,13 +3,13 @@
   "kind": "recall",
   "gate": 0.6,
   "live": true,
-  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
+  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. Six canonical EXPLAINER docs replace code constants where a production document owns the answer; no test fixture is a target. Gate 0.6 is provisional and moves only as a reviewable diff, never a silent relaxation.",
   "cases": [
     {
       "type": "recall",
       "id": "migrator-lock-literal",
       "question": "which advisory lock id does the migration runner take?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/0007-sqldelight-typed-migration.md",
       "needles": [
         "727001"
       ]
@@ -123,7 +123,7 @@
       "type": "recall",
       "id": "dream-reconcile-literal",
       "question": "what governs whether a contradiction supersedes the older memory?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
       "needles": [
         "judge",
         "supersede"
@@ -330,7 +330,7 @@
       "type": "recall",
       "id": "why-chat-timeout-dead",
       "question": "why chat_timeout_s did not work and who was cutting first",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/Brain.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "client",
         "timeout"
@@ -360,7 +360,7 @@
       "type": "recall",
       "id": "dedup-pairs-not-corruption",
       "question": "are near-duplicate pairs with an invalidated row corruption",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
       "needles": [
         "invalid",
         "lifecycle"
@@ -380,7 +380,7 @@
       "type": "recall",
       "id": "judge-secrets-durable",
       "question": "where do the judge's secrets live after a deploy that rewrites the plist",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
       "needles": [
         "file",
         "environment"
@@ -399,7 +399,7 @@
       "type": "recall",
       "id": "queue-attempts-mechanics",
       "question": "how does the queue decide which turns are pending and how many times they are retried",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
       "needles": [
         "attempt",
         "pending"
