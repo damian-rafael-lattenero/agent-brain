@@ -269,21 +269,22 @@ class EvalRunner(
         return report(cases, startedAt, mark, identity)
     }
 
-    /** Rank@5 canonical gate plus the multi-URI and evidence columns at candidate depth 50. */
+    /** Canonical rank@5 at production depth, then the same query at candidate depth 50 for reach. */
     private suspend fun recallCases(brain: Brain): List<CaseResult> =
         suite.cases.filterIsInstance<RecallCase>().map { case ->
             val mark = options.timeSource.markNow()
             val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
-            val execution = retrieval.execute(
-                QueryRequest(
-                    case.question,
-                    k = CANDIDATE_K,
-                    rerank = !options.chatFree && options.rerank,
-                    iterate = !options.chatFree && suite.iterate,
-                    hyde = !options.chatFree && options.hyde,
-                ),
+            val request = QueryRequest(
+                case.question,
+                k = RECALL_K,
+                rerank = !options.chatFree && options.rerank,
+                iterate = !options.chatFree && suite.iterate,
+                hyde = !options.chatFree && options.hyde,
             )
-            recallCase(case, execution.response.hits, mark.elapsedNow().inWholeMilliseconds, execution.trace)
+            val canonical = retrieval.execute(request)
+            val durationMs = mark.elapsedNow().inWholeMilliseconds
+            val candidate = retrieval.execute(request.copy(k = CANDIDATE_K))
+            recallCase(case, canonical.response.hits, canonical.trace, candidate.response.hits, durationMs)
         }
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
@@ -611,17 +612,23 @@ private fun recallRow(row: CaseResult): List<String?> = listOf(
     row.supportedAtK?.let { if (it) "rank ${row.supportRank}" else "no" },
 )
 
-/** One recall case as a pure projection of its returned hits and trace. */
-private fun recallCase(case: RecallCase, hits: List<Hit>, durationMs: Long, trace: RetrievalTrace): CaseResult {
-    val canonicalRank = rankOf(hits) { it.uri.endsWith(case.uri) }
-    val answerRank = rankOf(hits) { hit -> case.expectedUris.any { hit.uri.endsWith(it) } }
+/** One recall case as a pure projection of production-depth and candidate-depth hits. */
+private fun recallCase(
+    case: RecallCase,
+    canonicalHits: List<Hit>,
+    trace: RetrievalTrace,
+    candidateHits: List<Hit>,
+    durationMs: Long,
+): CaseResult {
+    val canonicalRank = rankOf(canonicalHits) { it.uri.endsWith(case.uri) }
+    val answerRank = rankOf(canonicalHits) { hit -> case.expectedUris.any { hit.uri.endsWith(it) } }
     val rank = canonicalRank?.takeIf { it <= EvalRunner.RECALL_K }
-    val top = hits.firstOrNull()
+    val top = canonicalHits.firstOrNull()
     val supported = top?.let { hit ->
         if (case.needles.isEmpty()) null else EvalAssertions.supports(hit.content, case.needles)
     }
-    val evidenceRank = evidenceRank(hits, case.needles)
-    val supportedAtK = if (case.needles.isEmpty()) null else evidenceRank != null && evidenceRank <= EvalRunner.RECALL_K
+    val supportRank = evidenceRank(canonicalHits, case.needles)
+    val supportedAtK = if (case.needles.isEmpty()) null else supportRank != null && supportRank <= EvalRunner.RECALL_K
     return CaseResult(
         id = case.id,
         ok = EvalAssertions.recall(rank),
@@ -633,11 +640,11 @@ private fun recallCase(case: RecallCase, hits: List<Hit>, durationMs: Long, trac
         rank = rank,
         answerRank = answerRank,
         answerAtK = answerRank?.let { it <= EvalRunner.RECALL_K },
-        candidateRank = canonicalRank,
-        evidenceCandidateRank = evidenceRank,
+        candidateRank = rankOf(candidateHits) { it.uri.endsWith(case.uri) },
+        evidenceCandidateRank = evidenceRank(candidateHits, case.needles),
         topUri = top?.uri,
         supported = supported,
-        supportRank = evidenceRank,
+        supportRank = supportRank,
         supportedAtK = supportedAtK,
         trace = trace,
         failure = if (rank == null) {
