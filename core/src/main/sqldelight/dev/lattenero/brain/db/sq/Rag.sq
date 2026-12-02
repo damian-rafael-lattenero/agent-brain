@@ -127,6 +127,28 @@ LEFT JOIN fts ON fts.id = c.id
 ORDER BY f.score DESC, c.id
 LIMIT :k;
 
+-- Candidate-only lexical relaxation: strict websearch FTS is an AND of every
+-- term, so one absent word ("default") hides a document whose code constant
+-- carries the other three. The OR query ranks by matched terms; Rrf fusion
+-- with the strict chunk list keeps the extra leg from replacing it.
+searchRagRelaxed:
+WITH params AS (
+  SELECT :model::text AS model, :n::int AS n,
+         to_tsquery('simple', replace(:terms, ' ', ' | ')) AS tsq
+), ranked AS (
+  SELECT c.id, c.doc_id, c.ordinal,
+         ts_rank_cd(c.indexed_tsv, p.tsq) AS rank,
+         row_number() OVER (ORDER BY ts_rank_cd(c.indexed_tsv, p.tsq) DESC, c.id) AS r
+  FROM chunks c, params p
+  WHERE c.embed_model = p.model AND c.indexed_tsv @@ p.tsq
+  ORDER BY rank DESC, c.id LIMIT (SELECT n FROM params)
+)
+SELECT c.id, c.doc_id, d.uri, d.title, c.heading, c.ordinal, c.content, ranked.r
+FROM ranked
+JOIN chunks c ON c.id = ranked.id
+JOIN documents d ON d.id = c.doc_id
+ORDER BY ranked.r;
+
 -- A card recalls its document; the representative is the document's nearest
 -- chunk to the same query vector, so the public result remains cited evidence.
 searchDocumentCards:

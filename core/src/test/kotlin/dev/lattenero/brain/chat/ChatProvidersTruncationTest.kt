@@ -91,4 +91,34 @@ class ChatProvidersTruncationTest {
         )
         assertThat(provider.completeJson("system", "user", schema).truncated).isTrue()
     }
+
+    @Test
+    fun `an explicit output cap overrides the default on both remote providers`() = runTest {
+        val ollamaRequests = mutableListOf<String>()
+        val ollama = OllamaChatProvider(
+            client("""{"message":{"role":"assistant","content":"{}"},"done_reason":"stop"}""", ollamaRequests),
+            "http://fake-ollama",
+            "qwen2.5:1.5b",
+        )
+        ollama.completeJson("system", "user", schema, maxTokens = 4_096)
+        val ollamaSent = Json.parseToJsonElement(ollamaRequests.single()).jsonObject
+        val options = requireNotNull(ollamaSent["options"]?.jsonObject) { "ollama request lost its options" }
+        val numPredict = requireNotNull(options["num_predict"]?.jsonPrimitive) { "ollama request lost num_predict" }
+        assertThat(numPredict.content).isEqualTo("4096")
+
+        val glmRequests = mutableListOf<String>()
+        val glm = GlmChatProvider(
+            client(
+                """{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}]}""",
+                glmRequests,
+            ),
+            "http://fake-glm",
+            "deepseek-v4.1-flash",
+            "test-key",
+        )
+        glm.completeJson("system", "user", schema, maxTokens = 4_096)
+        val glmSent = Json.parseToJsonElement(glmRequests.single()).jsonObject
+        val maxTokens = requireNotNull(glmSent["max_tokens"]?.jsonPrimitive) { "glm request lost max_tokens" }
+        assertThat(maxTokens.content).isEqualTo("4096")
+    }
 }

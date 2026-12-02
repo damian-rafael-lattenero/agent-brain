@@ -216,6 +216,10 @@ data class EvalSuite(
     val kind: EvalKind,
     /** The canonical-URI rank@5 gate; reported exactly as declared, never relaxed by the columns below. */
     val gate: Double,
+    /** Product gate over multi-URI answer@5: any curated document answering the question counts. */
+    val answerGate: Double? = null,
+    /** Product gate over evidence-bearing top-5 hits: the retrieved context really contains the answer. */
+    val evidenceGate: Double? = null,
     /** Optional second gate over evidence-bearing candidates at depth 50 (multi-URI/needle reach). */
     val candidateGate: Double? = null,
     val cases: List<EvalCase>,
@@ -252,8 +256,14 @@ data class EvalSuite(
     }
 
     private fun requireCandidateGate() {
-        candidateGate?.let {
-            if (it !in 0.0..1.0) throw EvalSuiteException("$name: candidateGate must be within 0.0..1.0, got $it")
+        listOf(
+            "answerGate" to answerGate,
+            "evidenceGate" to evidenceGate,
+            "candidateGate" to candidateGate,
+        ).forEach { (gateName, threshold) ->
+            threshold?.let {
+                if (it !in 0.0..1.0) throw EvalSuiteException("$name: $gateName must be within 0.0..1.0, got $it")
+            }
         }
     }
 

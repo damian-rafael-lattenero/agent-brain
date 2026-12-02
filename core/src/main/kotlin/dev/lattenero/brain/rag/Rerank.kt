@@ -25,6 +25,9 @@ object Rerank {
     /** One snippet rides this many characters; a rerank reads shapes, not whole documents. */
     const val SNIPPET_CHARS = 280
 
+    /** The verdict is a permutation of at most 50 numbers; the cap bounds a confused generation. */
+    const val MAX_TOKENS = 4096
+
     /**
      * The verdict as a value → the reordered hits. A valid index moves to its
      * verdict position; an out-of-range or repeated index is ignored; anything

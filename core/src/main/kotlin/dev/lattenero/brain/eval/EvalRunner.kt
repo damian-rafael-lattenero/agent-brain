@@ -95,7 +95,17 @@ data class EvalReport(
     val passed: Int,
     val total: Int,
     val ok: Boolean,
-    /** The second gate: evidence-bearing candidates at depth 50. Null when the suite declares none. */
+    /** Primary product gate: a curated answer-owning document in the top 5. */
+    val answerGate: Double? = null,
+    val answerPassed: Int? = null,
+    val answerChecked: Int? = null,
+    val answerOk: Boolean? = null,
+    /** Primary product gate: a top-5 hit carries the answer evidence. */
+    val evidenceGate: Double? = null,
+    val evidencePassed: Int? = null,
+    val evidenceChecked: Int? = null,
+    val evidenceOk: Boolean? = null,
+    /** The depth-50 gate: evidence-bearing candidates (multi-URI/needle reach). Null when the suite declares none. */
     val candidateGate: Double? = null,
     val candidatePassed: Int? = null,
     val candidateChecked: Int? = null,
@@ -283,7 +293,9 @@ class EvalRunner(
             )
             val canonical = retrieval.execute(request)
             val durationMs = mark.elapsedNow().inWholeMilliseconds
-            val candidate = retrieval.execute(request.copy(k = CANDIDATE_K))
+            // Candidate reach is a generation metric: the reranker grades the
+            // canonical top-five path, never the depth-50 pool it is measured against.
+            val candidate = retrieval.execute(request.copy(k = CANDIDATE_K, relaxed = true, rerank = false))
             recallCase(case, canonical.response.hits, canonical.trace, candidate.response.hits, durationMs)
         }
 
@@ -379,6 +391,12 @@ class EvalRunner(
         val candidateGate = suite.candidateGate
         val candidateChecked = metrics.candidateChecked
         val candidatePassed = metrics.candidateEvidenceAt50
+        val answerGate = suite.answerGate
+        val answerChecked = metrics.answerChecked
+        val answerPassed = metrics.answerSupportedAt5
+        val evidenceGate = suite.evidenceGate
+        val evidenceChecked = metrics.evidenceChecked
+        val evidencePassed = metrics.evidenceSupported
         return EvalReport(
             runId = options.runId,
             suite = suite.name,
@@ -392,13 +410,18 @@ class EvalRunner(
             passed = passed,
             total = cases.size,
             ok = cases.isNotEmpty() && passed.toDouble() / cases.size >= options.gate,
+            answerGate = answerGate,
+            answerPassed = answerPassed,
+            answerChecked = answerChecked,
+            answerOk = gateOk(answerGate, answerPassed, answerChecked),
+            evidenceGate = evidenceGate,
+            evidencePassed = evidencePassed,
+            evidenceChecked = evidenceChecked,
+            evidenceOk = gateOk(evidenceGate, evidencePassed, evidenceChecked),
             candidateGate = candidateGate,
             candidatePassed = candidatePassed,
             candidateChecked = candidateChecked,
-            candidateOk = candidateGate?.let { threshold ->
-                candidateChecked != null && candidateChecked > 0 &&
-                    candidatePassed != null && candidatePassed.toDouble() / candidateChecked >= threshold
-            },
+            candidateOk = gateOk(candidateGate, candidatePassed, candidateChecked),
             metrics = metrics,
             cases = cases,
             startedAt = startedAt.toString(),
@@ -476,26 +499,18 @@ class EvalRunner(
             val matrix = report.matrixId?.let { " · matrix $it" }.orEmpty()
             appendLine("- run: ${report.runId}$matrix")
             appendLine("- started: ${report.startedAt} · ${report.durationMs} ms")
-            val verdict = if (report.ok) "PASS" else "FAIL"
-            appendLine("- **${report.passed}/${report.total} passed (gate ${report.gate}) → $verdict**")
-            report.candidateGate?.let { threshold ->
-                val candidateVerdict = if (report.candidateOk == true) "PASS" else "FAIL"
-                appendLine(
-                    "- **candidate evidence: ${report.candidatePassed}/${report.candidateChecked} " +
-                        "(gate $threshold) → $candidateVerdict**",
-                )
-            }
+            gateLines(report).forEach { appendLine(it) }
             appendLine("- ${metricsLine(report)}")
             report.metrics.supportChecked?.let {
                 appendLine("- citation support@1: ${report.metrics.supported}/$it top hits contain a needle")
             }
-            report.metrics.evidenceChecked?.let {
+            report.metrics.evidenceChecked?.takeIf { report.evidenceGate == null }?.let {
                 appendLine(
                     "- evidence support@5: ${report.metrics.evidenceSupported}/$it " +
                         "cases had a supporting hit in the top 5",
                 )
             }
-            report.metrics.answerChecked?.let {
+            report.metrics.answerChecked?.takeIf { report.answerGate == null }?.let {
                 appendLine("- multi-URI answer@5: ${report.metrics.answerSupportedAt5}/$it cases")
             }
             report.metrics.candidateChecked?.let {
@@ -517,6 +532,57 @@ class EvalRunner(
             appendLine()
             appendLine(casesMarkdown(report))
         }
+
+        /** The gate header lines; a suite that declares no product gate keeps the canonical line only. */
+        private fun gateLines(report: EvalReport): List<String> = buildList {
+            report.answerGate?.let { threshold ->
+                add(
+                    verdictLine(
+                        "product answer@5",
+                        report.answerPassed,
+                        report.answerChecked,
+                        threshold,
+                        report.answerOk,
+                    ),
+                )
+            }
+            report.evidenceGate?.let { threshold ->
+                add(
+                    verdictLine(
+                        "product evidence@5",
+                        report.evidencePassed,
+                        report.evidenceChecked,
+                        threshold,
+                        report.evidenceOk,
+                    ),
+                )
+            }
+            report.candidateGate?.let { threshold ->
+                add(
+                    verdictLine(
+                        "candidate evidence@50",
+                        report.candidatePassed,
+                        report.candidateChecked,
+                        threshold,
+                        report.candidateOk,
+                    ),
+                )
+            }
+            add(
+                "- **canonical target@5: ${report.passed}/${report.total} " +
+                    "passed (gate ${report.gate}) → ${verdict(report.ok)}**",
+            )
+        }
+
+        private fun verdictLine(
+            label: String,
+            passed: Int?,
+            checked: Int?,
+            threshold: Double,
+            ok: Boolean?,
+        ): String = "- **$label: $passed/$checked (gate $threshold) → ${verdict(ok == true)}**"
+
+        private fun verdict(ok: Boolean): String = if (ok) "PASS" else "FAIL"
 
         /** The latency/tokens/cost line shared by the single-run and matrix artifacts. */
         fun metricsLine(report: EvalReport): String {
@@ -653,6 +719,11 @@ private fun recallCase(
             null
         },
     )
+}
+
+/** One threshold over one observed ratio: absent gate/facts grade as null, never as a silent pass. */
+private fun gateOk(threshold: Double?, passed: Int?, checked: Int?): Boolean? = threshold?.let {
+    checked != null && checked > 0 && passed != null && passed.toDouble() / checked >= it
 }
 
 private fun rankOf(hits: List<Hit>, predicate: (Hit) -> Boolean): Int? =

@@ -113,7 +113,7 @@ const val USAGE = """usage: agent-brain <command> [args]
                      index the owner's repos under ~/Projects (kap, bot, zcode-bot-kotlin,
                      agent-brain); --dry-run scans and reports, no Postgres needed;
                      --force re-embeds unchanged documents
-  query TEXT [--k N] [--iterate] [--hyde]
+  query TEXT [--k N] [--iterate] [--hyde] [--rerank] [--relaxed]
                      hybrid retrieval with citations (no generation); --iterate runs the
                      agentic loop: decompose into sub-queries and fuse every leg;
                      --hyde adds a hypothetical-answer document leg
@@ -466,7 +466,13 @@ private fun evalSuite(invocation: EvalInvocation): Int {
     writeArtifact(invocation.outDir, name, markdown, json)
     writeArtifact(invocation.outDir, "latest", markdown, json)
     printJson(responseJson.encodeToJsonElement(EvalReport.serializer(), report))
-    return if (report.ok && report.candidateOk != false) EXIT_OK else EXIT_FAIL
+    val gates = listOf(
+        report.ok,
+        report.answerOk != false,
+        report.evidenceOk != false,
+        report.candidateOk != false,
+    )
+    return if (gates.all { it }) EXIT_OK else EXIT_FAIL
 }
 
 private fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: Boolean): Int {
@@ -871,11 +877,21 @@ private fun backfillEdges(): Int {
 
 private fun query(args: List<String>): Int {
     val k = args.optionValue("--k")?.toIntOrNull() ?: QueryRequest(query = "").k
-    val text = args.withoutOption("--k").withoutOption("--iterate").withoutOption("--hyde").joinToString(" ")
+    val text = args.withoutOption("--k").withoutOption("--iterate").withoutOption("--hyde")
+        .withoutOption("--rerank").withoutOption("--relaxed").joinToString(" ")
     if (text.isBlank()) return usage()
     val config = Config.load()
     return withBrain(config) { brain ->
-        val response = brain.rag.query(QueryRequest(text, k, iterate = "--iterate" in args, hyde = "--hyde" in args))
+        val response = brain.rag.query(
+            QueryRequest(
+                text,
+                k,
+                rerank = "--rerank" in args,
+                iterate = "--iterate" in args,
+                hyde = "--hyde" in args,
+                relaxed = "--relaxed" in args,
+            ),
+        )
         printJson(responseJson.encodeToJsonElement(QueryResponse.serializer(), response))
         EXIT_OK
     }

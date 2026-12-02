@@ -57,7 +57,15 @@ class OllamaChatProvider(
         val error: String? = null,
     )
 
-    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult {
+    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult =
+        completeJson(system, user, schema, maxTokens = null)
+
+    override suspend fun completeJson(
+        system: String,
+        user: String,
+        schema: JsonObject,
+        maxTokens: Int?,
+    ): ChatResult {
         val url = "$baseUrl/api/chat"
         val body: JsonElement = buildJsonObject {
             put("model", model)
@@ -69,7 +77,7 @@ class OllamaChatProvider(
             }
             put("options", buildJsonObject {
                 put("temperature", 0)
-                put("num_predict", numPredict)
+                put("num_predict", maxTokens ?: numPredict)
                 put("num_ctx", numCtx)
             })
         }
@@ -127,11 +135,25 @@ class GlmChatProvider(
     @Serializable
     private data class Response(val choices: List<Choice> = emptyList(), val usage: Usage? = null)
 
-    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult {
+    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult =
+        completeJson(system, user, schema, maxTokens = null)
+
+    override suspend fun completeJson(
+        system: String,
+        user: String,
+        schema: JsonObject,
+        maxTokens: Int?,
+    ): ChatResult {
         val url = "$baseUrl/chat/completions"
         val body: JsonElement = buildJsonObject {
             put("model", model)
             put("temperature", 0)
+            maxTokens?.let {
+                put("max_tokens", it)
+                // A capped generation is the bounded-output lane: CoT tokens
+                // would consume the budget and leave `content` empty.
+                put("thinking", buildJsonObject { put("type", "disabled") })
+            }
             put("response_format", buildJsonObject { put("type", "json_object") })
             putJsonArray("messages") {
                 add(buildJsonObject { put("role", "system"); put("content", system + "\nThe JSON must match this schema: " + schema) })

@@ -68,8 +68,10 @@ class EvalSuitesTest {
         val production = suites.first { it.name == "production-recall" }
         assertThat(production.live).isTrue()
         assertThat(production.gate).isEqualTo(0.6)
+        assertThat(production.answerGate).isEqualTo(0.7)
+        assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
-        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(11)
+        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(17)
         assertThat(suites.filter { it.name !in listOf("canon-recall", "production-recall") }.map { it.live })
             .containsOnly(false)
     }
@@ -170,6 +172,24 @@ class EvalSuitesTest {
         assertThatThrownBy { EvalSuites.parse(badCandidate, "bad").validate() }
             .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("candidateGate must be within")
+
+        val badAnswer = """
+            {"name":"bad","kind":"recall","gate":0.6,"answerGate":-0.1,"cases":[
+              {"type":"recall","id":"one","question":"a","uri":"/a.md"}
+            ]}
+        """.trimIndent()
+        assertThatThrownBy { EvalSuites.parse(badAnswer, "bad").validate() }
+            .isInstanceOf(EvalSuiteException::class.java)
+            .hasMessageContaining("answerGate must be within")
+
+        val badEvidence = """
+            {"name":"bad","kind":"recall","gate":0.6,"evidenceGate":1.1,"cases":[
+              {"type":"recall","id":"one","question":"a","uri":"/a.md"}
+            ]}
+        """.trimIndent()
+        assertThatThrownBy { EvalSuites.parse(badEvidence, "bad").validate() }
+            .isInstanceOf(EvalSuiteException::class.java)
+            .hasMessageContaining("evidenceGate must be within")
 
         val duplicate = """
             {"name":"dup","kind":"recall","gate":0.6,"cases":[

@@ -61,4 +61,16 @@ class RerankLawsTest {
         val snippet = prompt.lineSequence().first { it.startsWith("1. ") }
         assertThat(snippet.length).isLessThanOrEqualTo("1. ".length + Rerank.SNIPPET_CHARS)
     }
+
+    @Test
+    fun `diverse selection keeps at most two chunks per uri and fills the rest`() {
+        val hits = listOf(
+            hit(1, "a"), hit(2, "a"), hit(3, "a"), hit(4, "b"), hit(5, "c"),
+        )
+        assertThat(selectDiverse(hits, k = 4).map { it.chunkId }).containsExactly(1L, 2L, 4L, 5L)
+        assertThat(selectDiverse(hits, k = 5).map { it.chunkId }).containsExactly(1L, 2L, 4L, 5L, 3L)
+    }
+
+    private fun hit(id: Long, uri: String): Hit =
+        Hit(id, id, uri, "t", "h", 0, "content", 0.0, null, null)
 }

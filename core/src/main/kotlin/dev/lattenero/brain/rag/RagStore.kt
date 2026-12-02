@@ -28,6 +28,45 @@ data class Hit(
 @KapTypeSafe
 data class RagStats(val documents: Long, val chunks: Long, val bySource: Map<String, Long>)
 
+/** A bounded OR query: enough recall without letting a long question become a term dump. */
+private const val MAX_RELAXED_TERMS = 32
+private const val MIN_RELAXED_TERM_LENGTH = 3
+private val RELAXED_TERM_SEPARATOR = Regex("[^a-z0-9]+")
+
+/**
+ * Function words carry no retrieval signal and, under OR semantics, drown a
+ * code constant in prose matches. Kept deliberately small and English: the
+ * corpus is English by law, and the list only has to remove the grammar that
+ * makes a coverage rank noisy.
+ */
+private val ENGLISH_STOPWORDS = setOf(
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from",
+    "has", "have", "how", "i", "if", "in", "is", "it", "its", "of", "on", "or", "s",
+    "that", "the", "their", "then", "there", "these", "this", "to", "was", "were", "what",
+    "when", "where", "which", "who", "why", "will", "with", "would",
+)
+
+/**
+ * The relaxed lexical terms as values: lowercase alphanumeric words, grammar
+ * removed, duplicates collapsed, bounded. Coverage-first ranking then prefers
+ * the chunk that matches the most content terms, so one absent word cannot
+ * hide a document that owns the rest.
+ */
+internal fun relaxedTerms(text: String): List<String> = text.lowercase()
+    .split(RELAXED_TERM_SEPARATOR)
+    .filter { it.length >= MIN_RELAXED_TERM_LENGTH && it !in ENGLISH_STOPWORDS }
+    .distinct()
+    .take(MAX_RELAXED_TERMS)
+
+/** The terms as the PostgreSQL OR query the relaxed SQL leg consumes. */
+internal fun relaxedTsQuery(text: String): String = relaxedTerms(text).joinToString(" | ")
+
+/** How many distinct query terms a chunk's own token set carries; the coverage rank of the relaxed leg. */
+internal fun lexicalCoverage(content: String, terms: List<String>): Int {
+    val tokens = content.lowercase().split(RELAXED_TERM_SEPARATOR).toSet()
+    return terms.count { it in tokens }
+}
+
 /**
  * documents + chunks in Postgres. Hybrid retrieval fuses two ranked lists
  * with Reciprocal Rank Fusion (k = [RRF_K]): cosine over pgvector and
@@ -137,16 +176,85 @@ class RagStore(private val db: Database) {
         }
     }
 
+    /**
+     * Candidate-only lexical recall: OR semantics over the query's lexemes.
+     * The strict leg is an AND and returns nothing when one word is absent;
+     * this leg ranks the chunks that match any term, and [searchCandidates]
+     * fuses it with the strict list under RRF.
+     */
+    suspend fun searchRelaxed(queryText: String, embedModel: String, k: Int = DEFAULT_K): List<Hit> {
+        val terms = relaxedTerms(queryText)
+        if (terms.isEmpty()) return emptyList()
+        return db.withDriver { brainDb ->
+            val candidates = maxOf(k * RELAXED_CANDIDATE_FACTOR, MIN_RELAXED_CANDIDATES)
+            brainDb.ragQueries.searchRagRelaxed(
+                model = embedModel,
+                n = candidates,
+                terms = terms.joinToString(" "),
+            ).executeAsList().map {
+                Hit(
+                    chunkId = it.id,
+                    docId = it.doc_id,
+                    uri = it.uri,
+                    title = it.title,
+                    heading = it.heading,
+                    ordinal = it.ordinal,
+                    content = it.content,
+                    score = 0.0,
+                    vectorRank = null,
+                    textRank = it.r.toInt(),
+                    similarity = null,
+                )
+            }
+        }
+    }
+
     /** Chunk hybrid search and one document representative share one embedding. */
     suspend fun searchCandidates(
         queryEmbedding: FloatArray,
         queryText: String,
         embedModel: String,
         k: Int = DEFAULT_K,
+        relaxed: Boolean = false,
     ): SearchCandidates = kap(::SearchCandidates)
-        .with { chunks from search(queryEmbedding, queryText, embedModel, k) }
+        .with { chunks from chunkCandidates(queryEmbedding, queryText, embedModel, k, relaxed) }
         .with { documents from searchDocumentCards(queryEmbedding, embedModel, DOCUMENT_LEG_DEPTH) }
         .evalGraph()
+
+    /**
+     * The chunk candidate pool: the strict hybrid order, plus — only when the
+     * caller asks for candidate depth — the OR-lexeme leg fused under the same
+     * RRF. The strict list keeps its ranks; the relaxed leg can only add or
+     * reorder candidates, never remove one from the pool.
+     */
+    private suspend fun chunkCandidates(
+        queryEmbedding: FloatArray,
+        queryText: String,
+        embedModel: String,
+        k: Int,
+        relaxed: Boolean,
+    ): List<Hit> {
+        val strict = search(queryEmbedding, queryText, embedModel, k)
+        if (!relaxed) return strict
+        val terms = relaxedTerms(queryText)
+        val extra = searchRelaxed(queryText, embedModel, k)
+            .map { hit -> hit to lexicalCoverage(hit.content, terms) }
+            .sortedWith(
+                compareByDescending<Pair<Hit, Int>> { it.second }
+                    .thenBy { it.first.textRank ?: Int.MAX_VALUE }
+                    .thenBy { it.first.chunkId },
+            )
+            .map { it.first }
+        val candidates = if (extra.isEmpty()) {
+            strict
+        } else {
+            val byId = (strict + extra).distinctBy { it.chunkId }.associateBy { it.chunkId }
+            Rrf.fuse(listOf(strict.map { it.chunkId }, extra.map { it.chunkId }))
+                .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
+                .take(k)
+        }
+        return candidates
+    }
 
     /** The stored context for a resumable forced reindex; null when absent or produced by another model. */
     suspend fun documentContext(docId: Long, model: String): DocumentContext? = db.withDriver { brainDb ->
@@ -200,6 +308,10 @@ class RagStore(private val db: Database) {
         const val DEFAULT_K = 5
         const val CANDIDATE_FACTOR = 4
         const val MIN_CANDIDATES = 50
+
+        /** The relaxed leg reaches deeper: its rank is noisier, and coverage sorting runs after the fetch. */
+        const val RELAXED_CANDIDATE_FACTOR = 10
+        const val MIN_RELAXED_CANDIDATES = 500
 
         /**
          * The card leg's top result only. The three-run DocCard A/B measured

@@ -29,6 +29,13 @@ data class QueryRequest(
     val iterate: Boolean = false,
     /** Adds one HyDE leg: a hypothetical answer passage embedded as a document. */
     val hyde: Boolean = false,
+    /**
+     * Candidate-only lexical relaxation: an OR-lexeme leg fused with the
+     * strict hybrid list. Production queries leave it off; the eval's depth-50
+     * candidate pass uses it to distinguish true absence from a strict-FTS
+     * miss caused by one absent word.
+     */
+    val relaxed: Boolean = false,
 )
 
 @Serializable
@@ -66,6 +73,29 @@ data class QueryResponse(
 
 class RagQueryException(message: String) : IllegalArgumentException(message)
 
+/**
+ * The final public selection: at most [maxPerDocument] chunks from one URI,
+ * then the deferred chunks fill any remaining slots. A reranker tends to put
+ * every chunk of the file it likes first (measured: four CircuitBreaker.kt
+ * chunks in one top five), which hides a second valid answer; diversity is a
+ * selection law, not a rerank instruction the model can ignore.
+ */
+internal fun selectDiverse(hits: List<Hit>, k: Int, maxPerDocument: Int = 2): List<Hit> {
+    val selected = ArrayList<Hit>(k)
+    val deferred = ArrayList<Hit>()
+    val counts = HashMap<String, Int>()
+    for (hit in hits) {
+        val seen = counts[hit.uri] ?: 0
+        if (seen < maxPerDocument) {
+            counts[hit.uri] = seen + 1
+            selected += hit
+        } else {
+            deferred += hit
+        }
+    }
+    return (selected + deferred).take(k)
+}
+
 /** Retrieval only: the caller (harness, bot, eval) composes the answer from cited chunks. */
 class RagService(
     private val provider: EmbeddingProvider,
@@ -101,12 +131,16 @@ class RagService(
         if (text.isEmpty()) throw RagQueryException("query must not be empty")
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
         val queryLegs = QueryExpansion.legs(text, restate(text))
+        // The reranker must see candidates the fused top-k already cut; it
+        // orders a bounded pool, and only then does the public k apply.
+        val retrievalK = if (request.rerank) maxOf(request.k, RERANK_DEPTH) else request.k
         val fused = if (request.iterate) {
-            searchIterated(queryLegs, text, request.k, request.hyde)
+            searchIterated(queryLegs, text, retrievalK, request.hyde, request.relaxed)
         } else {
-            searchFused(queryLegs, request.k, request.hyde)
+            searchFused(queryLegs, retrievalK, request.hyde, request.relaxed)
         }
-        val (hits, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
+        val (ordered, reranked) = if (request.rerank) rerank(text, fused.hits) else fused.hits to false
+        val hits = if (request.rerank) selectDiverse(ordered, request.k) else ordered.take(request.k)
         val topSim = hits.firstOrNull()?.similarity
         val response = QueryResponse(
             query = text,
@@ -135,9 +169,14 @@ class RagService(
     private data class FusedStage(val hits: List<Hit>, val legs: List<LegTrace>)
 
     /** One query text proposes both detailed chunks and document-level representatives. */
-    private suspend fun retrieve(role: QueryExpansion.LegRole, text: String, k: Int): List<LegHits> {
+    private suspend fun retrieve(
+        role: QueryExpansion.LegRole,
+        text: String,
+        k: Int,
+        relaxed: Boolean,
+    ): List<LegHits> {
         val embedding = provider.embed(listOf(RagEmbeddingText.query(provider.model, text))).single()
-        val candidates = store.searchCandidates(embedding, text, provider.model, k)
+        val candidates = store.searchCandidates(embedding, text, provider.model, k, relaxed)
         return listOf(
             LegHits(role, text, candidates.chunks),
             LegHits(QueryExpansion.LegRole.DOCUMENT, text, candidates.documents),
@@ -160,9 +199,14 @@ class RagService(
      * an existing one. HyDE adds one hypothetical-answer document leg: its
      * embedding uses the document prefix while full-text keeps the query.
      */
-    private suspend fun searchFused(legs: QueryExpansion.Legs, k: Int, hyde: Boolean): FusedStage {
+    private suspend fun searchFused(
+        legs: QueryExpansion.Legs,
+        k: Int,
+        hyde: Boolean,
+        relaxed: Boolean,
+    ): FusedStage {
         val base = (listOf(legs.primary) + legs.extras)
-            .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k) }
+            .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k, relaxed) }
             .flatten()
         val hypothetical = if (!hyde) {
             null
@@ -211,12 +255,18 @@ class RagService(
      * retrieval never breaks because the loop could not ask (the rerank's
      * law, restated for the loop).
      */
-    private suspend fun searchIterated(legs: QueryExpansion.Legs, text: String, k: Int, hyde: Boolean): FusedStage {
-        val base = searchFused(legs, k, hyde)
+    private suspend fun searchIterated(
+        legs: QueryExpansion.Legs,
+        text: String,
+        k: Int,
+        hyde: Boolean,
+        relaxed: Boolean,
+    ): FusedStage {
+        val base = searchFused(legs, k, hyde, relaxed)
         val subQueries = decompose(text)
         val subLegs = subQueries.flatMap { sub ->
             try {
-                retrieve(QueryExpansion.LegRole.SUB_QUERY, sub, k)
+                retrieve(QueryExpansion.LegRole.SUB_QUERY, sub, k, relaxed)
             } catch (e: ProviderException) {
                 log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
                 emptyList()
@@ -251,23 +301,30 @@ class RagService(
      * A chat failure or an unparsable verdict mid-run degrades to the fused
      * order with `reranked = false` (the rerank is best-effort BY DESIGN: a
      * broken reranker must never break retrieval).
+     *
+     * Measured on production-recall 02/12: target 17->20, multi-URI answer
+     * 31->26, p95 5.1s->9.4s. The target gain does not repay the answer loss,
+     * so this stage stays opt-in and the product path leaves it off.
      */
     private suspend fun rerank(query: String, fused: List<Hit>): Pair<List<Hit>, Boolean> {
         val chat = this.chat ?: throw RagQueryException("rerank requested but no chat model is wired")
         val verdict = bestEffort("rerank") {
-            Rerank.parseVerdict(
-                chat.completeJson(
-                    Rerank.systemPrompt(fused.size),
-                    Rerank.userPrompt(query, fused),
-                    Rerank.SCHEMA,
-                ).text,
-            )
+            val raw = chat.completeJson(
+                Rerank.systemPrompt(fused.size),
+                Rerank.userPrompt(query, fused),
+                Rerank.SCHEMA,
+                maxTokens = Rerank.MAX_TOKENS,
+            ).text
+            Rerank.parseVerdict(raw).also { parsed ->
+                if (parsed == null) log.warn("rerank: unparsable verdict ({} chars): {}", raw.length, raw.take(2000))
+            }
         }
         return Rerank.apply(verdict, fused) to (verdict != null)
     }
 
     companion object {
         const val MAX_K = 50
+        const val RERANK_DEPTH = 30
 
         /**
          * The confidence floor, measured 22/11 on the live corpus with

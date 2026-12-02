@@ -20,6 +20,18 @@ interface ChatProvider : AutoCloseable {
     /** Returns the raw text the model produced (expected to be a JSON object) plus token usage when known. */
     suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult
 
+    /**
+     * The same ask with an optional output cap. The default ignores the cap so
+     * a test double or a provider without the knob keeps its one method; the
+     * remote providers override it and put `max_tokens`/`num_predict` on the wire.
+     */
+    suspend fun completeJson(
+        system: String,
+        user: String,
+        schema: JsonObject,
+        maxTokens: Int?,
+    ): ChatResult = completeJson(system, user, schema)
+
     override fun close() {}
 }
 

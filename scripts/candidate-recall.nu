@@ -12,7 +12,7 @@ let binary: string = './core/build/install/agent-brain/bin/agent-brain'
 let suite: record = (open evals/suites/production-recall.json)
 let hydeArgs: list<string> = if (($env.AB_HYDE? | default "false") == "true") { ["--hyde"] } else { [] }
 let rows: list<RecallRow> = ($suite.cases | each {|case|
-    let result: record = (^$binary query $case.question --k 50 ...$hydeArgs | from json)
+    let result: record = (^$binary query $case.question --k 50 --relaxed ...$hydeArgs | from json)
     let matches: list<record<index: int, item: record>> = ($result.hits | enumerate | where {|hit| $hit.item.uri | str ends-with $case.uri })
     let rank: int = if (($matches | length) > 0) { ($matches | get 0 | get index) + 1 } else { 0 }
     let expectedUris: list<string> = (($case.alternateUris? | default []) | prepend $case.uri)
