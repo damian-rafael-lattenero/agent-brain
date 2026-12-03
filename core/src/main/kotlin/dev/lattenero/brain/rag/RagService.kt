@@ -110,6 +110,8 @@ class RagService(
     private val store: RagStore,
     private val chat: ChatProvider? = null,
     private val documentTexts: DocumentTextReader? = null,
+    /** Production default: the OR-lexeme leg on every query (measured +5 canonical target). */
+    private val relaxedByDefault: Boolean = false,
 ) {
     private val log = LoggerFactory.getLogger(RagService::class.java)
 
@@ -143,10 +145,11 @@ class RagService(
         // The reranker sees the document-level pool; a document is ranked once,
         // never once per chunk. The public k cuts after that ranking.
         val retrievalK = if (request.rerank) maxOf(request.k, RERANK_DEPTH) else request.k
+        val relaxed = request.relaxed || relaxedByDefault
         val fused = if (request.iterate) {
-            searchIterated(queryLegs, text, retrievalK, request.hyde, request.relaxed)
+            searchIterated(queryLegs, text, retrievalK, request.hyde, relaxed)
         } else {
-            searchFused(queryLegs, retrievalK, request.hyde, request.relaxed)
+            searchFused(queryLegs, retrievalK, request.hyde, relaxed)
         }
         val terms = relaxedTerms(text)
         val coverage = DocumentCoverage.of(

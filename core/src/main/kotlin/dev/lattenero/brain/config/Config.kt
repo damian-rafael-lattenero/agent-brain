@@ -77,6 +77,8 @@ data class Config(
     val ragQuestions: Boolean,
     val ragContextConcurrency: Int,
     val ragContextPerMinute: Int,
+    /** Runs the OR-lexeme leg on every production query (measured +5 canonical target). */
+    val ragRelaxedLexical: Boolean = false,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -134,6 +136,7 @@ data class Config(
         put("bus_poll_ms", busPollMs)
         put("rag_context", ragContext)
         put("rag_questions", ragQuestions)
+        put("rag_relaxed_lexical", ragRelaxedLexical)
         put("rag_context_concurrency", ragContextConcurrency)
         put("rag_context_per_minute", ragContextPerMinute)
         put("bus_file", busFile.toString())
@@ -187,6 +190,7 @@ data class Config(
     "index_doc_concurrency" to 2,
     "rag_context" to false,
     "rag_questions" to false,
+    "rag_relaxed_lexical" to false,
     // one in-flight call by default: the old local runner had a single slot;
     // a remote judge provider raises this in config.json
     "rag_context_concurrency" to 1,
@@ -252,6 +256,7 @@ data class Config(
                 indexDocConcurrency = int("index_doc_concurrency"),
                 ragContext = bool("rag_context"),
                 ragQuestions = bool("rag_questions"),
+                ragRelaxedLexical = bool("rag_relaxed_lexical"),
                 ragContextConcurrency = int("rag_context_concurrency"),
                 ragContextPerMinute = int("rag_context_per_minute"),
                 embedConcurrency = int("embed_concurrency"),
