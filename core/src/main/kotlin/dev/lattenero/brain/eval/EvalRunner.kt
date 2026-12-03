@@ -136,6 +136,8 @@ data class EvalOptions(
     val hyde: Boolean = false,
     /** The deterministic lane: no restatement, decomposition or reranker model call. */
     val chatFree: Boolean = false,
+    /** Arms the production-depth pass with the OR-lexeme leg the candidate pass already uses. */
+    val relaxed: Boolean = false,
 )
 
 /**
@@ -290,6 +292,7 @@ class EvalRunner(
                 rerank = !options.chatFree && options.rerank,
                 iterate = !options.chatFree && suite.iterate,
                 hyde = !options.chatFree && options.hyde,
+                relaxed = options.relaxed,
             )
             val canonical = retrieval.execute(request)
             val durationMs = mark.elapsedNow().inWholeMilliseconds

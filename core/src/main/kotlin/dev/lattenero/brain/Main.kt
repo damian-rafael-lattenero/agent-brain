@@ -138,12 +138,14 @@ const val USAGE = """usage: agent-brain <command> [args]
   embed TEXT...      embed text(s) with the configured provider
   config             print the effective configuration (secrets redacted)
   eval [--suite NAME|PATH[,...]] [--gate G] [--matrix MODEL[@DIM],...] [--out DIR] [--strict]
-       [--rerank] [--kernel]
+       [--rerank] [--kernel] [--relaxed]
                      suites: recall-core (the default gate: 33 questions, gate 0.9),
                      extraction-core, grounded-citation, or a path to a suite file;
                      --matrix runs the same suites on >=2 models into one comparative artifact;
                      --rerank enables the listwise second stage; --kernel disables every
-                     probabilistic chat stage for deterministic-core measurement
+                     probabilistic chat stage for deterministic-core measurement;
+                     --relaxed arms the production-depth pass with the OR-lexeme leg
+                     (candidate depth always has it)
   eval latest [--suite S] [--matrix] [--limit N] [--md]
                      the last persisted run(s) from eval_runs (also GET /eval/latest)
   usage-eval [--sample N]
@@ -401,6 +403,7 @@ private data class EvalFlags(
     val rerank: Boolean = false,
     val chatFree: Boolean = false,
     val hyde: Boolean = false,
+    val relaxed: Boolean = false,
 )
 
 /** The parsed invocation shared by the single run and the matrix: one place for flags and defaults. */
@@ -448,6 +451,7 @@ private fun parseEvalInvocation(args: List<String>): EvalInvocation {
             rerank = "--rerank" in args,
             chatFree = "--kernel" in args,
             hyde = "--hyde" in args,
+            relaxed = "--relaxed" in args,
         ),
     )
 }
@@ -465,6 +469,7 @@ private fun evalSuite(invocation: EvalInvocation): Int {
             rerank = invocation.flags.rerank,
             hyde = invocation.flags.hyde,
             chatFree = invocation.flags.chatFree,
+            relaxed = invocation.flags.relaxed,
         ),
     ).run()
     val name = "eval-${stamp(report.startedAt)}"
