@@ -7,6 +7,14 @@
 # Doctrine: complete for externals, try/catch for recoverables, zero sleeps.
 
 const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const KEY_FILE: string = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+# The CLI checks need the embedding key: a launchd context carries no env, so
+# read the durable file per call (serve-brain.nu's relay, same secret).
+def cli [args: list<string>]: nothing -> record {
+    let key: string = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { "" })
+    with-env {OPENCODE_API_KEY: $key, GLM_API_KEY: $key} { run-external $BIN ...$args | complete }
+}
 
 # The type aliases (the owner's 22/11 law): the shapes read once, the
 # signatures spell the name. Each check row carries its closure; each
@@ -105,8 +113,8 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "rag"
             check: "hybrid query with citations"
             f: {||
-                let q: record = (run-external $BIN ...["query", "nushell job recv timeout", "--k", "1"] | complete)
-                {ok: ($q.exit_code == 0), detail: (if $q.exit_code == 0 { "ok" } else { $q.stderr | lines | last 1 }), hint: "run agent-brain index (corpus.txt)"}
+                let q: record = (cli ["query", "nushell job recv timeout", "--k", "1"])
+                {ok: ($q.exit_code == 0), detail: (if $q.exit_code == 0 { "ok" } else { $q.stderr | lines | last }), hint: "run agent-brain index (corpus.txt)"}
             }
         }
         # 7. durable memory
@@ -114,8 +122,8 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "memory"
             check: "hybrid memory search"
             f: {||
-                let m: record = (run-external $BIN ...["memory", "search", "kap functional design", "--k", "1"] | complete)
-                {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last 1 }), hint: "check pg and ollama"}
+                let m: record = (cli ["memory", "search", "kap functional design", "--k", "1"])
+                {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last }), hint: "check pg and ollama"}
             }
         }
         # 8. index freshness — the corpus must not rot silently (born from the

@@ -48,7 +48,9 @@ def tg-send [text: string]: nothing -> nothing {
     let cfg: any = (try { open --raw ~/.zcode/telegram-remote.json | from json } catch { null })
     if $cfg == null { return }
     let token: string = ($cfg | get --optional token | default "")
-    let chat: string = ($cfg | get --optional chat_id | default "")
+    # chat_id lands as an int in telegram-remote.json: coerce ONCE at this boundary
+    # (the runtime annotation check refuses an int assigned to a string).
+    let chat: string = ($cfg | get --optional chat_id | default "" | into string)
     if ($token | is-empty) or ($chat | is-empty) { return }
     let payload: string = ({chat_id: ($chat | into string), text: $text} | to json)
     let curlCfg: string = $"url = \"https://api.telegram.org/bot($token)/sendMessage\"\n"
@@ -76,7 +78,7 @@ def normalize-detail [d: any]: nothing -> string {
 def run-layers []: nothing -> list<LayerVerdict> {
     checks | each {|c|
         let r: any = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)", hint: "review the script"}})
-        {layer: $c.layer, check: $c.check, ok: ($r.ok | default false), detail: (normalize-detail ($r.detail | default "?")), hint: ($r.hint | default "")}
+        {layer: $c.layer, check: $c.check, ok: ($r.ok | default false), detail: (normalize-detail ($r.detail | default "?")), hint: (normalize-detail ($r.hint | default ""))}
     }
 }
 
