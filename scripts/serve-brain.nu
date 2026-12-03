@@ -17,7 +17,7 @@ def main []: nothing -> nothing {
         print $"agent-brain: Postgres ($PG_HOST):($PG_PORT) is down; waiting for colima + make up"
         exit 75
     }
-    # JUDGE_API_KEY and GLM_API_KEY: the openai chat/judge legs and the
+    # JUDGE_API_KEY and OPENCODE_API_KEY: the openai chat/judge legs and the
     # Qwen embedding leg all use the OpenCode key. The secret lives in a local
     # file so the launchd plist never carries it. A missing or blank file
     # leaves both variables unset; optional legs degrade, while a configured
@@ -27,7 +27,7 @@ def main []: nothing -> nothing {
         let key: string = (open --raw $key_file | str trim)
         if ($key | is-not-empty) {
             $env.JUDGE_API_KEY = $key
-            $env.GLM_API_KEY = $key
+            $env.OPENCODE_API_KEY = $key
         }
     }
     exec $BIN serve

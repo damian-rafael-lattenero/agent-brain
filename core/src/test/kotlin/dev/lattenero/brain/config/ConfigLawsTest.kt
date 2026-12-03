@@ -47,6 +47,8 @@ class ConfigLawsTest {
         "ollama_model" to { c -> c.ollamaModel },
         "glm_base_url" to { c -> c.glmBaseUrl },
         "glm_model" to { c -> c.glmModel },
+        "opencode_base_url" to { c -> c.opencodeBaseUrl },
+        "opencode_model" to { c -> c.opencodeModel },
         "chat_provider" to { c -> c.chatProvider },
         "chat_model" to { c -> c.chatModel },
         "chat_base_url" to { c -> c.chatBaseUrl },

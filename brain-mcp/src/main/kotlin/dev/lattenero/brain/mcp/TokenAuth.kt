@@ -34,7 +34,7 @@ class McpToken private constructor(private val digest: ByteArray, val source: St
     override fun toString(): String = "McpToken(source=$source, redacted)"
 
     companion object {
-        /** The token itself. Environment-only, like GLM_API_KEY (ADR-002): it never lands in config.json. */
+        /** The token itself. Environment-only, like OPENCODE_API_KEY (ADR-002): it never lands in config.json. */
         const val ENV_TOKEN = "AB_MCP_TOKEN"
 
         /** A file holding the token (one line, chmod 600): keeps it out of the plist and of `ps -E`. */

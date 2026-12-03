@@ -95,7 +95,7 @@ class HttpProvidersTest {
     fun `glm sends the bearer key and requested dimensions, and trusts index over order`() = runTest {
         val body = """{"data": [{"index": 1, "embedding": [1.0, 0.0]}, {"index": 0, "embedding": [0.0, 1.0]}]}"""
         val client = client(HttpStatusCode.OK, body)
-        val provider = GlmProvider(client, "https://glm.test/v4", "embedding-3", dim = 2, batchSize = 8, apiKey = "sk-test")
+        val provider = OpenAiEmbedProvider(client, "https://glm.test/v4", "embedding-3", dim = 2, batchSize = 8, apiKey = "sk-test", providerName = "glm")
         val vectors = provider.embed(listOf("first", "second"))
         assertThat(vectors[0]).containsExactly(0f, 1f)
         assertThat(vectors[1]).containsExactly(1f, 0f)
@@ -107,7 +107,7 @@ class HttpProvidersTest {
 
     @Test
     fun `glm rejections name the key problem`() = runTest {
-        val provider = GlmProvider(client(HttpStatusCode.Unauthorized, """{"error":"bad key"}"""), "https://g", "e", 2, 8, "sk")
+        val provider = OpenAiEmbedProvider(client(HttpStatusCode.Unauthorized, """{"error":"bad key"}"""), "https://g", "e", 2, 8, "sk", "glm")
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
             .isInstanceOf(ProviderException::class.java)
             .hasMessageContaining("rejected the key")

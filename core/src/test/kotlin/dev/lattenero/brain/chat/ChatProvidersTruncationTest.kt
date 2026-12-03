@@ -81,7 +81,7 @@ class ChatProvidersTruncationTest {
 
     @Test
     fun `a glm finish_reason of length marks the result truncated`() = runTest {
-        val provider = GlmChatProvider(
+        val provider = OpenAiChatProvider(
             client(
                 """{"choices":[{"message":{"role":"assistant","content":"{\"facts\":[\"cut"},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":99}}""",
             ),
@@ -107,7 +107,7 @@ class ChatProvidersTruncationTest {
         assertThat(numPredict.content).isEqualTo("4096")
 
         val glmRequests = mutableListOf<String>()
-        val glm = GlmChatProvider(
+        val glm = OpenAiChatProvider(
             client(
                 """{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}]}""",
                 glmRequests,

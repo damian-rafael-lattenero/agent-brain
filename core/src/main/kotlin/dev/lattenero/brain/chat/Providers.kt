@@ -1,6 +1,6 @@
 package dev.lattenero.brain.chat
 
-import dev.lattenero.brain.embeddings.glmErrors
+import dev.lattenero.brain.embeddings.openAiErrors
 import dev.lattenero.brain.embeddings.ollamaErrors
 import dev.lattenero.brain.embeddings.postForProvider
 import io.ktor.client.HttpClient
@@ -101,7 +101,7 @@ class OllamaChatProvider(
 }
 
 /** POST {base}/chat/completions with response_format json_object (OpenAI-shaped), temperature 0. */
-class GlmChatProvider(
+class OpenAiChatProvider(
     private val client: HttpClient,
     baseUrl: String,
     override val model: String,
@@ -116,7 +116,11 @@ class GlmChatProvider(
     private val baseUrl = baseUrl.trimEnd('/')
 
     init {
-        if (apiKey.isBlank()) throw ChatException("GLM_API_KEY is not set; export it or switch chat_provider to ollama")
+        if (apiKey.isBlank()) {
+            throw ChatException(
+                "OPENAI_API_KEY (or OPENCODE_API_KEY) is not set; export it or switch chat_provider to ollama",
+            )
+        }
     }
 
     @Serializable
@@ -130,7 +134,10 @@ class GlmChatProvider(
     )
 
     @Serializable
-    private data class Usage(val prompt_tokens: Int? = null, val completion_tokens: Int? = null)
+    private data class Usage(
+        @SerialName("prompt_tokens") val promptTokens: Int? = null,
+        @SerialName("completion_tokens") val completionTokens: Int? = null,
+    )
 
     @Serializable
     private data class Response(val choices: List<Choice> = emptyList(), val usage: Usage? = null)
@@ -156,21 +163,28 @@ class GlmChatProvider(
             }
             put("response_format", buildJsonObject { put("type", "json_object") })
             putJsonArray("messages") {
-                add(buildJsonObject { put("role", "system"); put("content", system + "\nThe JSON must match this schema: " + schema) })
+                val systemPrompt = system + "\nThe JSON must match this schema: " + schema
+                add(buildJsonObject { put("role", "system"); put("content", systemPrompt) })
                 add(buildJsonObject { put("role", "user"); put("content", user) })
             }
         }
-        val response = postForProvider(client, url, "glm chat", glmErrors(::ChatException)) {
+        val response = postForProvider(
+            client,
+            url,
+            "openai chat",
+            openAiErrors(::ChatException),
+        ) {
             headers.append("Authorization", "Bearer $apiKey")
             extraHeaders.forEach { (name, value) -> headers.append(name, value) }
             setBody(body)
         }
         val parsed: Response = response.body()
-        val choice = parsed.choices.firstOrNull() ?: throw ChatException("glm answered without choices")
+        val choice = parsed.choices.firstOrNull()
+            ?: throw ChatException("the OpenAI-compatible provider answered without choices")
         return ChatResult(
             choice.message.content,
-            parsed.usage?.prompt_tokens,
-            parsed.usage?.completion_tokens,
+            parsed.usage?.promptTokens,
+            parsed.usage?.completionTokens,
             truncated = choice.finishReason == "length",
         )
     }

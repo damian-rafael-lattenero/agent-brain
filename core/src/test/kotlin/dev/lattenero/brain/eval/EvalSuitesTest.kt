@@ -71,7 +71,8 @@ class EvalSuitesTest {
         assertThat(production.answerGate).isEqualTo(0.7)
         assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
-        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(17)
+        // Drift guard: 21 cases carry curated alternates after the 03/12 evidence audit.
+        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(21)
         assertThat(suites.filter { it.name !in listOf("canon-recall", "production-recall") }.map { it.live })
             .containsOnly(false)
     }

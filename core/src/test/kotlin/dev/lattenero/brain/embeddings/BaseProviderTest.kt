@@ -67,7 +67,18 @@ class EmbeddingProvidersTest {
         assertThat(EmbeddingProviders.create(TestEnv.config(provider = "fake"), client)).isInstanceOf(FakeProvider::class.java)
         assertThat(EmbeddingProviders.create(TestEnv.config(provider = "ollama"), client)).isInstanceOf(OllamaProvider::class.java)
         val withKey = TestEnv.config(provider = "glm", extra = mapOf("GLM_API_KEY" to "k"))
-        assertThat(EmbeddingProviders.create(withKey, client)).isInstanceOf(GlmProvider::class.java)
+        assertThat(EmbeddingProviders.create(withKey, client)).isInstanceOf(OpenAiEmbedProvider::class.java)
+    }
+
+    @Test
+    fun `opencode builds with its own defaults, and the deprecated GLM_API_KEY alias still works`() {
+        val config = TestEnv.config(provider = "opencode", extra = mapOf("OPENCODE_API_KEY" to "k"))
+        val provider = EmbeddingProviders.create(config, client)
+        assertThat(provider).isInstanceOf(OpenAiEmbedProvider::class.java)
+        assertThat(provider.name).isEqualTo("opencode")
+        assertThat(provider.model).isEqualTo("qwen3-embedding-8b")
+        val legacy = TestEnv.config(provider = "opencode", extra = mapOf("GLM_API_KEY" to "k"))
+        assertThat(EmbeddingProviders.create(legacy, client).name).isEqualTo("opencode")
     }
 
     @Test

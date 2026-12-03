@@ -27,8 +27,16 @@ class ConfigException(message: String) : RuntimeException(message)
  * name must not degrade into a silently applied default. Values with a closed
  * domain fail loudly too — `bus_transport` must name a real transport, a typo
  * would silently degrade into the file transport. Secrets
- * (GLM_API_KEY) are environment-only on purpose and never land in the file.
+ * (OPENCODE_API_KEY, or the deprecated GLM_API_KEY) are environment-only on
+ * purpose and never land in the file.
  */
+/** OpenCode's Qwen embeddings: a first-class provider, not a renamed z.ai GLM. */
+data class OpencodeConfig(
+    val baseUrl: String = "https://opencode.ai/inference/go/openai/v1",
+    val model: String = "qwen3-embedding-8b",
+    val apiKey: String = "",
+)
+
 data class Config(
     val base: Path,
     val configPath: Path,
@@ -45,6 +53,7 @@ data class Config(
     val glmBaseUrl: String,
     val glmModel: String,
     val glmApiKey: String,
+    val opencode: OpencodeConfig = OpencodeConfig(),
     val chatProvider: String,
     val chatModel: String,
     val chatBaseUrl: String,
@@ -76,6 +85,10 @@ data class Config(
     val kafkaGroup: String,
     val kafkaPartitions: Int,
 ) {
+    val opencodeBaseUrl: String get() = opencode.baseUrl
+    val opencodeModel: String get() = opencode.model
+    val opencodeApiKey: String get() = opencode.apiKey
+
     val stateDir: Path get() = base.resolve("state")
     val logDir: Path get() = base.resolve("logs")
     val busFile: Path get() = base.resolve("bus-events.jsonl")
@@ -101,6 +114,11 @@ data class Config(
             put("model", glmModel)
             put("chat_model", glmChatModel)
             put("key_set", glmApiKey.isNotEmpty())
+        }
+        putJsonObject("opencode") {
+            put("base_url", opencodeBaseUrl)
+            put("model", opencodeModel)
+            put("key_set", opencodeApiKey.isNotEmpty())
         }
         putJsonObject("chat") {
             put("provider", chatProvider)
@@ -144,6 +162,8 @@ data class Config(
             "ollama_model" to "nomic-embed-text",
             "glm_base_url" to "https://api.z.ai/api/paas/v4",
             "glm_model" to "embedding-3",
+            "opencode_base_url" to "https://opencode.ai/inference/go/openai/v1",
+            "opencode_model" to "qwen3-embedding-8b",
     "chat_provider" to "ollama", // ollama | glm | openai | fake
     "chat_model" to "qwen2.5:1.5b",
     "chat_base_url" to "", // openai shape: the OpenAI-compatible endpoint (blank = unused by ollama/glm)
@@ -188,21 +208,10 @@ data class Config(
             val base = env["AB_BASE"]?.let(Paths::get) ?: home.resolve(".zcode").resolve("agent-brain")
             val configPath = env["AB_CONFIG"]?.let(Paths::get) ?: base.resolve("config.json")
             val fileCfg = readFile(configPath)
-            val unknown = (fileCfg.keys - DEFAULTS.keys).sorted()
-            if (unknown.isNotEmpty()) {
-                throw ConfigException(
-                    "unknown keys in $configPath: ${unknown.joinToString()} " +
-                        "(known: ${DEFAULTS.keys.sorted().joinToString()})",
-                )
-            }
+            requireKnownKeys(configPath, fileCfg)
             fun str(name: String) = resolve(name, env, fileCfg) as String
             fun int(name: String) = resolve(name, env, fileCfg) as Int
             fun bool(name: String) = resolve(name, env, fileCfg) as Boolean
-            // The judge key: env first, then the base/judge-api-key file — the
-            // durable store a plist rewrite cannot lose (16/11 measured: the
-            // plist envs vanished in a deploy and the judge silently fell back
-            // to the primary chat). The chat key rides the same relay: its own
-            // env, else the judge key.
             fun secret(name: String): String = env[name]?.trim().takeUnless { it.isNullOrEmpty() }.orEmpty()
             val judgeKey: String = secret("JUDGE_API_KEY").ifBlank { judgeKeyFile(base) }
             return Config(
@@ -221,6 +230,7 @@ data class Config(
                 glmBaseUrl = str("glm_base_url"),
                 glmModel = str("glm_model"),
                 glmApiKey = env["GLM_API_KEY"] ?: env["ZAI_API_KEY"] ?: "",
+                opencode = OpencodeConfig(str("opencode_base_url"), str("opencode_model"), opencodeKey(env)),
                 chatProvider = str("chat_provider"),
                 chatModel = str("chat_model"),
                 chatBaseUrl = str("chat_base_url"),
@@ -254,6 +264,20 @@ data class Config(
             )
         }
 
+        /** An unknown config key is a typo, not a silent default: fail loudly naming the allowed set. */
+        private fun requireKnownKeys(configPath: Path, fileCfg: Map<String, JsonPrimitive>) {
+            val unknown = (fileCfg.keys - DEFAULTS.keys).sorted()
+            if (unknown.isEmpty()) return
+            throw ConfigException(
+                "unknown keys in $configPath: ${unknown.joinToString()} " +
+                    "(known: ${DEFAULTS.keys.sorted().joinToString()})",
+            )
+        }
+
+        /** OPENCODE_API_KEY is the account's real name; GLM_API_KEY is the deprecated z.ai alias. */
+        private fun opencodeKey(env: Map<String, String>): String =
+            env["OPENCODE_API_KEY"] ?: env["GLM_API_KEY"] ?: env["ZAI_API_KEY"] ?: ""
+
         internal fun resolve(name: String, env: Map<String, String>, fileCfg: Map<String, JsonPrimitive>): Any {
             val default = DEFAULTS.getValue(name)
             env[ENV_PREFIX + name.uppercase()]?.let { return coerceEnv(name, default, it) }
@@ -282,7 +306,11 @@ data class Config(
             else -> if (value.isString) value.content else throw ConfigException("$name expects a string in config.json, got $value")
         }
 
-        /** The durable judge key file: a plist rewrite cannot lose what lives on disk. */
+        /**
+         * The durable judge key (env first, then base/judge-api-key): the store a plist rewrite
+         * cannot lose (16/11 measured: the plist envs vanished in a deploy and the judge silently
+         * fell back to the primary chat). The chat key rides the same relay: its own env, else this.
+         */
         private fun judgeKeyFile(base: Path): String {
             val keyFile = base.resolve("judge-api-key")
             return if (Files.exists(keyFile)) Files.readString(keyFile).trim() else ""

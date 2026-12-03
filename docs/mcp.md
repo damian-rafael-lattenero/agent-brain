@@ -91,7 +91,7 @@ not a credential.
 
 ### 3a. The token
 
-The token is a secret with the same treatment as `GLM_API_KEY` (ADR-002): it is
+The token is a secret with the same treatment as `OPENCODE_API_KEY` (ADR-002): it is
 **never** in `config.json`, never in argv, never in a log line, never in a JSON
 body or an error message. `McpToken.toString()` is redacted; the only thing that
 may be logged is the SOURCE (`env` or `file`).

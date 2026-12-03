@@ -153,18 +153,19 @@ redirected to stderr until the transport is up.
 One immutable `Config` built once at startup and injected everywhere
 ([ADR-002](docs/adr/ADR-002-configuration.md)). Per knob: `AB_<NAME>`
 environment variable, then `~/.zcode/agent-brain/config.json`, then the
-default. An unknown key in the file is a startup error. `GLM_API_KEY` (or
-`ZAI_API_KEY`) is environment-only.
+default. An unknown key in the file is a startup error. `OPENCODE_API_KEY`
+(the deprecated `GLM_API_KEY`, or `ZAI_API_KEY` for z.ai) is environment-only.
 
 | Knob | Default | Notes |
 |---|---|---|
 | `pg_url` / `pg_user` / `pg_password` | `jdbc:postgresql://127.0.0.1:5433/agent_brain` / `brain` / `brain` | compose defaults |
 | `http_host` / `http_port` | `127.0.0.1` / `8765` | |
-| `embed_provider` | `ollama` | `ollama`, `glm`, `fake` |
+| `embed_provider` | `ollama` | `ollama`, `glm` (z.ai), `opencode` (Qwen3), `fake` |
 | `embed_dim` | `768` | a property of the database, see ADR-004 |
 | `embed_batch` | `32` | texts per provider call |
 | `ollama_base_url` / `ollama_model` | `http://127.0.0.1:11434` / `nomic-embed-text` | |
-| `glm_base_url` / `glm_model` | `https://api.z.ai/api/paas/v4` / `embedding-3` | needs `GLM_API_KEY`; dims 256/512/1024/2048 |
+| `glm_base_url` / `glm_model` | `https://api.z.ai/api/paas/v4` / `embedding-3` | z.ai; needs `GLM_API_KEY`; dims 256/512/1024/2048 |
+| `opencode_base_url` / `opencode_model` | `https://opencode.ai/inference/go/openai/v1` / `qwen3-embedding-8b` | OpenCode; needs `OPENCODE_API_KEY`; 4096 dims |
 | `http_timeout_s` | `60` | outbound HTTP |
 | `bus_transport` / `kafka_bootstrap` / `kafka_topic` / `kafka_group` / `kafka_partitions` | `file` / `127.0.0.1:19092` / `agent-brain.bus` / `agent-brain` / `3` | `kafka` transport; the bridge always tails the file
 | `bus_poll_ms` | `500` | tailer cadence |

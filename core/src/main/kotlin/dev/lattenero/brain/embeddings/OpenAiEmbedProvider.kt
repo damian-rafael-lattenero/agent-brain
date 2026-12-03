@@ -7,26 +7,31 @@ import io.ktor.client.request.setBody
 import kotlinx.serialization.Serializable
 
 /**
- * Z.ai embeddings over the OpenAI-shaped POST {base}/embeddings.
+ * OpenAI-shaped POST {base}/embeddings: the WIRE SHAPE, not the vendor.
+ * Serves z.ai's GLM (`embed_provider = glm`) and OpenCode's Qwen3
+ * (`embed_provider = opencode`); [providerName] is the id metrics report.
  *
- * Needs GLM_API_KEY (or ZAI_API_KEY) in the environment: the OAuth coding
- * plan used by the ZCode harness does not cover this endpoint, so the key is
- * a separate, explicit credential. A missing key fails at construction.
+ * The key is provider-specific: OPENCODE_API_KEY for OpenCode, GLM_API_KEY
+ * (or ZAI_API_KEY) for z.ai. A missing key fails at construction.
  */
-class GlmProvider(
+class OpenAiEmbedProvider(
     private val client: HttpClient,
     baseUrl: String,
     override val model: String,
     override val dim: Int,
     private val batchSize: Int,
     private val apiKey: String,
+    private val providerName: String,
 ) : BaseProvider() {
-    override val name = "glm"
+    override val name = providerName
     private val baseUrl = baseUrl.trimEnd('/')
 
     init {
         if (apiKey.isBlank()) {
-            throw ProviderException("GLM_API_KEY is not set; export it or switch embed_provider to ollama")
+            throw ProviderException(
+                "$providerName API key is not set (OPENCODE_API_KEY for opencode, GLM_API_KEY for z.ai); " +
+                    "export it or switch embed_provider to ollama",
+            )
         }
     }
 
@@ -44,7 +49,7 @@ class GlmProvider(
 
     private suspend fun call(batch: List<String>): List<FloatArray> {
         val url = "$baseUrl/embeddings"
-        val response = postForProvider(client, url, "glm", glmErrors(::ProviderException)) {
+        val response = postForProvider(client, url, providerName, openAiErrors(::ProviderException)) {
             bearerAuth(apiKey)
             setBody(Request(model, batch, dim))
         }

@@ -24,7 +24,7 @@ private fun providerHttpError(label: String, url: String, status: HttpStatusCode
  * the exception [onError] builds from the url, the status and the body
  * preview — providers overlay their special wording (the ollama 404 "not
  * pulled" hint, the Z.ai 401/403 "rejected the key", see [ollamaErrors] and
- * [glmErrors]) and fall back to the generic message otherwise. The error
+ * [openAiErrors]) and fall back to the generic message otherwise. The error
  * body is read only on failure and previewed to [PROVIDER_ERROR_TAIL] chars.
  */
 suspend fun postForProvider(
@@ -76,15 +76,15 @@ fun ollamaErrors(
         wrap(message)
     }
 
-/** The Z.ai error translation: 401/403 name the rejected key; every other status the generic message. */
-fun glmErrors(
+/** The OpenAI-compatible error translation: 401/403 name the rejected key; every other status the generic message. */
+fun openAiErrors(
     wrap: (String) -> ProviderException,
 ): (String, HttpStatusCode, String) -> ProviderException =
     { url, status, tail ->
         val message = when (status) {
             HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden ->
-                "glm rejected the key (HTTP ${status.value}): $tail"
-            else -> providerHttpError("glm", url, status, tail)
+                "the OpenAI-compatible provider rejected the key (HTTP ${status.value}): $tail"
+            else -> providerHttpError("the OpenAI-compatible provider", url, status, tail)
         }
         wrap(message)
     }

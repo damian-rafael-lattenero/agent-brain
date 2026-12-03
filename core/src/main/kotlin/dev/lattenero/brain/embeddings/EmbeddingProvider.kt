@@ -84,8 +84,27 @@ object EmbeddingProviders {
     /** The configured provider; the client is shared and owned by the caller. */
     fun create(config: Config, client: HttpClient): EmbeddingProvider = when (config.embedProvider) {
         "ollama" -> OllamaProvider(client, config.ollamaBaseUrl, config.ollamaModel, config.embedDim, config.embedBatch)
-        "glm" -> GlmProvider(client, config.glmBaseUrl, config.glmModel, config.embedDim, config.embedBatch, config.glmApiKey)
+        "glm" -> OpenAiEmbedProvider(
+            client,
+            config.glmBaseUrl,
+            config.glmModel,
+            config.embedDim,
+            config.embedBatch,
+            config.glmApiKey,
+            "glm",
+        )
+        "opencode" -> OpenAiEmbedProvider(
+            client,
+            config.opencodeBaseUrl,
+            config.opencodeModel,
+            config.embedDim,
+            config.embedBatch,
+            config.opencodeApiKey,
+            "opencode",
+        )
         "fake" -> FakeProvider(config.embedDim)
-        else -> throw ConfigException("embed_provider must be ollama, glm or fake, got '${config.embedProvider}'")
+        else -> throw ConfigException(
+            "embed_provider must be ollama, glm, opencode or fake, got '${config.embedProvider}'",
+        )
     }
 }

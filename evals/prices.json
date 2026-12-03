@@ -23,6 +23,13 @@
       "promptPer1m": null,
       "completionPer1m": null,
       "note": "paid provider: paste its published per-1M price here before trusting the cost column; null means unknown, never zero"
+    },
+    {
+      "provider": "opencode",
+      "model": "*",
+      "promptPer1m": null,
+      "completionPer1m": null,
+      "note": "OpenCode (Qwen embeddings, DeepSeek chat/judge): paste the plan's per-1M price here; null means unknown, never zero"
     }
   ]
 }

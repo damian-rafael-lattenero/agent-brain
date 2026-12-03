@@ -64,7 +64,7 @@ object ChatProviders {
         model: String,
         apiKey: String,
         leg: String,
-    ): ChatProvider = GlmChatProvider(
+    ): ChatProvider = OpenAiChatProvider(
         client,
         baseUrl,
         model,
@@ -74,7 +74,7 @@ object ChatProviders {
 
     fun create(config: Config, client: HttpClient): ChatProvider = when (config.chatProvider) {
         "ollama" -> OllamaChatProvider(client, config.ollamaBaseUrl, config.chatModel)
-        "glm" -> GlmChatProvider(client, config.glmBaseUrl, config.glmChatModel, config.glmApiKey)
+        "glm" -> OpenAiChatProvider(client, config.glmBaseUrl, config.glmChatModel, config.glmApiKey)
         // The extractor on a remote OpenAI-compatible model (16/11: the 1.5b
         // degenerates into repetition loops on giant transcripts — deepseek
         // does not). The key resolves from OPENAI_API_KEY with JUDGE_API_KEY
@@ -89,7 +89,7 @@ object ChatProviders {
      * LOW-FREQUENCY, quality-critical calls — they may ride a DIFFERENT,
      * stronger model than the extractor. Absent config → null → the caller
      * falls back to the primary chat (today's behavior, unchanged). The
-     * GlmChatProvider class is the OpenAI-compatible implementation: any base
+     * OpenAiChatProvider class is the OpenAI-compatible implementation: any base
      * URL + key + model that speaks /chat/completions with `response_format
      * json_object` works (OpenCode Zen included).
      */
@@ -105,7 +105,7 @@ object ChatProviders {
             // OpenCode Zen REJECTS requests without `x-opencode-session` (measured:
             // 400 MissingSessionID); a stable per-process id satisfies the router.
             "openai" -> zen(client, config.judgeBaseUrl, config.judgeModel, config.judgeApiKey, leg = "brain-judge-")
-            "glm" -> GlmChatProvider(client, config.judgeBaseUrl, config.judgeModel, config.judgeApiKey)
+            "glm" -> OpenAiChatProvider(client, config.judgeBaseUrl, config.judgeModel, config.judgeApiKey)
             "fake" -> FakeChatProvider()
             else -> throw ConfigException("judge_provider must be ollama, glm, openai or fake, got '$provider'")
         }

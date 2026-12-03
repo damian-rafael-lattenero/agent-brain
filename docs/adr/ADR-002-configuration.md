@@ -20,7 +20,7 @@ spawn it as a subprocess.
   values are coerced to the type of the default.
 - An unknown key in the file is a startup error listing the known keys. A
   typo must not degrade into a silently applied default.
-- Secrets (`GLM_API_KEY`, `ZAI_API_KEY`) are environment-only; they never
+- Secrets (`OPENCODE_API_KEY`, the deprecated `GLM_API_KEY`, and `ZAI_API_KEY` for z.ai) are environment-only; they never
   land in the file and never appear in `/health` or the CLI (`snapshot()`
   redacts).
 - `AB_*` variables are the only contract black-box tests rely on; `AB_BASE`
