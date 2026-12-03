@@ -123,7 +123,7 @@ class Repos(
     companion object {
         /** The extension set the repo globs were born with (2026-11-03); [globFor] sorts it. */
         val REPO_EXTENSIONS = setOf(
-            "md", "txt", "rst", "adoc", "kt", "kts", "java", "py", "sql", "yml", "yaml", "toml", "json",
+            "md", "txt", "rst", "adoc", "kt", "kts", "java", "sql", "yml", "yaml", "toml", "json",
             "sh", "mjs", "js", "ts", "tex", "cfg", "ini", "properties", "gradle",
         )
 
