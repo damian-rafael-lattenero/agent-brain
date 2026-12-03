@@ -79,6 +79,8 @@ data class Config(
     val ragContextPerMinute: Int,
     /** Runs the OR-lexeme leg on every production query (measured +5 canonical target). */
     val ragRelaxedLexical: Boolean = false,
+    /** Chunks each retrieval leg may propose before selection; 0 = tie to k (the old behavior). */
+    val ragRetrievalDepth: Int = 0,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -137,6 +139,7 @@ data class Config(
         put("rag_context", ragContext)
         put("rag_questions", ragQuestions)
         put("rag_relaxed_lexical", ragRelaxedLexical)
+        put("rag_retrieval_depth", ragRetrievalDepth)
         put("rag_context_concurrency", ragContextConcurrency)
         put("rag_context_per_minute", ragContextPerMinute)
         put("bus_file", busFile.toString())
@@ -191,6 +194,7 @@ data class Config(
     "rag_context" to false,
     "rag_questions" to false,
     "rag_relaxed_lexical" to false,
+    "rag_retrieval_depth" to 0,
     // one in-flight call by default: the old local runner had a single slot;
     // a remote judge provider raises this in config.json
     "rag_context_concurrency" to 1,
@@ -257,6 +261,7 @@ data class Config(
                 ragContext = bool("rag_context"),
                 ragQuestions = bool("rag_questions"),
                 ragRelaxedLexical = bool("rag_relaxed_lexical"),
+                ragRetrievalDepth = int("rag_retrieval_depth"),
                 ragContextConcurrency = int("rag_context_concurrency"),
                 ragContextPerMinute = int("rag_context_per_minute"),
                 embedConcurrency = int("embed_concurrency"),

@@ -102,6 +102,7 @@ class Brain private constructor(
         judgeChat,
         ragDocuments,
         relaxedByDefault = config.ragRelaxedLexical,
+        legDepth = config.ragRetrievalDepth,
     )
 
     /** The deterministic retrieval core: no expansion, decomposition or rerank model calls. */

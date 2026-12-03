@@ -112,6 +112,8 @@ class RagService(
     private val documentTexts: DocumentTextReader? = null,
     /** Production default: the OR-lexeme leg on every query (measured +5 canonical target). */
     private val relaxedByDefault: Boolean = false,
+    /** Chunks each leg may propose before selection; 0 ties it to k (the old behavior). */
+    private val legDepth: Int = 0,
 ) {
     private val log = LoggerFactory.getLogger(RagService::class.java)
 
@@ -144,7 +146,9 @@ class RagService(
         val queryLegs = QueryExpansion.legs(text, restate(text))
         // The reranker sees the document-level pool; a document is ranked once,
         // never once per chunk. The public k cuts after that ranking.
-        val retrievalK = if (request.rerank) maxOf(request.k, RERANK_DEPTH) else request.k
+        // The legs may propose deeper than the public k: the near misses live at
+        // chunk rank 6-20, and selection still cuts at k (measured atlas).
+        val retrievalK = maxOf(request.k, if (request.rerank) RERANK_DEPTH else 0, legDepth)
         val relaxed = request.relaxed || relaxedByDefault
         val fused = if (request.iterate) {
             searchIterated(queryLegs, text, retrievalK, request.hyde, relaxed)

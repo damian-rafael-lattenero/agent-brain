@@ -69,6 +69,7 @@ class ConfigLawsTest {
         "rag_context" to { c -> c.ragContext },
         "rag_questions" to { c -> c.ragQuestions },
         "rag_relaxed_lexical" to { c -> c.ragRelaxedLexical },
+        "rag_retrieval_depth" to { c -> c.ragRetrievalDepth },
         "rag_context_concurrency" to { c -> c.ragContextConcurrency },
         "rag_context_per_minute" to { c -> c.ragContextPerMinute },
         "embed_concurrency" to { c -> c.embedConcurrency },
