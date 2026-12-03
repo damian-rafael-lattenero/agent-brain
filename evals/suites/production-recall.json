@@ -63,7 +63,8 @@
       "alternateUris": [
         "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
         "/Users/lattenero/Projects/kap/.github/workflows/publish.yml",
-        "/Users/lattenero/Projects/agent-brain/bootstrap.nu"
+        "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
+        "/Users/lattenero/Projects/agent-brain/gradle.properties"
       ]
     },
     {
@@ -252,7 +253,8 @@
       ],
       "alternateUris": [
         "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
-        "/Users/lattenero/Projects/agent-brain/bootstrap.nu"
+        "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
+        "/Users/lattenero/Projects/agent-brain/gradle.properties"
       ]
     },
     {
