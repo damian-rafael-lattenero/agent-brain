@@ -6,6 +6,7 @@ import dev.lattenero.brain.embeddings.withProviderResilience
 import kap.CircuitBreaker
 import kap.Kap
 import kap.KapTracer
+import kap.RateLimiter
 import kap.map
 import kap.recover
 import kap.traced
@@ -112,9 +113,11 @@ object ContextPrompts {
 /**
  * One bounded chat call per document under the same timeout, retry and breaker
  * policy as extraction. The default keeps one call in flight for a single local
- * runner; a remote judge provider raises `rag_context_concurrency`. A provider
- * outage or unusable answer degrades to the deterministic document card, so
- * indexing never loses a document to an optional stage.
+ * runner; a remote judge provider raises `rag_context_concurrency` and, when
+ * the provider rate-limits a corpus-sized batch, bounds admissions per window
+ * with [rateLimiter]. A provider outage or unusable answer degrades to the
+ * deterministic document card, so indexing never loses a document to an
+ * optional stage.
  */
 @Suppress("LongParameterList")
 class ChunkContextualizer(
@@ -129,6 +132,7 @@ class ChunkContextualizer(
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,
     concurrency: Int = 1,
+    private val rateLimiter: RateLimiter = RateLimiter.Unbounded,
 ) {
     init {
         require(concurrency >= 1) { "context concurrency must be at least 1, got $concurrency" }
@@ -141,6 +145,7 @@ class ChunkContextualizer(
 
     fun generate(document: Corpus.Document, fallback: DocCard): Kap<DocumentContext> =
         Kap {
+            rateLimiter.acquire()
             gate.withPermit {
                 chat.completeJson(
                     ContextPrompts.systemPrompt(),

@@ -66,6 +66,7 @@ data class Config(
     val indexDocConcurrency: Int,
     val ragContext: Boolean,
     val ragContextConcurrency: Int,
+    val ragContextPerMinute: Int,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -114,6 +115,7 @@ data class Config(
         put("bus_poll_ms", busPollMs)
         put("rag_context", ragContext)
         put("rag_context_concurrency", ragContextConcurrency)
+        put("rag_context_per_minute", ragContextPerMinute)
         put("bus_file", busFile.toString())
         put("corpus_file", corpusFile.toString())
     }
@@ -165,6 +167,8 @@ data class Config(
     // one in-flight call by default: the old local runner had a single slot;
     // a remote judge provider raises this in config.json
     "rag_context_concurrency" to 1,
+    // 0 = unbounded; the remote provider's measured per-minute admission cap
+    "rag_context_per_minute" to 0,
     "embed_concurrency" to 2,
     "embed_breaker_failures" to 5,
     "embed_breaker_reset_s" to 30,
@@ -235,6 +239,7 @@ data class Config(
                 indexDocConcurrency = int("index_doc_concurrency"),
                 ragContext = bool("rag_context"),
                 ragContextConcurrency = int("rag_context_concurrency"),
+                ragContextPerMinute = int("rag_context_per_minute"),
                 embedConcurrency = int("embed_concurrency"),
                 embedBreakerFailures = int("embed_breaker_failures"),
                 embedBreakerResetS = int("embed_breaker_reset_s"),

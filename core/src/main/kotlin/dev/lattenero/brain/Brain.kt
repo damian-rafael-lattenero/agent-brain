@@ -43,9 +43,11 @@ import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
 import kap.CircuitBreaker
+import kap.RateLimiter
 import kap.Resource
 import kap.evalGraph
 import kap.zip
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.HttpClient
 
@@ -125,6 +127,10 @@ class Brain private constructor(
             timeout = config.judgeTimeoutS.seconds,
             tracer = tracer,
             concurrency = config.ragContextConcurrency,
+            rateLimiter = config.ragContextPerMinute
+                .takeIf { it > 0 }
+                ?.let { permits -> RateLimiter(permits, 1.minutes) }
+                ?: RateLimiter.Unbounded,
             breaker = CircuitBreaker(
                 maxFailures = config.embedBreakerFailures,
                 retryAfter = config.embedBreakerResetS.seconds,

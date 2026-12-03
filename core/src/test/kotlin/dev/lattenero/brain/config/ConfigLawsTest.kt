@@ -66,6 +66,7 @@ class ConfigLawsTest {
         "index_doc_concurrency" to { c -> c.indexDocConcurrency },
         "rag_context" to { c -> c.ragContext },
         "rag_context_concurrency" to { c -> c.ragContextConcurrency },
+        "rag_context_per_minute" to { c -> c.ragContextPerMinute },
         "embed_concurrency" to { c -> c.embedConcurrency },
         "embed_breaker_failures" to { c -> c.embedBreakerFailures },
         "embed_breaker_reset_s" to { c -> c.embedBreakerResetS },
