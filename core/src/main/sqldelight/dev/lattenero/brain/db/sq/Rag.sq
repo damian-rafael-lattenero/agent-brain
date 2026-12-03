@@ -10,6 +10,8 @@ CREATE TABLE documents (
   context_text TEXT,
   context_model TEXT,
   context_origin TEXT,
+  questions_text TEXT,
+  questions_model TEXT,
   card_text TEXT,
   card_embed_model TEXT,
   card_embedding TEXT,
@@ -49,6 +51,10 @@ existingDocumentContext:
 SELECT context_text, context_model, context_origin FROM documents
 WHERE id = :docId AND context_model = :model AND context_text IS NOT NULL;
 
+existingDocumentQuestions:
+SELECT questions_text, questions_model FROM documents
+WHERE id = :docId AND questions_model = :model AND questions_text IS NOT NULL;
+
 documentContentsByIds:
 SELECT id, content FROM documents
 WHERE id IN (SELECT unnest(:ids::bigint[]));
@@ -73,6 +79,11 @@ VALUES (:docId, :ordinal, :heading, :content, :contextText, :embedModel, :embedd
 updateDocumentContext:
 UPDATE documents
 SET context_text = :contextText, context_model = :contextModel, context_origin = :contextOrigin
+WHERE id = :docId;
+
+updateDocumentQuestions:
+UPDATE documents
+SET questions_text = :text, questions_model = :model
 WHERE id = :docId;
 
 updateDocumentCard:

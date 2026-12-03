@@ -29,6 +29,19 @@ class DocCardTest {
     }
 
     @Test
+    fun `generated questions ride the card before the opening`() {
+        val card = DocCard.from(
+            "runbook.md",
+            "# Deploy\nThe migrator takes the advisory lock before applying SQL.",
+            questions = "- Which lock does the migrator take?\n- What happens before SQL is applied?",
+        )
+
+        assertThat(card.text)
+            .contains("Questions:\n- Which lock does the migrator take?")
+            .contains("Opening:\nThe migrator takes the advisory lock")
+    }
+
+    @Test
     fun `a card is deterministic bounded and ignores headings inside fences`() {
         val content = buildString {
             append("# Real\nThe opening paragraph.\n```\n# Not a section\n```\n")

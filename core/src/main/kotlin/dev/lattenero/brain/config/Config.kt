@@ -65,6 +65,7 @@ data class Config(
     val busPollMs: Int,
     val indexDocConcurrency: Int,
     val ragContext: Boolean,
+    val ragQuestions: Boolean,
     val ragContextConcurrency: Int,
     val ragContextPerMinute: Int,
     val embedConcurrency: Int,
@@ -114,6 +115,7 @@ data class Config(
         }
         put("bus_poll_ms", busPollMs)
         put("rag_context", ragContext)
+        put("rag_questions", ragQuestions)
         put("rag_context_concurrency", ragContextConcurrency)
         put("rag_context_per_minute", ragContextPerMinute)
         put("bus_file", busFile.toString())
@@ -164,6 +166,7 @@ data class Config(
     "bus_poll_ms" to 500,
     "index_doc_concurrency" to 2,
     "rag_context" to false,
+    "rag_questions" to false,
     // one in-flight call by default: the old local runner had a single slot;
     // a remote judge provider raises this in config.json
     "rag_context_concurrency" to 1,
@@ -238,6 +241,7 @@ data class Config(
                 busPollMs = int("bus_poll_ms"),
                 indexDocConcurrency = int("index_doc_concurrency"),
                 ragContext = bool("rag_context"),
+                ragQuestions = bool("rag_questions"),
                 ragContextConcurrency = int("rag_context_concurrency"),
                 ragContextPerMinute = int("rag_context_per_minute"),
                 embedConcurrency = int("embed_concurrency"),

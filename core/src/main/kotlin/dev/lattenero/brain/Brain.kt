@@ -35,6 +35,7 @@ import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.http.Readiness
 import dev.lattenero.brain.rag.CountingTracer
 import dev.lattenero.brain.rag.ChunkContextualizer
+import dev.lattenero.brain.rag.DocQuestionsGenerator
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.IndexerOptions
@@ -116,6 +117,12 @@ class Brain private constructor(
         ),
     )
 
+    /** One admission gate shared by every enrichment leg. */
+    val enrichmentLimiter: RateLimiter = config.ragContextPerMinute
+        .takeIf { it > 0 }
+        ?.let { permits -> RateLimiter(permits, 1.minutes) }
+        ?: RateLimiter.Unbounded
+
     /**
      * Opt-in contextual retrieval: one bounded judge call per document — the
      * same strong provider as verdicts and rerank — with the deterministic card
@@ -127,10 +134,7 @@ class Brain private constructor(
             timeout = config.judgeTimeoutS.seconds,
             tracer = tracer,
             concurrency = config.ragContextConcurrency,
-            rateLimiter = config.ragContextPerMinute
-                .takeIf { it > 0 }
-                ?.let { permits -> RateLimiter(permits, 1.minutes) }
-                ?: RateLimiter.Unbounded,
+            rateLimiter = enrichmentLimiter,
             breaker = CircuitBreaker(
                 maxFailures = config.embedBreakerFailures,
                 retryAfter = config.embedBreakerResetS.seconds,
@@ -140,6 +144,25 @@ class Brain private constructor(
     } else {
         null
     }
+
+    /** Opt-in Doc2Query: questions generated once per document and folded into its card. */
+    val questionGenerator: DocQuestionsGenerator? = if (config.ragQuestions) {
+        DocQuestionsGenerator(
+            chat = judgeChat,
+            timeout = config.judgeTimeoutS.seconds,
+            tracer = tracer,
+            concurrency = config.ragContextConcurrency,
+            rateLimiter = enrichmentLimiter,
+            breaker = CircuitBreaker(
+                maxFailures = config.embedBreakerFailures,
+                retryAfter = config.embedBreakerResetS.seconds,
+                successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            ),
+        )
+    } else {
+        null
+    }
+
     val indexer: Indexer = Indexer(
         store = ragStore,
         embed = embedPipeline,
@@ -147,6 +170,7 @@ class Brain private constructor(
         options = IndexerOptions(
             docConcurrency = config.indexDocConcurrency,
             contextualizer = contextualizer,
+            questions = questionGenerator,
         ),
     )
     val memoryStore: MemoryStore = MemoryStore(db)

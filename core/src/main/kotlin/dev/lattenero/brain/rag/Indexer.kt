@@ -52,6 +52,10 @@ data class IndexReport(
     val contextFallbacks: Int = 0,
     val contextsReused: Int = 0,
     val contextModel: String? = null,
+    val questionsIncluded: Int = 0,
+    val questionsGenerated: Int = 0,
+    val questionsReused: Int = 0,
+    val questionsModel: String? = null,
 )
 
 /**
@@ -65,6 +69,7 @@ data class IndexerOptions(
     val chunker: Chunker = Chunker(),
     val docConcurrency: Int = 2,
     val contextualizer: ChunkContextualizer? = null,
+    val questions: DocQuestionsGenerator? = null,
     // /tests/ is pruned everywhere (ADR-009's hygiene): a hub test file ranked
     // first on a QuickCheck question — test trees are for tests, not the corpus.
     val corpus: Corpus = Corpus(prunedPathParts = listOf("/tests/")),
@@ -79,6 +84,7 @@ class Indexer(
     private val chunker: Chunker get() = options.chunker
     private val docConcurrency: Int get() = options.docConcurrency
     private val contextualizer: ChunkContextualizer? get() = options.contextualizer
+    private val questionsGenerator: DocQuestionsGenerator? get() = options.questions
     private val corpus: Corpus get() = options.corpus
 
     sealed interface Outcome {
@@ -91,6 +97,8 @@ class Indexer(
             val batches: Int,
             val contextOrigin: ContextOrigin? = null,
             val contextReused: Boolean = false,
+            val questions: Int = 0,
+            val questionsReused: Boolean = false,
         ) : Outcome
 
         /** A document that chunks to nothing (title-only or empty): the upsert is rolled back, never stored. */
@@ -99,6 +107,14 @@ class Indexer(
 
     /** A context that either came from the durable cache or was computed in this run. */
     private data class ContextSlot(val value: DocumentContext?, val reused: Boolean)
+
+    /** A question set that either came from the durable cache or was computed in this run. */
+    private data class QuestionSlot(val value: DocumentQuestions?, val reused: Boolean)
+
+    private fun cachedQuestionsFor(doc: Corpus.Document, docId: Long): Kap<DocumentQuestions?> =
+        questionsGenerator?.let { generator ->
+            Kap { store.documentQuestions(docId, generator.modelFor(doc)) }
+        } ?: Kap.of(null)
 
     /**
      * [force] re-embeds an unchanged document. It exists for an embedding
@@ -112,11 +128,16 @@ class Indexer(
                 when (upsert) {
                     is RagStore.Upsert.Unchanged ->
                         if (force) {
-                            indexChunks(doc, upsert.docId, reuseContext = true)
+                            cachedQuestionsFor(doc, upsert.docId).andThen { cached ->
+                                indexChunks(doc, upsert.docId, reuseContext = true, cachedQuestions = cached)
+                            }
                         } else {
                             Kap.of(Outcome.Unchanged(doc.uri))
                         }
-                    is RagStore.Upsert.Changed -> indexChunks(doc, upsert.docId, reuseContext = false)
+                    is RagStore.Upsert.Changed ->
+                        cachedQuestionsFor(doc, upsert.docId).andThen { cached ->
+                            indexChunks(doc, upsert.docId, reuseContext = false, cachedQuestions = cached)
+                        }
                 }
             }
             .recoverWith { error ->
@@ -125,7 +146,12 @@ class Indexer(
             }
             .peek { outcome -> logOutcome(outcome) }
 
-    private fun indexChunks(doc: Corpus.Document, docId: Long, reuseContext: Boolean): Kap<Outcome> {
+    private fun indexChunks(
+        doc: Corpus.Document,
+        docId: Long,
+        reuseContext: Boolean,
+        cachedQuestions: DocumentQuestions?,
+    ): Kap<Outcome> {
         val markdown = Chunker.isMarkdown(doc.uri)
         val chunks = chunker.chunk(doc.title, doc.content, markdown)
         if (chunks.isEmpty()) {
@@ -133,7 +159,7 @@ class Indexer(
             return Kap { store.deleteDocument(docId) }.traced(PHASE_STORE, tracer)
                 .map { Outcome.Empty(doc.uri) }
         }
-        val card = DocCard.from(doc.title, doc.content, chunker, markdown)
+        val baseCard = DocCard.from(doc.title, doc.content, chunker, markdown)
         val cached: Kap<DocumentContext?> = if (reuseContext) {
             contextualizer?.let { c -> Kap { store.documentContext(docId, c.model) } } ?: Kap.of(null)
         } else {
@@ -141,37 +167,48 @@ class Indexer(
         }
         val context: Kap<ContextSlot> = cached.andThen { stored ->
             stored?.let { Kap.of(ContextSlot(it, reused = true)) }
-                ?: contextualizer?.generate(doc, card)?.map { ContextSlot(it, reused = false) }
+                ?: contextualizer?.generate(doc, baseCard)?.map { ContextSlot(it, reused = false) }
                 ?: Kap.of(ContextSlot(null, reused = false))
         }
-        return context.andThen { slot ->
-            val generated = slot.value
-            val representations = chunks.map { chunk ->
-                generated?.text?.let { "$it\n\n${chunk.content}" } ?: chunk.content
-            }
-            val inputs = listOf(card.text) + representations
-            val batches = (inputs.size + embed.batchSize - 1) / embed.batchSize
-            embed.embedAll(inputs.map { RagEmbeddingText.document(embed.model, it) })
-                .map { vectors ->
-                    val rows = chunks.zip(vectors.drop(1)) { chunk, vector ->
-                        RagStore.ChunkRow(chunk.ordinal, chunk.heading, chunk.content, vector, generated?.text)
+        val generator = questionsGenerator
+        val questions: Kap<QuestionSlot> = when {
+            cachedQuestions != null -> Kap.of(QuestionSlot(cachedQuestions, reused = true))
+            generator != null -> generator.generate(doc).map { QuestionSlot(it, reused = false) }
+            else -> Kap.of(QuestionSlot(null, reused = false))
+        }
+        return questions.andThen { questionSlot ->
+            context.andThen { slot ->
+                val generated = slot.value
+                val card = DocCard.from(doc.title, doc.content, chunker, markdown, questionSlot.value?.text)
+                val representations = chunks.map { chunk ->
+                    generated?.text?.let { "$it\n\n${chunk.content}" } ?: chunk.content
+                }
+                val inputs = listOf(card.text) + representations
+                val batches = (inputs.size + embed.batchSize - 1) / embed.batchSize
+                embed.embedAll(inputs.map { RagEmbeddingText.document(embed.model, it) })
+                    .map { vectors ->
+                        val rows = chunks.zip(vectors.drop(1)) { chunk, vector ->
+                            RagStore.ChunkRow(chunk.ordinal, chunk.heading, chunk.content, vector, generated?.text)
+                        }
+                        rows to RagStore.DocumentCardRow(card.text, vectors.first())
                     }
-                    rows to RagStore.DocumentCardRow(card.text, vectors.first())
-                }
-                .andThen { (rows, cardRow) ->
-                    Kap {
-                        store.replaceChunks(docId, embed.model, rows, cardRow, generated)
-                    }.traced(PHASE_STORE, tracer)
-                }
-                .map {
-                    Outcome.Indexed(
-                        doc.uri,
-                        chunks.size,
-                        batches,
-                        generated?.origin,
-                        contextReused = slot.reused,
-                    )
-                }
+                    .andThen { (rows, cardRow) ->
+                        Kap {
+                            store.replaceChunks(docId, embed.model, rows, cardRow, generated, questionSlot.value)
+                        }.traced(PHASE_STORE, tracer)
+                    }
+                    .map {
+                        Outcome.Indexed(
+                            doc.uri,
+                            chunks.size,
+                            batches,
+                            generated?.origin,
+                            contextReused = slot.reused,
+                            questions = questionSlot.value?.text?.lines()?.count() ?: 0,
+                            questionsReused = questionSlot.reused,
+                        )
+                    }
+            }
         }
     }
 
@@ -190,6 +227,9 @@ class Indexer(
         val contextsGenerated: Int = 0,
         val contextFallbacks: Int = 0,
         val contextsReused: Int = 0,
+        val questionsIncluded: Int = 0,
+        val questionsGenerated: Int = 0,
+        val questionsReused: Int = 0,
     ) {
         fun with(outcome: Outcome): Tally = when (outcome) {
             is Outcome.Unchanged -> copy(unchanged = unchanged + 1)
@@ -200,6 +240,10 @@ class Indexer(
                     chunks = chunks + outcome.chunks,
                     embedCalls = embedCalls + outcome.batches,
                     contextsReused = contextsReused + if (outcome.contextReused) 1 else 0,
+                    questionsIncluded = questionsIncluded + if (outcome.questions > 0) 1 else 0,
+                    questionsGenerated = questionsGenerated +
+                        if (outcome.questions > 0 && !outcome.questionsReused) 1 else 0,
+                    questionsReused = questionsReused + if (outcome.questionsReused) 1 else 0,
                 )
                 when (outcome.contextOrigin) {
                     ContextOrigin.GENERATED -> embedded.copy(
@@ -260,6 +304,10 @@ class Indexer(
             contextFallbacks = tally.contextFallbacks,
             contextsReused = tally.contextsReused,
             contextModel = contextualizer?.model,
+            questionsIncluded = tally.questionsIncluded,
+            questionsGenerated = tally.questionsGenerated,
+            questionsReused = tally.questionsReused,
+            questionsModel = questionsGenerator?.model,
         )
     }
 

@@ -94,6 +94,7 @@ internal fun lexicalCoverage(content: String, terms: List<String>): Int {
  * embedding model so a mixed table (ADR-004) can never rank apples against
  * oranges. Every hit carries its citation: uri, title, heading, ordinal.
  */
+@Suppress("TooManyFunctions") // one IO function per store query; the surface is the schema
 class RagStore(private val db: Database) {
     data class ChunkRow(
         val ordinal: Int,
@@ -121,12 +122,14 @@ class RagStore(private val db: Database) {
     }
 
     /** Replaces a document's chunks, card and contextual retrieval fields in one transaction. */
+    @Suppress("LongParameterList") // the three optional projections: card, context and questions
     suspend fun replaceChunks(
         docId: Long,
         embedModel: String,
         rows: List<ChunkRow>,
         card: DocumentCardRow? = null,
         context: DocumentContext? = null,
+        questions: DocumentQuestions? = null,
     ): Int = db.withDriver { brainDb ->
         brainDb.transaction {
             brainDb.ragQueries.deleteChunksByDoc(docId)
@@ -155,6 +158,13 @@ class RagStore(private val db: Database) {
                     contextText = context.text,
                     contextModel = context.model,
                     contextOrigin = context.origin.wire,
+                )
+            }
+            if (questions != null) {
+                brainDb.ragQueries.updateDocumentQuestions(
+                    docId = docId,
+                    text = questions.text,
+                    model = questions.model,
                 )
             }
         }
@@ -281,6 +291,13 @@ class RagStore(private val db: Database) {
         brainDb.ragQueries.existingDocumentContext(docId, model).executeAsOneOrNull()?.let { row ->
             val origin = ContextOrigin.entries.firstOrNull { it.wire == row.context_origin } ?: ContextOrigin.FALLBACK
             DocumentContext(row.context_text, row.context_model ?: model, origin)
+        }
+    }
+
+    /** The stored questions for a resumable forced reindex; null when absent or produced by another model. */
+    suspend fun documentQuestions(docId: Long, model: String): DocumentQuestions? = db.withDriver { brainDb ->
+        brainDb.ragQueries.existingDocumentQuestions(docId, model).executeAsOneOrNull()?.let { row ->
+            DocumentQuestions(row.questions_text, row.questions_model ?: model)
         }
     }
 
