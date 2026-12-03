@@ -15,6 +15,9 @@ import dev.lattenero.brain.memory.MemoryRequestException
 import dev.lattenero.brain.memory.MemorySaveRequest
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemoryService
+import dev.lattenero.brain.rag.AnswerException
+import dev.lattenero.brain.rag.AnswerRequest
+import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.IndexRequest
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.QueryRequest
@@ -200,6 +203,7 @@ fun Application.brainModule(
     evalLedger: EvalLedger? = null,
     metricsRegistry: PrometheusMeterRegistry? = null,
     ragQueryLogger: RagQueryLogger? = null,
+    answer: AnswerService? = null,
 ) {
     install(ContentNegotiation) { json(responseJson) }
     routing {
@@ -257,6 +261,23 @@ fun Application.brainModule(
                 }
             }
             get("/rag/stats") { call.respond(rag.stats()) }
+        }
+        if (answer != null) {
+            post("/rag/answer") {
+                val request = call.receiveBodyOrBadRequest<AnswerRequest>(
+                    "body must be {\"query\": string, \"k\"?: int}",
+                ) ?: return@post
+                call.runOrBadRequest(RagQueryException::class.java, "bad query") {
+                    try {
+                        call.respond(answer.answer(request))
+                    } catch (e: AnswerException) {
+                        call.respond(
+                            HttpStatusCode.BadGateway,
+                            ErrorResponse(e.message ?: "the answer model failed"),
+                        )
+                    }
+                }
+            }
         }
         if (memory != null) {
             post("/memory/search") {
@@ -361,12 +382,14 @@ object BrainServer {
         evalLedger: EvalLedger? = null,
         metricsRegistry: PrometheusMeterRegistry? = null,
         ragQueryLogger: RagQueryLogger? = null,
+        answer: AnswerService? = null,
     ): kap.Resource<ManagedServer> = kap.Resource(
         acquire = {
             val server = embeddedServer(CIO, host = config.httpHost, port = config.httpPort) {
                 brainModule(
                     config, readiness, bus, rag, indexer, memory, busProcess, evalLedger, metricsRegistry,
                     ragQueryLogger,
+                    answer,
                 )
             }
             server.start(wait = false)

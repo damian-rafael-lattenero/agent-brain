@@ -4,7 +4,10 @@ import dev.lattenero.brain.Brain
 import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.config.Config
+import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.embeddings.FakeProvider
+import dev.lattenero.brain.rag.AnswerOutcome
+import dev.lattenero.brain.rag.AnswerResponse
 import dev.lattenero.brain.rag.Chunker
 import dev.lattenero.brain.rag.Corpus
 import dev.lattenero.brain.rag.QueryResponse
@@ -94,6 +97,74 @@ class RagQueryTest {
                 setBody("""{"nope": 1}""")
             }
             assertThat(garbage.status).isEqualTo(HttpStatusCode.BadRequest)
+        }
+    }
+
+    @Test
+    fun `an answer carries its concept and valid citations`() = testApplication {
+        val chat = FakeChatProvider { _, _ ->
+            """{"answer":"Redpanda is the Kafka-compatible broker.","citations":[1]}"""
+        }
+        Brain.resource(config, provider(), chat).use { brain ->
+            application {
+                brainModule(brain.config, brain.readiness, brain.bus, brain.rag, answer = brain.answer)
+            }
+            val response = client.post("/rag/answer") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query":"kafka compatible broker keyed by session","k":1}""")
+            }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            val body = json.decodeFromString<AnswerResponse>(response.bodyAsText())
+            val grounded = body.outcome as AnswerOutcome.Grounded
+            assertThat(grounded.answer).contains("Redpanda")
+            assertThat(grounded.citations.map { it.uri }).containsExactly("/c/redpanda.md")
+            assertThat(body.chatModel).isEqualTo("fake-chat")
+        }
+    }
+
+    @Test
+    fun `an answer abstains and validates the request`() = testApplication {
+        val chat = FakeChatProvider { _, _ -> """{"answer":"unknown","citations":[]}""" }
+        Brain.resource(config, provider(), chat).use { brain ->
+            application {
+                brainModule(brain.config, brain.readiness, brain.bus, brain.rag, answer = brain.answer)
+            }
+            val response = client.post("/rag/answer") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query":"kafka compatible broker keyed by session","k":1}""")
+            }
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            val body = json.decodeFromString<AnswerResponse>(response.bodyAsText())
+            assertThat(body.outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+
+            val empty = client.post("/rag/answer") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query":"   "}""")
+            }
+            assertThat(empty.status).isEqualTo(HttpStatusCode.BadRequest)
+            val tooMany = client.post("/rag/answer") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query":"kafka","k":500}""")
+            }
+            assertThat(tooMany.status).isEqualTo(HttpStatusCode.BadRequest)
+        }
+    }
+
+    @Test
+    fun `malformed model output is a bad gateway, not missing evidence`() = testApplication {
+        val chat = FakeChatProvider { _, _ -> "not JSON" }
+        Brain.resource(config, provider(), chat).use { brain ->
+            application {
+                brainModule(brain.config, brain.readiness, brain.bus, brain.rag, answer = brain.answer)
+            }
+            val response = client.post("/rag/answer") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query":"kafka compatible broker keyed by session","k":1}""")
+            }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.BadGateway)
+            assertThat(response.bodyAsText()).contains("did not return JSON")
         }
     }
 

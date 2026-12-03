@@ -33,6 +33,7 @@ import dev.lattenero.brain.eval.ShadowEval
 import dev.lattenero.brain.eval.UsageEval
 import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.http.Readiness
+import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.CountingTracer
 import dev.lattenero.brain.rag.ChunkContextualizer
 import dev.lattenero.brain.rag.DocQuestionsGenerator
@@ -104,6 +105,8 @@ class Brain private constructor(
         relaxedByDefault = config.ragRelaxedLexical,
         legDepth = config.ragRetrievalDepth,
     )
+
+    val answer: AnswerService = AnswerService(rag, chat)
 
     /** The deterministic retrieval core: no expansion, decomposition or rerank model calls. */
     val kernelRag: RagService = RagService(provider, ragStore, documentTexts = ragDocuments)

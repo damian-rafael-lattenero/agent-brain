@@ -262,6 +262,7 @@ private fun serve(): Int {
                     config, brain.readiness, brain.bus, brain.rag, brain.indexer, brain.memory,
                     busProcess = busProcess, evalLedger = brain.evalLedger,
                     metricsRegistry = brain.metricsRegistry, ragQueryLogger = brain.ragQueryLog,
+                    answer = brain.answer,
                 ).use {
                     holdUntilCancelled()
                 }

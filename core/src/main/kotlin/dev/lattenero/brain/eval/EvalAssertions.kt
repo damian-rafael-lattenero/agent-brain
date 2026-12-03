@@ -2,13 +2,9 @@ package dev.lattenero.brain.eval
 
 import dev.lattenero.brain.memory.Extraction
 import dev.lattenero.brain.memory.ParseOutcome
+import dev.lattenero.brain.rag.AnswerService
+import dev.lattenero.brain.rag.GroundedAnswer
 import dev.lattenero.brain.rag.Hit
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-
-/** What the chat model answered for a grounded case; `citations` are 1-based context numbers. */
-@Serializable
-data class GroundedAnswer(val answer: String = "", val citations: List<Int> = emptyList())
 
 /** The verdict on one grounded case: every clause is recorded, not just the final boolean. */
 data class GroundedCheck(
@@ -36,7 +32,6 @@ data class ExtractionCheck(
  */
 object EvalAssertions {
     private val WHITESPACE = Regex("\\s+")
-    private val json = Json { ignoreUnknownKeys = true }
 
     /** Lowercase, collapse whitespace: the comparison form for needles and answers. */
     fun normalize(text: String): String = text.lowercase().replace(WHITESPACE, " ").trim()
@@ -51,10 +46,8 @@ object EvalAssertions {
     /** The recalled gate: the expected document must be somewhere in the top k. */
     fun recall(rank: Int?): Boolean = rank != null
 
-    /** The strict shape of a composed answer: a JSON object with a string answer and integer citations. */
-    fun parseGrounded(raw: String): GroundedAnswer? = runCatching {
-        json.decodeFromString(GroundedAnswer.serializer(), raw.trim())
-    }.getOrNull()
+    /** The production answer parser is the eval parser: one strict contract at the model boundary. */
+    fun parseGrounded(raw: String): GroundedAnswer? = AnswerService.parseGrounded(raw)
 
     /**
      * Answer quality with a correct citation: the JSON must parse, at least one

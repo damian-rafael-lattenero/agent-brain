@@ -1,6 +1,7 @@
 package dev.lattenero.brain.eval
 
 import dev.lattenero.brain.memory.MemoryExtractor
+import dev.lattenero.brain.rag.GroundedAnswer
 import dev.lattenero.brain.rag.Hit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test

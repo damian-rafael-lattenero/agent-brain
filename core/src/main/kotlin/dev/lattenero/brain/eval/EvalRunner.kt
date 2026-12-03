@@ -6,6 +6,7 @@ import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
+import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.Hit
 import dev.lattenero.brain.rag.QueryRequest
 import dev.lattenero.brain.rag.RetrievalTrace
@@ -16,12 +17,6 @@ import kap.evalGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -449,33 +444,11 @@ class EvalRunner(
     companion object {
         const val RECALL_K = 5
         const val CANDIDATE_K = 50
-        const val GROUNDED_SYSTEM =
-            "You answer questions about the developer's own system using ONLY the numbered context. " +
-                "Return JSON only: {\"answer\": string, \"citations\": [int]}. " +
-                "citations are the context numbers you actually used; never cite a number outside the context. " +
-                "Answer in one short sentence. If the context lacks the answer, answer \"unknown\" and cite nothing."
+        const val GROUNDED_SYSTEM = AnswerService.SYSTEM
+        val GROUNDED_SCHEMA = AnswerService.SCHEMA
 
-        val GROUNDED_SCHEMA: JsonObject = buildJsonObject {
-            put("type", "object")
-            putJsonObject("properties") {
-                putJsonObject("answer") { put("type", "string") }
-                putJsonObject("citations") {
-                    put("type", "array")
-                    putJsonObject("items") { put("type", "integer") }
-                }
-            }
-            put("required", buildJsonArray { listOf("answer", "citations").forEach { add(JsonPrimitive(it)) } })
-        }
-
-        /** The numbered context the model cites by index; the index is the hit order, 1-based. */
-        fun renderContext(question: String, hits: List<Hit>): String = buildString {
-            append("QUESTION: ").append(question).append("\n\nCONTEXT:\n")
-            if (hits.isEmpty()) append("(no context)\n")
-            hits.forEachIndexed { index, hit ->
-                append(index + 1).append(". [").append(hit.uri).append("] ")
-                append(hit.content.replace("\n", " ")).append('\n')
-            }
-        }
+        /** The production renderer is the eval renderer: the model sees the same numbered context. */
+        fun renderContext(question: String, hits: List<Hit>): String = AnswerService.renderContext(question, hits)
 
         /**
          * The fixture corpus as a [Resource] (plan E7): the temp tree is created
