@@ -2,7 +2,7 @@
   "name": "grounded-citation",
   "kind": "grounded",
   "gate": 0.8,
-  "description": "Answer quality with a correct citation, measured where it can be measured today: hybrid retrieval returns the context, the chat model composes the answer as JSON {answer, citations:[chunk numbers]} (the step the bot's caller does), and a case passes only when the JSON parses, at least one cited chunk belongs to the expected document AND the answer states the expected fact. The server stays retrieval-only by design; the harness owns the composition.",
+  "description": "Answer quality with a correct citation: hybrid retrieval returns the context, the chat model composes the answer as JSON {answer, citations:[chunk numbers]}, and a case passes only when the JSON parses, at least one cited chunk belongs to the expected document AND the answer states the expected fact. The production /rag/answer lane and this harness share the same prompt, context renderer, schema and parser.",
   "cases": [
     {
       "type": "grounded",

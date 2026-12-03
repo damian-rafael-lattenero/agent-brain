@@ -12,7 +12,7 @@ host (the bus publisher inside the bot, the MTProto test driver).
 |---|---|---|
 | P0 | Foundation: config, migrations, embedding providers (Ollama, GLM, fake), HTTP `/health` `/ready`, CLI, five-tier test layout, CI | done |
 | P1 | Event bus: stdlib publisher in the bot behind the `event_bus` knob (bot ADR-019), byte-offset tailer with truncation detection, idempotent batch ingest, `/bus/status`, replay golden test, black-box with the bot's real publisher | done (file transport; Kafka in P4) |
-| P2 | RAG: corpus by globs, heading-aware chunker, KAP-orchestrated indexer (bounded parallel embeds, timeout, retry, breaker), hybrid cosine + full-text with RRF and citations, recall gate with the real model (1.0@5), `POST /rag/query`, `index`/`query` CLI, `/brain` in the bot | done (promptfoo suites arrive with P6) |
+| P2 | RAG: corpus by globs, heading-aware chunker, KAP-orchestrated indexer (bounded parallel embeds, timeout, retry, breaker), hybrid cosine + full-text with RRF and citations, recall gate with the real model (1.0@5), `POST /rag/query`, grounded `POST /rag/answer`, `index`/`query` CLI, `/brain` in the bot | done (promptfoo suites arrive with P6) |
 | P3 | Memory: worker over `turn.completed`, schema-constrained extraction with a small local model, quarantine with raw text, hybrid recall with half-life decay, `/memory/*` HTTP + CLI, `/memory` and the `memory_inject` knob in the bot (bot ADR-020) | done (tier 5 driver pending the author's one-time Telegram login) |
 | P4 | Kafka transport: Redpanda in compose, `bridge --once` (file → topic, key = session id, idempotent producer), consumer feeding the SAME handler with commit-after-ingest, the contract test (same fixtures through file and through Kafka = identical database), redelivery + poison-record tolerance, black-box through a Kafka-consuming `serve` | done |
 | P5 | `brain-mcp`: a ZCode plugin on the official MCP Kotlin SDK (stdio) exposing `rag_query`, `memory_search`, `memory_recent`, `bus_status` with the status envelope (`status, result|error{kind}, warnings, nextStep, meta{trace_id, tool_version}`), flat schemas, argv-only; e2e over the real protocol against the installed binary | done (install into your ZCode: `make plugin`, then add `brain-mcp/build/plugin` as a local marketplace) |
@@ -92,7 +92,10 @@ agent-brain serve | migrate [--status] | ingest [--once] | bridge [--once] | bus
 `ingest --once` drains the bus into Postgres and exits with the counters (scripts, CI).
 `index` reads `~/.zcode/agent-brain/corpus.txt` (one absolute glob per line, see
 `corpus.example.txt`) and prints a report with per-phase counters; `query` prints
-ranked hits with citations (retrieval only, the caller composes the answer).
+ranked hits with citations (retrieval only). `POST /rag/answer` accepts the same
+`{query, k}` shape, composes one short answer from those hits and returns either
+a `grounded` outcome with valid citations or an `insufficient_evidence` outcome
+with no citations. Malformed model output is a 502, never a fabricated answer.
 `index-repos` indexes whole repositories instead of a hand-maintained corpus: by
 default `kap`, `bot`, `zcode-bot-kotlin`, `ZCode` and `agent-brain` under
 `~/Projects`, one absolute `**/*.{md,kt,...}` glob per repo built from the same
@@ -295,6 +298,8 @@ Claims and the command that proves each one, in a clean clone with colima runnin
 | `recall-core` | recall | embed | the expected document is in the top 5 hybrid hits (the shipped CI gate, gate 0.9, 33 questions over 23 documents) |
 | `extraction-core` | extraction | chat | the chat model's schema-validated extraction carries the expected durable items and does not invent them on a trivial turn (gate 0.6, 6 turns) |
 | `grounded-citation` | grounded | chat | the composed answer parses as `{answer, citations}`, cites the expected document and states the expected fact (gate 0.8, 5 questions) |
+| `naming-recall` | live recall | embed | the production top 5 contains the problem-shape evidence for the owner's three literal intent-to-concept prompts (gate 1.0) |
+| `naming-answer` | live grounded | chat | the answer names the expected abstraction and cites the problem-shape evidence for the same three prompts (gate 1.0) |
 
 Every case is graded by a **pure assertion** over what the model returned
 (`EvalAssertions`) and carries its **latency**, **tokens** and **declared cost**.
