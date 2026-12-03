@@ -88,7 +88,12 @@ class EvalRunnerIT {
                 assertThat(case.uri.substringAfterLast('/')).isIn(corpus)
             }
         }
-        assertThat(suites.filter { it.live }.map { it.name }).containsExactly("canon-recall", "production-recall")
+        assertThat(suites.filter { it.live }.map { it.name }).containsExactly(
+            "canon-recall",
+            "production-recall",
+            "naming-recall",
+            "naming-answer",
+        )
         // The canon-recall jurisdiction grew with the rungs (plan §5: every
         // rung adds its per-language eval case): the Canon, the Theory and
         // the two language canon-maps — real notes, never the fixture.
@@ -114,7 +119,7 @@ class EvalRunnerIT {
                 assertThat(case.needles).isNotEmpty
             }
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)
-        suites.single { it.kind == EvalKind.GROUNDED }.cases.filterIsInstance<GroundedCase>().forEach { case ->
+        suites.single { it.name == "grounded-citation" }.cases.filterIsInstance<GroundedCase>().forEach { case ->
             assertThat(case.uri.substringAfterLast('/')).isIn(corpus)
             assertThat(case.needles).isNotEmpty
         }

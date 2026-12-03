@@ -235,7 +235,7 @@ data class EvalSuite(
      * fixture corpus — the questions meet what the brain really holds. The
      * shipped suites index a fixture so CI needs no deployment; a live suite is
      * the number of the deployed brain (a `uri` is matched as a path suffix,
-     * so one file reads the same on every machine). Recall only.
+     * so one file reads the same on every machine). Recall and grounded only.
      */
     val live: Boolean = false,
 ) {
@@ -268,7 +268,9 @@ data class EvalSuite(
     }
 
     private fun requireLive() {
-        if (live && kind != EvalKind.RECALL) throw EvalSuiteException("$name: only a recall suite can run live")
+        if (live && kind != EvalKind.RECALL && kind != EvalKind.GROUNDED) {
+            throw EvalSuiteException("$name: only recall and grounded suites can run live")
+        }
     }
 
     private fun requireCases() {
@@ -354,6 +356,8 @@ data class EvalSuite(
             "multi-hop",
             "canon-recall",
             "production-recall",
+            "naming-recall",
+            "naming-answer",
         )
     }
 }

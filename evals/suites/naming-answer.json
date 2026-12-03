@@ -1,0 +1,38 @@
+{
+  "name": "naming-answer",
+  "kind": "grounded",
+  "gate": 1.0,
+  "live": true,
+  "description": "The deployed answer contract over the production corpus: each literal problem statement must produce an answer that names an expected abstraction and cites the curated problem-shape index. Missing evidence or an unsupported concept fails; the 1.0 gate is never relaxed to accommodate either one.",
+  "cases": [
+    {
+      "type": "grounded",
+      "id": "maybe-absent-literal",
+      "question": "I want to wrap a value that it is present almost alwats but some times it is absent",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "Maybe",
+        "Option"
+      ]
+    },
+    {
+      "type": "grounded",
+      "id": "parallel-applicative-literal",
+      "question": "I want three parallel processes running and subscribe",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "Applicative"
+      ]
+    },
+    {
+      "type": "grounded",
+      "id": "chained-feature-composition-literal",
+      "question": "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "composition",
+        "higher-order"
+      ]
+    }
+  ]
+}

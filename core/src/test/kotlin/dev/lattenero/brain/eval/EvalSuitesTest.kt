@@ -24,6 +24,8 @@ class EvalSuitesTest {
             "multi-hop",
             "canon-recall",
             "production-recall",
+            "naming-recall",
+            "naming-answer",
         )
         assertThat(suites.map { it.kind }).containsExactly(
             EvalKind.RECALL,
@@ -38,6 +40,8 @@ class EvalSuitesTest {
             EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.GROUNDED,
         )
         assertThat(suites.map { it.axis }).containsExactly(
             EvalAxis.EMBED,
@@ -52,6 +56,8 @@ class EvalSuitesTest {
             EvalAxis.EMBED,
             EvalAxis.EMBED,
             EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.CHAT,
         )
         assertThat(suites.map { it.gate }).allSatisfy { assertThat(it).isBetween(0.0, 1.0) }
         suites.forEach { suite -> assertThat(suite.cases).isNotEmpty }
@@ -61,9 +67,8 @@ class EvalSuitesTest {
         // The agentic suite is the one whose questions decompose and fuse legs.
         assertThat(suites.first { it.name == "multi-hop" }.iterate).isTrue()
         assertThat(suites.first { it.name == "real-questions" }.iterate).isFalse()
-        // The live suites are the two that meet the production store: the
-        // Canon over the KB notes, and the known-answer questions over the
-        // whole corpus (the brain-instrument unit's production row).
+        // Four live suites meet the production store: the Canon, the production
+        // recall labels, and the two views of the owner's intent-to-concept prompts.
         assertThat(suites.first { it.name == "canon-recall" }.live).isTrue()
         val production = suites.first { it.name == "production-recall" }
         assertThat(production.live).isTrue()
@@ -73,12 +78,19 @@ class EvalSuitesTest {
         assertThat(production.candidateGate).isEqualTo(0.85)
         // Drift guard: 21 cases carry curated alternates after the 03/12 evidence audit.
         assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(21)
-        assertThat(suites.filter { it.name !in listOf("canon-recall", "production-recall") }.map { it.live })
-            .containsOnly(false)
+        val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer")
+        assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
+        val namingRecall = suites.single { it.name == "naming-recall" }
+        val namingAnswer = suites.single { it.name == "naming-answer" }
+        assertThat(listOf(namingRecall.live, namingAnswer.live)).containsOnly(true)
+        assertThat(listOf(namingRecall.gate, namingAnswer.gate)).containsOnly(1.0)
+        val recallQuestions = namingRecall.cases.filterIsInstance<RecallCase>().map { it.question }
+        val answerQuestions = namingAnswer.cases.filterIsInstance<GroundedCase>().map { it.question }
+        assertThat(answerQuestions).containsExactlyElementsOf(recallQuestions)
     }
 
     @Test
-    fun `only a recall suite can run live`() {
+    fun `an extraction suite cannot run live`() {
         val live = """
             {"name":"live","kind":"extraction","gate":0.5,"live":true,"cases":[
               {"type":"extraction","id":"one","prompt":"a","reply":"b","expect":{}}
@@ -86,7 +98,7 @@ class EvalSuitesTest {
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(live, "live").validate() }
             .isInstanceOf(EvalSuiteException::class.java)
-            .hasMessageContaining("only a recall suite can run live")
+            .hasMessageContaining("only recall and grounded suites can run live")
     }
 
     @Test

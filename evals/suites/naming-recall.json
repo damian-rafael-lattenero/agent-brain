@@ -1,0 +1,38 @@
+{
+  "name": "naming-recall",
+  "kind": "recall",
+  "gate": 1.0,
+  "evidenceGate": 1.0,
+  "candidateGate": 1.0,
+  "live": true,
+  "description": "Evidence reach for the owner's literal intent-to-concept prompts against the production corpus. The expected document is the curated problem-shape index; the 1.0 gates stay fixed, so absent evidence is reported as a retrieval failure rather than hidden by an answer model.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "maybe-absent-literal",
+      "question": "I want to wrap a value that it is present almost alwats but some times it is absent",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "Maybe"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "parallel-applicative-literal",
+      "question": "I want three parallel processes running and subscribe",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "Applicative"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "chained-feature-composition-literal",
+      "question": "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature",
+      "uri": "/problem-shapes.md",
+      "needles": [
+        "higher-order functions"
+      ]
+    }
+  ]
+}

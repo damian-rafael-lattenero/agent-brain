@@ -202,7 +202,12 @@ class EvalRunner(
                 // asked and graded, and the run lands in the ledger like any other.
                 suite.live ->
                     Brain.resource(config).use { brain ->
-                        report(recallCases(brain), startedAt, mark, identityFor(brain))
+                        val cases = when (suite.kind) {
+                            EvalKind.RECALL -> recallCases(brain)
+                            EvalKind.GROUNDED -> groundedCases(brain)
+                            else -> error("live suite ${suite.name} has unsupported kind ${suite.kind}")
+                        }
+                        report(cases, startedAt, mark, identityFor(brain))
                     }
                 else -> freshEvalDatabase().use { name ->
                     val evalConfig = config.copy(pgUrl = config.pgUrl.substringBeforeLast('/') + "/" + name)
