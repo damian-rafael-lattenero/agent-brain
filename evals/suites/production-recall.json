@@ -64,7 +64,8 @@
         "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
         "/Users/lattenero/Projects/kap/.github/workflows/publish.yml",
         "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
-        "/Users/lattenero/Projects/agent-brain/gradle.properties"
+        "/Users/lattenero/Projects/agent-brain/gradle.properties",
+        "/Users/lattenero/Projects/agent-brain/docs/install-brain-mcp.md"
       ]
     },
     {
