@@ -9,8 +9,8 @@ import kap.KapTracer
 import kap.map
 import kap.recover
 import kap.traced
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -111,10 +111,12 @@ object ContextPrompts {
 
 /**
  * One bounded chat call per document under the same timeout, retry and breaker
- * policy as extraction. Calls are serialized because Ollama has one local
- * runner; a provider outage or unusable answer degrades to the deterministic
- * document card, so indexing never loses a document to an optional stage.
+ * policy as extraction. The default keeps one call in flight for a single local
+ * runner; a remote judge provider raises `rag_context_concurrency`. A provider
+ * outage or unusable answer degrades to the deterministic document card, so
+ * indexing never loses a document to an optional stage.
  */
+@Suppress("LongParameterList")
 class ChunkContextualizer(
     private val chat: ChatProvider,
     private val timeout: Duration,
@@ -126,19 +128,25 @@ class ChunkContextualizer(
     ),
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,
+    concurrency: Int = 1,
 ) {
-    private val gate = Mutex()
+    init {
+        require(concurrency >= 1) { "context concurrency must be at least 1, got $concurrency" }
+    }
+
+    private val gate = Semaphore(concurrency)
 
     /** The persisted convention: changing the prompt bumps this and invalidates cached contexts. */
     val model: String get() = "${chat.model}+$PROMPT_REVISION"
 
     fun generate(document: Corpus.Document, fallback: DocCard): Kap<DocumentContext> =
         Kap {
-            gate.withLock {
+            gate.withPermit {
                 chat.completeJson(
                     ContextPrompts.systemPrompt(),
                     ContextPrompts.userPrompt(document),
                     ContextPrompts.SCHEMA,
+                    maxTokens = MAX_OUTPUT_TOKENS,
                 )
             }
         }

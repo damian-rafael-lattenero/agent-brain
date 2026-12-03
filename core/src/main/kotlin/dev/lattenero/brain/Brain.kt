@@ -2,12 +2,11 @@ package dev.lattenero.brain
 
 import dev.lattenero.brain.bus.BusPipeline
 import dev.lattenero.brain.chat.ChatProvider
-import dev.lattenero.brain.chat.OllamaChatProvider
+import dev.lattenero.brain.chat.ChatProviders
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import kap.Meter
 import kap.micrometer.MicrometerMeter
-import dev.lattenero.brain.chat.ChatProviders
 import dev.lattenero.brain.memory.CorrectionExtractor
 import dev.lattenero.brain.memory.CorrectionStore
 import dev.lattenero.brain.memory.CorrectionWorker
@@ -115,18 +114,17 @@ class Brain private constructor(
         ),
     )
 
-    /** Opt-in contextual retrieval: one bounded local chat call per document, deterministic fallback on outage. */
-    val contextChat: ChatProvider = OllamaChatProvider(
-        client = chatHttpClient,
-        baseUrl = config.ollamaBaseUrl,
-        model = config.ragContextModel,
-        numPredict = ChunkContextualizer.MAX_OUTPUT_TOKENS,
-    )
+    /**
+     * Opt-in contextual retrieval: one bounded judge call per document — the
+     * same strong provider as verdicts and rerank — with the deterministic card
+     * as fallback. The hardcoded Ollama leg left with the local embedder.
+     */
     val contextualizer: ChunkContextualizer? = if (config.ragContext) {
         ChunkContextualizer(
-            chat = contextChat,
-            timeout = config.chatTimeoutS.seconds,
+            chat = judgeChat,
+            timeout = config.judgeTimeoutS.seconds,
             tracer = tracer,
+            concurrency = config.ragContextConcurrency,
             breaker = CircuitBreaker(
                 maxFailures = config.embedBreakerFailures,
                 retryAfter = config.embedBreakerResetS.seconds,

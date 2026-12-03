@@ -1,13 +1,23 @@
 package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.chat.ChatException
+import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.chat.FakeChatProvider
 import kap.CircuitBreaker
 import kap.evalGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonObject
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -105,12 +115,73 @@ class ChunkContextualizerTest {
         assertThat(context.origin).isEqualTo(ContextOrigin.FALLBACK)
     }
 
-    private fun contextualizer(chat: FakeChatProvider) = ChunkContextualizer(
+    @Test
+    fun `the gate bounds concurrent context calls`() = runBlocking<Unit> {
+        val chat = GatedChat(expected = 2)
+        val contextualizer = contextualizer(chat, concurrency = 2)
+        val jobs = (1..6).map {
+            async(Dispatchers.Default) { contextualizer.generate(document, card).evalGraph() }
+        }
+        withTimeout(5.seconds) { chat.enoughInFlight.await() }
+        repeat(100) { yield() }
+        assertThat(chat.peak.get()).isEqualTo(2)
+        chat.release.complete(Unit)
+        jobs.awaitAll()
+    }
+
+    @Test
+    fun `the context call asks the provider for a capped answer`() = runBlocking<Unit> {
+        val chat = CappedChat()
+        contextualizer(chat).generate(document, card).evalGraph()
+        assertThat(chat.cap).isEqualTo(ChunkContextualizer.MAX_OUTPUT_TOKENS)
+    }
+
+    private fun contextualizer(chat: ChatProvider, concurrency: Int = 1) = ChunkContextualizer(
         chat = chat,
         timeout = 5.seconds,
         tracer = CountingTracer(),
         breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.seconds),
         attempts = 1,
         backoffBase = 1.milliseconds,
+        concurrency = concurrency,
     )
+}
+
+/** A chat that suspends every call on a gate so the test can observe the peak in-flight count. */
+private class GatedChat(private val expected: Int) : ChatProvider {
+    override val name = "gated"
+    override val model = "gated-chat"
+    private val inFlight = AtomicInteger()
+    val peak: AtomicInteger = AtomicInteger()
+    val enoughInFlight: CompletableDeferred<Unit> = CompletableDeferred()
+    val release: CompletableDeferred<Unit> = CompletableDeferred()
+
+    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult {
+        val now = inFlight.incrementAndGet()
+        peak.accumulateAndGet(now) { current, next -> maxOf(current, next) }
+        if (now >= expected) enoughInFlight.complete(Unit)
+        release.await()
+        inFlight.decrementAndGet()
+        return ChatResult("""{"context":"This document explains the advisory lock that serializes migration runners."}""")
+    }
+}
+
+/** A chat that records the optional output cap the contextualizer asks for. */
+private class CappedChat : ChatProvider {
+    override val name = "capped"
+    override val model = "capped-chat"
+    var cap: Int? = null
+
+    override suspend fun completeJson(system: String, user: String, schema: JsonObject): ChatResult =
+        ChatResult("""{"context":"This document explains the advisory lock that serializes migration runners."}""")
+
+    override suspend fun completeJson(
+        system: String,
+        user: String,
+        schema: JsonObject,
+        maxTokens: Int?,
+    ): ChatResult {
+        cap = maxTokens
+        return completeJson(system, user, schema)
+    }
 }

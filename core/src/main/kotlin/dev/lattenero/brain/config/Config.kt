@@ -65,7 +65,7 @@ data class Config(
     val busPollMs: Int,
     val indexDocConcurrency: Int,
     val ragContext: Boolean,
-    val ragContextModel: String,
+    val ragContextConcurrency: Int,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -113,7 +113,7 @@ data class Config(
         }
         put("bus_poll_ms", busPollMs)
         put("rag_context", ragContext)
-        put("rag_context_model", ragContextModel)
+        put("rag_context_concurrency", ragContextConcurrency)
         put("bus_file", busFile.toString())
         put("corpus_file", corpusFile.toString())
     }
@@ -162,7 +162,9 @@ data class Config(
     "bus_poll_ms" to 500,
     "index_doc_concurrency" to 2,
     "rag_context" to false,
-    "rag_context_model" to "qwen2.5:3b",
+    // one in-flight call by default: the old local runner had a single slot;
+    // a remote judge provider raises this in config.json
+    "rag_context_concurrency" to 1,
     "embed_concurrency" to 2,
     "embed_breaker_failures" to 5,
     "embed_breaker_reset_s" to 30,
@@ -232,7 +234,7 @@ data class Config(
                 busPollMs = int("bus_poll_ms"),
                 indexDocConcurrency = int("index_doc_concurrency"),
                 ragContext = bool("rag_context"),
-                ragContextModel = str("rag_context_model"),
+                ragContextConcurrency = int("rag_context_concurrency"),
                 embedConcurrency = int("embed_concurrency"),
                 embedBreakerFailures = int("embed_breaker_failures"),
                 embedBreakerResetS = int("embed_breaker_reset_s"),
