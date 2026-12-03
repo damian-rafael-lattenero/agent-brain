@@ -6,30 +6,38 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.setBody
 import kotlinx.serialization.Serializable
 
+/** The model behind a provider call: endpoint, name, dims, batch and the id metrics report. */
+data class EmbedModelSpec(
+    val baseUrl: String,
+    val model: String,
+    val dim: Int,
+    val batchSize: Int,
+    val providerName: String,
+)
+
 /**
  * OpenAI-shaped POST {base}/embeddings: the WIRE SHAPE, not the vendor.
  * Serves z.ai's GLM (`embed_provider = glm`) and OpenCode's Qwen3
- * (`embed_provider = opencode`); [providerName] is the id metrics report.
+ * (`embed_provider = opencode`); [EmbedModelSpec.providerName] is the id
+ * metrics report.
  *
  * The key is provider-specific: OPENCODE_API_KEY for OpenCode, GLM_API_KEY
  * (or ZAI_API_KEY) for z.ai. A missing key fails at construction.
  */
 class OpenAiEmbedProvider(
     private val client: HttpClient,
-    baseUrl: String,
-    override val model: String,
-    override val dim: Int,
-    private val batchSize: Int,
+    private val spec: EmbedModelSpec,
     private val apiKey: String,
-    private val providerName: String,
 ) : BaseProvider() {
-    override val name = providerName
-    private val baseUrl = baseUrl.trimEnd('/')
+    override val model: String get() = spec.model
+    override val dim: Int get() = spec.dim
+    override val name: String get() = spec.providerName
+    private val endpoint = spec.baseUrl.trimEnd('/')
 
     init {
         if (apiKey.isBlank()) {
             throw ProviderException(
-                "$providerName API key is not set (OPENCODE_API_KEY for opencode, GLM_API_KEY for z.ai); " +
+                "${spec.providerName} API key is not set (OPENCODE_API_KEY for opencode, GLM_API_KEY for z.ai); " +
                     "export it or switch embed_provider to ollama",
             )
         }
@@ -45,13 +53,13 @@ class OpenAiEmbedProvider(
     private data class Response(val data: List<Item> = emptyList())
 
     override suspend fun embedAll(texts: List<String>): List<FloatArray> =
-        batches(texts, batchSize).flatMap { call(it) }
+        batches(texts, spec.batchSize).flatMap { call(it) }
 
     private suspend fun call(batch: List<String>): List<FloatArray> {
-        val url = "$baseUrl/embeddings"
-        val response = postForProvider(client, url, providerName, openAiErrors(::ProviderException)) {
+        val url = "$endpoint/embeddings"
+        val response = postForProvider(client, url, spec.providerName, openAiErrors(::ProviderException)) {
             bearerAuth(apiKey)
-            setBody(Request(model, batch, dim))
+            setBody(Request(spec.model, batch, spec.dim))
         }
         val body: Response = response.body()
         // Items may come back out of order; `index` is authoritative.

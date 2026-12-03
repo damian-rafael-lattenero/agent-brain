@@ -276,7 +276,7 @@ data class Config(
 
         /** OPENCODE_API_KEY is the account's real name; GLM_API_KEY is the deprecated z.ai alias. */
         private fun opencodeKey(env: Map<String, String>): String =
-            env["OPENCODE_API_KEY"] ?: env["GLM_API_KEY"] ?: env["ZAI_API_KEY"] ?: ""
+            (env["OPENCODE_API_KEY"] ?: env["GLM_API_KEY"] ?: env["ZAI_API_KEY"]).orEmpty()
 
         internal fun resolve(name: String, env: Map<String, String>, fileCfg: Map<String, JsonPrimitive>): Any {
             val default = DEFAULTS.getValue(name)

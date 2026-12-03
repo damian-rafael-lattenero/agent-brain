@@ -86,21 +86,25 @@ object EmbeddingProviders {
         "ollama" -> OllamaProvider(client, config.ollamaBaseUrl, config.ollamaModel, config.embedDim, config.embedBatch)
         "glm" -> OpenAiEmbedProvider(
             client,
-            config.glmBaseUrl,
-            config.glmModel,
-            config.embedDim,
-            config.embedBatch,
+            EmbedModelSpec(
+                config.glmBaseUrl,
+                config.glmModel,
+                config.embedDim,
+                config.embedBatch,
+                "glm",
+            ),
             config.glmApiKey,
-            "glm",
         )
         "opencode" -> OpenAiEmbedProvider(
             client,
-            config.opencodeBaseUrl,
-            config.opencodeModel,
-            config.embedDim,
-            config.embedBatch,
+            EmbedModelSpec(
+                config.opencodeBaseUrl,
+                config.opencodeModel,
+                config.embedDim,
+                config.embedBatch,
+                "opencode",
+            ),
             config.opencodeApiKey,
-            "opencode",
         )
         "fake" -> FakeProvider(config.embedDim)
         else -> throw ConfigException(
