@@ -1,6 +1,6 @@
 # The MCP surface: stdio plugin and a token-gated HTTP endpoint
 
-`brain-mcp` exposes the brain as five read-only MCP tools plus the Brain panel
+`brain-mcp` exposes the brain as seven read-only MCP tools plus the Brain panel
 resource. It has always done that as a **stdio** plugin for this machine's
 ZCode (P5). U8 adds the second half: the **same tools over the MCP streamable
 HTTP transport**, on loopback, behind a **bearer token** — so another machine
@@ -28,7 +28,7 @@ AB_MCP_TOKEN_FILE=~/.zcode/agent-brain/mcp.token brain-mcp serve --transport htt
 | Process | spawned by the harness, one per session | long-lived, its own process |
 | Auth | none: the harness owns the pipes | **bearer token, mandatory** |
 | Address | — | `http://127.0.0.1:8767/mcp` (loopback only) |
-| Tools | `rag_query`, `memory_search`, `memory_recent`, `bus_status` | identical, same schemas |
+| Tools | `rag_answer`, `rag_query`, `memory_search`, `memory_recent`, `memory_status`, `bus_status`, `eval_latest` | identical, same schemas |
 | Response shape | the status envelope | the status envelope |
 | Client | this machine's ZCode | any MCP client, including another machine via `ssh -L` |
 
@@ -63,7 +63,7 @@ Cost: one more process to keep alive (see §3 for the launchd shape).
 
 `brain-mcp serve --transport http` builds **no** `Brain`: no connection pool, no
 embedding provider, no second bus tailer. Every tool makes the same loopback
-HTTP call the stdio plugin makes (`/rag/query`, `/memory/search`,
+HTTP call the stdio plugin makes (`/rag/answer`, `/rag/query`, `/memory/search`,
 `/memory/recent`, `/bus/status`).
 
 The alternative — an in-process `Brain` in the MCP process — was rejected on
@@ -178,7 +178,7 @@ token, no paths) — it answers "is the process up, and how many tool calls has 
 served":
 
 ```json
-{"status":"ok","server":"brain-mcp","version":"0.2.0","transport":"streamable-http","endpoint":"/mcp","tools":5,"calls":2}
+{"status":"ok","server":"brain-mcp","version":"0.3.0","transport":"streamable-http","endpoint":"/mcp","tools":7,"calls":2}
 ```
 
 A tool call against a down brain is NOT a 5xx: it is the ordinary
@@ -311,7 +311,20 @@ JSON-RPC result.
 
 Cite from `citations` (uri + heading); `hits` carries the chunk text.
 
-### 5.2 `memory_search` — durable memories by relevance
+### 5.2 `rag_answer` — grounded answers or explicit insufficiency
+
+```json
+{"name":"rag_answer","arguments":{"query":"a value that is sometimes absent","k":5}}
+```
+
+`query` (required, string), `k` (1..50, default 5). The result's `outcome` is an
+ADT. `grounded` carries the answer and only valid citations from the retrieved
+context; `insufficient_evidence` carries no citations. A caller can therefore
+name the abstraction with evidence or rephrase/index more sources, never invent
+an answer. Malformed model output remains an error at the HTTP edge, not an
+`insufficient_evidence` claim.
+
+### 5.3 `memory_search` — durable memories by relevance
 
 ```json
 {"name":"memory_search","arguments":{"query":"embedding provider preference","k":2}}
@@ -322,7 +335,7 @@ Cite from `citations` (uri + heading); `hits` carries the chunk text.
 Recall is hybrid: the fused relevance (`score`) orders the hits, and
 `weight` (`salience` tempered by a half-life decay on age) only breaks ties.
 
-### 5.3 `memory_recent` — newest first, optional kind filter
+### 5.4 `memory_recent` — newest first, optional kind filter
 
 ```json
 {"name":"memory_recent","arguments":{"limit":2,"kind":"preference"}}
@@ -332,7 +345,7 @@ Recall is hybrid: the fused relevance (`score`) orders the hits, and
 optional). `result` is the array of memories (no `score` when the read is not a
 search).
 
-### 5.4 `bus_status` — the tailer/consumer counters
+### 5.5 `bus_status` — the tailer/consumer counters
 
 ```json
 {"name":"bus_status","arguments":{}}
@@ -377,7 +390,7 @@ facade calls the real brain (§2b): these numbers belong to the one live tailer.
   for every resolved address; a non-loopback value exits 2 with the tunnel hint.
   The DNS-rebinding protection the SDK installs stays on (Host/Origin allowlist
   `localhost`, `127.0.0.1`, `[::1]`).
-- **Read-only surface.** Four tools, all GET-shaped: the endpoint cannot save
+- **Read-only surface.** Seven tools, all semantically read-only: the endpoint cannot save
   a memory, index a corpus, or send anything. A stolen token reads the corpus
   and the memories; it cannot write.
 - **What it does NOT protect:** other local processes (they can read the token

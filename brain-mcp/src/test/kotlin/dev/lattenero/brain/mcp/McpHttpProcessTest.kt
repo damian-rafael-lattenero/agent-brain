@@ -81,6 +81,12 @@ class McpHttpProcessTest {
                     }
                     call.respondText(ok.toString(), ContentType.Application.Json)
                 }
+                post("/rag/answer") {
+                    val queryValue = requireNotNull(
+                        json.parseToJsonElement(call.receiveText()).jsonObject["query"],
+                    ) { "missing query in the rag_answer fixture" }
+                    call.respondText(groundedAnswerResponse(queryValue.jsonPrimitive.content), ContentType.Application.Json)
+                }
                 get("/bus/status") {
                     call.respondText("""{"transport":"file","dbEvents":7,"malformed":0}""", ContentType.Application.Json)
                 }
@@ -108,7 +114,7 @@ class McpHttpProcessTest {
     }
 
     @Test
-    fun `a valid token initializes, lists the six tools and runs rag_query with citations`() = runBlocking<Unit> {
+    fun `a valid token initializes, lists seven tools and runs retrieval and grounded answers`() = runBlocking<Unit> {
         val init = post(
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"process-client","version":"0"}}}""",
             token,
@@ -130,7 +136,7 @@ class McpHttpProcessTest {
         val tools = json.parseToJsonElement(list.bodyAsText())
             .jsonObject["result"]!!.jsonObject["tools"]!!.jsonArray
         assertThat(tools.map { it.jsonObject["name"]!!.jsonPrimitive.content })
-            .containsExactlyInAnyOrder("rag_query", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest")
+            .containsExactlyInAnyOrder("rag_query", "rag_answer", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest")
 
         val call = post(
             """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"rag_query","arguments":{"query":"tailer truncation"}}}""",
@@ -139,8 +145,22 @@ class McpHttpProcessTest {
         )
         val envelope = envelopeOf(call)
         assertThat(envelope["status"]!!.jsonPrimitive.content).isEqualTo("ok")
-        assertThat(envelope["result"]!!.jsonObject["citations"]!!.jsonArray[0].jsonObject["uri"]!!.jsonPrimitive.content)
-            .endsWith("tailer.md")
+        val ragResult = requireNotNull(envelope["result"]) { "rag_query result" }.jsonObject
+        val ragCitation = requireNotNull(ragResult["citations"]?.jsonArray?.firstOrNull()) { "rag_query citation" }.jsonObject
+        assertThat(ragCitation["uri"]?.jsonPrimitive?.content).endsWith("tailer.md")
+
+        val answerCall = post(
+            """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rag_answer","arguments":{"query":"value sometimes absent"}}}""",
+            token,
+            session,
+        )
+        val answer = envelopeOf(answerCall)
+        val result = requireNotNull(answer["result"]) { "rag_answer result" }.jsonObject
+        val outcome = requireNotNull(result["outcome"]) { "rag_answer outcome" }.jsonObject
+        assertThat(outcome["type"]?.jsonPrimitive?.content).isEqualTo("grounded")
+        assertThat(outcome["answer"]?.jsonPrimitive?.content).contains("Maybe / Option")
+        val citation = requireNotNull(outcome["citations"]?.jsonArray?.firstOrNull()) { "rag_answer citation" }.jsonObject
+        assertThat(citation["uri"]?.jsonPrimitive?.content).endsWith("problem-shapes.md")
     }
 
     @Test

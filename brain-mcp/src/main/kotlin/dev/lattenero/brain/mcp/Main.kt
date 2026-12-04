@@ -16,7 +16,6 @@ import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemoryService
-import dev.lattenero.brain.rag.QueryRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -65,7 +64,7 @@ private val log = LoggerFactory.getLogger("agent-brain.mcp")
 @KapTypeSafe
 data class ToolWiring(val registry: List<ToolSpec>, val brainReady: Boolean)
 
-/** The six tools the harness gains. Every handler answers with the envelope, never throws. */
+/** The seven tools the harness gains. Every handler answers with the envelope, never throws. */
 object BrainTools {
     val ragQuery = ToolSpec(
         name = "rag_query",
@@ -84,6 +83,27 @@ object BrainTools {
         required = listOf("query"),
         version = 2,
         nextStep = "cite the uri and heading of what you use; index more sources with `agent-brain index`",
+    )
+
+    val ragAnswer = ToolSpec(
+        name = "rag_answer",
+        description = "Compose a grounded answer over hybrid retrieval. Returns either grounded text with citations " +
+            "or insufficient_evidence with no citations, so the caller never needs to invent missing evidence. " +
+            "Read-only.",
+        properties = buildJsonObject {
+            putJsonObject("query") {
+                put("type", "string")
+                put("description", "the intent, problem shape, or question")
+            }
+            putJsonObject("k") {
+                put("type", "integer")
+                put("description", "retrieved chunks to answer from (1..50, default 5)")
+            }
+        },
+        required = listOf("query"),
+        version = 1,
+        nextStep = "use grounded answers with their citations; insufficient_evidence means rephrase or " +
+            "index sources, never invent an answer",
     )
 
     val memorySearch = ToolSpec(
@@ -143,7 +163,7 @@ object BrainTools {
             "rerun with `agent-brain eval` instead of trusting stale numbers",
     )
 
-    val all = listOf(ragQuery, memorySearch, memoryRecent, memoryStatus, busStatus, evalLatest)
+    val all = listOf(ragQuery, ragAnswer, memorySearch, memoryRecent, memoryStatus, busStatus, evalLatest)
 
     fun intArg(args: JsonObject?, name: String, default: Int, max: Int): Int {
         val raw = args?.get(name) ?: return default
@@ -332,24 +352,8 @@ private fun http(config: Config, host: String, port: Int) {
 internal val READ_ONLY_TOOL: ToolAnnotations =
     ToolAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false)
 
-/** The MCP server with the six tools and the panel resource; every handler answers with the envelope, never throws. */
-
-/**
- * The rag_query call, extracted so [newServer] stays under the method-length
- * law: the tool's `iterate` flag rides the request as an additive default-off
- * field (a strict client that never sends it sees the exact old behavior).
- */
-private suspend fun ragQueryCall(http: HttpBrainClient, args: JsonObject?): String {
-    val k = BrainTools.intArg(args, "k", QueryRequest(query = "").k, 50)
-    val iterate = (args?.get("iterate") as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
-    return http.post(
-        "/rag/query",
-        Json.encodeToString(
-            QueryRequest.serializer(),
-            QueryRequest(BrainTools.stringArg(args, "query"), k, iterate = iterate),
-        ),
-    ).second
-}
+/** The MCP server with the seven tools and the panel resource; every handler answers with the envelope,
+ * never throws. */
 
 internal fun newServer(wiring: ToolWiring, http: HttpBrainClient, traces: Traces, served: Ref<Int>): Server = Server(
     serverInfo = Implementation(name = "brain-mcp", version = dev.lattenero.brain.VERSION),
@@ -359,7 +363,8 @@ internal fun newServer(wiring: ToolWiring, http: HttpBrainClient, traces: Traces
             resources = ServerCapabilities.Resources(),
         ),
     ),
-    instructions = "agent-brain: retrieval (rag_query, memory_search, memory_recent), memory health (memory_status), " +
+        instructions = "agent-brain: grounded answers (rag_answer), " +
+            "retrieval (rag_query, memory_search, memory_recent), memory health (memory_status), " +
         "bus health (bus_status) and eval history (eval_latest); the Brain panel " +
         "(ui://brain/panel.html) surfaces them visually. " +
         "Every response is an envelope: {status, result|error{kind,message}, warnings, nextStep, meta{trace_id, tool_version}}.",
@@ -375,6 +380,7 @@ internal fun newServer(wiring: ToolWiring, http: HttpBrainClient, traces: Traces
             envelope(traces, spec, request) { args ->
                 when (spec.name) {
                     BrainTools.ragQuery.name -> ragQueryCall(http, args)
+                    BrainTools.ragAnswer.name -> ragAnswerCall(http, args)
                     BrainTools.memorySearch.name -> {
                         val k = BrainTools.intArg(args, "k", MemoryService.DEFAULT_K, 50)
                         http.post("/memory/search", Json.encodeToString(MemorySearchRequest.serializer(), MemorySearchRequest(BrainTools.stringArg(args, "query"), k))).second

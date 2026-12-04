@@ -76,6 +76,21 @@ class BrainMcpStdioTest {
                     }
                     call.respondText(ok.toString(), ContentType.Application.Json)
                 }
+                post("/rag/answer") {
+                    if (!brainUp) {
+                        call.respondText("{\"error\":\"down\"}", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
+                        return@post
+                    }
+                    val queryValue = requireNotNull(
+                        json.parseToJsonElement(call.receiveText()).jsonObject["query"],
+                    ) { "missing query in the rag_answer fixture" }
+                    val query = queryValue.jsonPrimitive.content
+                    if (query.isBlank()) {
+                        call.respondText("{\"error\":\"query must not be empty\"}", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                        return@post
+                    }
+                    call.respondText(groundedAnswerResponse(query), ContentType.Application.Json)
+                }
                 post("/memory/search") {
                     if (!brainUp) {
                         call.respondText("{\"error\":\"down\"}", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
@@ -215,8 +230,9 @@ class BrainMcpStdioTest {
                 """{"jsonrpc":"2.0","id":8,"method":"resources/list"}""",
                 """{"jsonrpc":"2.0","id":9,"method":"resources/read","params":{"uri":"ui://brain/panel.html"}}""",
                 """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"eval_latest","arguments":{}}}""",
+                """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"rag_answer","arguments":{"query":"value sometimes absent"}}}""",
             ),
-            answers = 10,
+            answers = 11,
         )
         val init = out.getValue(1)
         val toolsList = out.getValue(2)
@@ -226,7 +242,7 @@ class BrainMcpStdioTest {
         assertThat(init["result"]!!.jsonObject["capabilities"]!!.jsonObject["resources"]).isNotNull()
         val tools = toolsList["result"]!!.jsonObject["tools"]!!.jsonArray
         assertThat(tools.map { it.jsonObject["name"]!!.jsonPrimitive.content }).containsExactlyInAnyOrder(
-            "rag_query", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest",
+            "rag_query", "rag_answer", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest",
         )
         tools.forEach { tool ->
             val schema = tool.jsonObject["inputSchema"]!!.jsonObject
@@ -256,7 +272,17 @@ class BrainMcpStdioTest {
         assertThat(evals["status"]!!.jsonPrimitive.content).isEqualTo("ok")
         assertThat(evals["result"].toString()).contains("recall-core").contains("run-retrieval").contains("\"passed\":9")
         assertThat(evals["result"].toString()).contains("grounded").contains("\"ok\":false")
-        assertThat(evals["meta"]!!.jsonObject["trace_id"]!!.jsonPrimitive.content).startsWith("trace-")
+        assertThat(evals["meta"]?.jsonObject?.get("trace_id")?.jsonPrimitive?.content).startsWith("trace-")
+
+        val answer = envelopeOf(out.getValue(11))
+        assertThat(answer["status"]?.jsonPrimitive?.content).isEqualTo("ok")
+        val answerResult = requireNotNull(answer["result"]) { "rag_answer result" }.jsonObject
+        val outcome = requireNotNull(answerResult["outcome"]) { "rag_answer outcome" }.jsonObject
+        assertThat(outcome["type"]?.jsonPrimitive?.content).isEqualTo("grounded")
+        assertThat(outcome["answer"]?.jsonPrimitive?.content).contains("Maybe / Option")
+        val citation = requireNotNull(outcome["citations"]?.jsonArray?.firstOrNull()) { "rag_answer citation" }.jsonObject
+        assertThat(citation["uri"]?.jsonPrimitive?.content).endsWith("problem-shapes.md")
+        assertThat(answer["meta"]?.jsonObject?.get("tool_version")?.jsonPrimitive?.content).isEqualTo("1")
 
         // The panel: listed with the MCP Apps mime, and its read returns the
         // EXPANDED page — the SDK bundle arrived as a data-URI and no build

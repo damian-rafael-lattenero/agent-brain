@@ -49,7 +49,7 @@ import java.nio.file.Files
  *
  * What is asserted here is exactly what the external client will meet: 401
  * before any MCP byte, a session that does not replace the token, and the same
- * four tools with the same envelope as stdio.
+ * seven tools with the same envelope as stdio.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class McpHttpTest {
@@ -225,13 +225,13 @@ class McpHttpTest {
     }
 
     @Test
-    fun `tools list is the same six flat schemas as stdio`() = runBlocking<Unit> {
+    fun `tools list is the same seven flat schemas as stdio`() = runBlocking<Unit> {
         val session = initializedSession()
         val response = mcpPost("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""", tokenValue, session)
         val tools = json.parseToJsonElement(response.bodyAsText())
             .jsonObject["result"]!!.jsonObject["tools"]!!.jsonArray
         assertThat(tools.map { it.jsonObject["name"]!!.jsonPrimitive.content })
-            .containsExactlyInAnyOrder("rag_query", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest")
+            .containsExactlyInAnyOrder("rag_query", "rag_answer", "memory_search", "memory_recent", "memory_status", "bus_status", "eval_latest")
         tools.forEach { tool ->
             val schema = tool.jsonObject["inputSchema"]!!.jsonObject
             assertThat(schema["type"]!!.jsonPrimitive.content).isEqualTo("object")
@@ -266,6 +266,21 @@ class McpHttpTest {
             .endsWith("kafka.md")
         assertThat(envelope["meta"]!!.jsonObject["trace_id"]!!.jsonPrimitive.content).startsWith("trace-")
         assertThat(envelope["nextStep"]!!.jsonPrimitive.content).contains("cite the uri")
+    }
+
+    @Test
+    fun `rag_answer over HTTP answers the grounded outcome with citations`() = runBlocking<Unit> {
+        val session = initializedSession()
+        val body = """{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"rag_answer","arguments":{"query":"value sometimes absent"}}}"""
+        val envelope = envelopeOf(mcpPost(body, tokenValue, session))
+        assertThat(envelope["status"]?.jsonPrimitive?.content).isEqualTo("ok")
+        val result = requireNotNull(envelope["result"]) { "rag_answer result" }.jsonObject
+        val outcome = requireNotNull(result["outcome"]) { "rag_answer outcome" }.jsonObject
+        assertThat(outcome["type"]?.jsonPrimitive?.content).isEqualTo("grounded")
+        assertThat(outcome["answer"]?.jsonPrimitive?.content).contains("Maybe / Option")
+        val citation = requireNotNull(outcome["citations"]?.jsonArray?.firstOrNull()) { "rag_answer citation" }.jsonObject
+        assertThat(citation["uri"]?.jsonPrimitive?.content).endsWith("problem-shapes.md")
+        assertThat(envelope["meta"]?.jsonObject?.get("trace_id")?.jsonPrimitive?.content).startsWith("trace-")
     }
 
     @Test
@@ -365,7 +380,7 @@ class McpHttpTest {
         json.parseToJsonElement(text).jsonObject
     }
 
-    /** The brain's four endpoints, faked: this tier is about the MCP surface, not the retrieval. */
+    /** The brain endpoints, faked: this tier is about the MCP surface, not the retrieval. */
     private fun fakeBrain(): EmbeddedServer<*, *> = embeddedServer(ServerCIO, host = "127.0.0.1", port = brainPort) {
         routing {
             get("/ready") { call.respondText("""{"status":"ok"}""") }
@@ -386,6 +401,17 @@ class McpHttpTest {
                     put("citations", buildJsonArray { add(hit) })
                 }
                 call.respondText(ok.toString(), ContentType.Application.Json)
+            }
+            post("/rag/answer") {
+                val queryValue = requireNotNull(
+                    json.parseToJsonElement(call.receiveText()).jsonObject["query"],
+                ) { "missing query in the rag_answer fixture" }
+                val query = queryValue.jsonPrimitive.content
+                if (query.isBlank()) {
+                    call.respondText("""{"error":"query must not be empty"}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                    return@post
+                }
+                call.respondText(groundedAnswerResponse(query), ContentType.Application.Json)
             }
             post("/memory/search") {
                 call.respondText("""{"query":"q","embedModel":"fake","memories":[${memory(7)}]}""", ContentType.Application.Json)
