@@ -94,8 +94,12 @@ class P4KafkaBB {
         assertThat(produced["produced"]!!.jsonPrimitive.content.toInt()).isEqualTo(6)
         assertThat(produced["topic"]!!.jsonPrimitive.content).isEqualTo("agent-brain-bb-$suffix")
 
-        val status = await().alias("6 events consumed from kafka").atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(500)).ignoreExceptions()
-            .until({ json.decodeFromString<BusStatus>(get("/bus/status").body()) }, { it.dbEvents >= 6 })
+        val status = await().alias("6 events consumed and committed from kafka")
+            .atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(500)).ignoreExceptions()
+            .until(
+                { json.decodeFromString<BusStatus>(get("/bus/status").body()) },
+                { it.dbEvents >= 6 && (it.kafkaCommits ?: 0) >= 1 },
+            )
         assertThat(status.transport).isEqualTo("kafka")
         assertThat(status.inserted).isEqualTo(6)
         assertThat(status.kafkaCommits).isGreaterThanOrEqualTo(1)
