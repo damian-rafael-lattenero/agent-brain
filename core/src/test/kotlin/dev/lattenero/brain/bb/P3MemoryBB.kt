@@ -2,6 +2,7 @@ package dev.lattenero.brain.bb
 
 import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
+import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.http.ReadyResponse
 import dev.lattenero.brain.memory.MemorySearchResponse
 import dev.lattenero.brain.memory.MemoryStatus
@@ -34,6 +35,7 @@ import java.util.concurrent.TimeUnit
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class P3MemoryBB {
     private val launcher: String = System.getProperty("ab.dist") ?: fail("ab.dist not set: run through `./gradlew bbLocal`")
+    private val chatModel: String = Config.DEFAULTS.getValue("chat_model") as String
     private val json = Json { ignoreUnknownKeys = true }
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
     private val port = ServerSocket(0).use { it.localPort }
@@ -54,6 +56,7 @@ class P3MemoryBB {
             "AB_HTTP_PORT" to port.toString(),
             "AB_EMBED_PROVIDER" to "ollama",
             "AB_CHAT_PROVIDER" to "ollama",
+            "AB_CHAT_MODEL" to chatModel,
             "AB_OLLAMA_BASE_URL" to TestEnv.base.ollamaBaseUrl,
             "AB_BUS_POLL_MS" to "200",
             "AB_MEMORY_POLL_MS" to "500",
@@ -102,7 +105,7 @@ class P3MemoryBB {
             .until({ json.decodeFromString<MemoryStatus>(get("/memory/status").body()) }, { it.processedTurns >= 1 })
         assertThat(status.quarantined).withFailMessage("the real model's output was quarantined: %s", get("/memory/quarantine").body()).isZero
         assertThat(status.memories).isGreaterThanOrEqualTo(1)
-        assertThat(status.chatModel).isEqualTo(TestEnv.base.chatModel)
+        assertThat(status.chatModel).isEqualTo(chatModel)
 
         val found = json.decodeFromString<MemorySearchResponse>(post("/memory/search", """{"query": "which JDK distribution does the user want", "k": 5}""").body())
         assertThat(found.memories).isNotEmpty
