@@ -2,14 +2,23 @@ package dev.lattenero.brain.rag
 
 import java.sql.SQLException
 
+/** The database chunk id (chunks.id): one indexed passage. */
+internal typealias ChunkId = Long
+/** The database document id (documents.id): the unit a citation names. */
+internal typealias DocId = Long
+/** A chunk's fused RRF score from the chunk-level fusion over the legs. */
+internal typealias FusedScore = Double
+/** How many distinct coverage terms a full document's text contains. */
+internal typealias CoverageCount = Int
+
 internal typealias FoundLegs = List<LegHits>
 internal typealias Hits = List<Hit>
 internal typealias ScoredChunks = List<ScoredChunk>
 internal typealias DocumentCandidates = List<DocumentCandidate>
 internal typealias Terms = List<String>
-internal typealias ChunkScores = Map<Long, Double>
-internal typealias DocumentCoverageScores = Map<Long, Int>
-internal typealias ChunkIds = Set<Long>
+internal typealias ChunkScores = Map<ChunkId, FusedScore>
+internal typealias DocumentCoverageScores = Map<DocId, CoverageCount>
+internal typealias ChunkIds = Set<ChunkId>
 
 /** One retrieval leg's ordered hits: a query text's chunk list or document-card list. */
 internal data class LegHits(
@@ -27,7 +36,7 @@ internal data class ScoredChunk(val hit: Hit, val score: Double)
  * leg; a document never gains by repeating chunks inside one leg.
  */
 internal data class DocumentCandidate(
-    val docId: Long,
+    val docId: DocId,
     val uri: String,
     val documentScore: Double,
     /** The best chunk's fused score: the strongest single piece of evidence the document owns. */
