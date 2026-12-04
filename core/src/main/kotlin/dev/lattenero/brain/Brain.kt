@@ -53,7 +53,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.HttpClient
 
-const val VERSION = "0.3.0"
+const val VERSION = "0.4.0"
 
 /**
  * The composition root: every long-lived object is built here, once, from

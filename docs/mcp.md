@@ -178,7 +178,7 @@ token, no paths) — it answers "is the process up, and how many tool calls has 
 served":
 
 ```json
-{"status":"ok","server":"brain-mcp","version":"0.3.0","transport":"streamable-http","endpoint":"/mcp","tools":7,"calls":2}
+{"status":"ok","server":"brain-mcp","version":"0.4.0","transport":"streamable-http","endpoint":"/mcp","tools":7,"calls":2}
 ```
 
 A tool call against a down brain is NOT a 5xx: it is the ordinary
