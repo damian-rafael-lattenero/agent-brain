@@ -157,4 +157,16 @@ class IndexerIT {
         assertThat(documentLegs).isNotEmpty
         assertThat(documentLegs.flatMap { it.hits }.map { it.uri }).anyMatch { it.endsWith("docs/deep/locks.md") }
     }
+
+    @Test
+    fun `bounded leg parallelism preserves the complete response and trace`() = runBlocking<Unit> {
+        indexer().indexGlobs(listOf(glob))
+        val provider = FakeProvider(dim, FakeProvider.Mode.BOW)
+        val request = QueryRequest("advisory lock before applying SQL", k = 3)
+
+        val sequential = RagService(provider, store, policy = RetrievalPolicy(legConcurrency = 1)).execute(request)
+        val parallel = RagService(provider, store, policy = RetrievalPolicy(legConcurrency = 2)).execute(request)
+
+        assertThat(parallel).isEqualTo(sequential)
+    }
 }

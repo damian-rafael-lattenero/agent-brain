@@ -110,10 +110,7 @@ class RagService(
     private val store: RagStore,
     private val chat: ChatProvider? = null,
     private val documentTexts: DocumentTextReader? = null,
-    /** Production default: the OR-lexeme leg on every query (measured +5 canonical target). */
-    private val relaxedByDefault: Boolean = false,
-    /** Chunks each leg may propose before selection; 0 ties it to k (the old behavior). */
-    private val legDepth: Int = 0,
+    private val policy: RetrievalPolicy = RetrievalPolicy(),
 ) {
     private val log = LoggerFactory.getLogger(RagService::class.java)
 
@@ -148,8 +145,8 @@ class RagService(
         // never once per chunk. The public k cuts after that ranking.
         // The legs may propose deeper than the public k: the near misses live at
         // chunk rank 6-20, and selection still cuts at k (measured atlas).
-        val retrievalK = maxOf(request.k, if (request.rerank) RERANK_DEPTH else 0, legDepth)
-        val relaxed = request.relaxed || relaxedByDefault
+        val retrievalK = maxOf(request.k, if (request.rerank) RERANK_DEPTH else 0, policy.legDepth)
+        val relaxed = request.relaxed || policy.relaxedByDefault
         val fused = if (request.iterate) {
             searchIterated(queryLegs, text, retrievalK, request.hyde, relaxed)
         } else {
@@ -242,9 +239,9 @@ class RagService(
         hyde: Boolean,
         relaxed: Boolean,
     ): FusedStage {
-        val base = (listOf(legs.primary) + legs.extras)
-            .mapIndexed { index, text -> retrieve(legs.roleAt(index), text, k, relaxed) }
-            .flatten()
+        val base = retrieveBaseLegs(legs, policy.legConcurrency) { role, text ->
+            retrieve(role, text, k, relaxed)
+        }
         val hypothetical = if (!hyde) {
             null
         } else {

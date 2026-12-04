@@ -44,6 +44,7 @@ import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
+import dev.lattenero.brain.rag.RetrievalPolicy
 import kap.CircuitBreaker
 import kap.RateLimiter
 import kap.Resource
@@ -102,8 +103,10 @@ class Brain private constructor(
         ragStore,
         judgeChat,
         ragDocuments,
-        relaxedByDefault = config.ragRelaxedLexical,
-        legDepth = config.ragRetrievalDepth,
+        RetrievalPolicy(
+            relaxedByDefault = config.ragRelaxedLexical,
+            legDepth = config.ragRetrievalDepth,
+        ),
     )
 
     val answer: AnswerService = AnswerService(rag, chat)

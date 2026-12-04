@@ -41,6 +41,12 @@ typealias Similarity = Double
 /** How many distinct coverage terms a full document's text contains. */
 internal typealias CoverageCount = Int
 
+/** How many chunks each leg may propose before selection; zero follows public k. */
+typealias LegDepth = Int
+
+/** How many independent query legs may retrieve at once. */
+typealias LegConcurrency = Int
+
 /** The legs one retrieval found, in pipeline order. */
 internal typealias RetrievedLegs = List<LegHits>
 
