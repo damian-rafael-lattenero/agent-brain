@@ -2,33 +2,15 @@ package dev.lattenero.brain.rag
 
 import java.sql.SQLException
 
-/** The database chunk id (chunks.id): one indexed passage. */
-internal typealias ChunkId = Long
-/** The database document id (documents.id): the unit a citation names. */
-internal typealias DocId = Long
-/** A chunk's fused RRF score from the chunk-level fusion over the legs. */
-internal typealias FusedScore = Double
-/** How many distinct coverage terms a full document's text contains. */
-internal typealias CoverageCount = Int
-
-internal typealias FoundLegs = List<LegHits>
-internal typealias Hits = List<Hit>
-internal typealias ScoredChunks = List<ScoredChunk>
-internal typealias DocumentCandidates = List<DocumentCandidate>
-internal typealias Terms = List<String>
-internal typealias ChunkScores = Map<ChunkId, FusedScore>
-internal typealias DocumentCoverageScores = Map<DocId, CoverageCount>
-internal typealias ChunkIds = Set<ChunkId>
-
 /** One retrieval leg's ordered hits: a query text's chunk list or document-card list. */
 internal data class LegHits(
     val role: QueryExpansion.LegRole,
     val text: String,
-    val hits: Hits,
+    val hits: RankedHits,
 )
 
 /** A chunk with the RRF score the chunk-level fusion gave it. */
-internal data class ScoredChunk(val hit: Hit, val score: Double)
+internal data class ScoredChunk(val hit: Hit, val score: FusedScore)
 
 /**
  * The document as a candidate answer: the unit a citation names. Its score is
@@ -38,10 +20,10 @@ internal data class ScoredChunk(val hit: Hit, val score: Double)
 internal data class DocumentCandidate(
     val docId: DocId,
     val uri: String,
-    val documentScore: Double,
+    val documentScore: DocumentScore,
     /** The best chunk's fused score: the strongest single piece of evidence the document owns. */
-    val bestChunkScore: Double,
-    val chunks: ScoredChunks,
+    val bestChunkScore: FusedScore,
+    val chunks: DocumentChunks,
 )
 
 /**
@@ -51,7 +33,7 @@ internal data class DocumentCandidate(
  * restatement and the card leg gets three independent votes.
  */
 internal object DocumentFusion {
-    fun rank(found: FoundLegs, chunkScores: ChunkScores): DocumentCandidates {
+    fun rank(found: RetrievedLegs, chunkScores: ChunkScores): DocumentCandidates {
         val chunksByDoc = LinkedHashMap<Long, LinkedHashMap<Long, Hit>>()
         val ranksByDoc = HashMap<Long, MutableList<Int>>()
         for (leg in found) {
@@ -104,7 +86,7 @@ internal object DocumentSelection {
         k: Int,
         terms: Terms,
         coverage: DocumentCoverageScores,
-    ): Hits = if (k <= 0 || candidates.isEmpty()) {
+    ): Selection = if (k <= 0 || candidates.isEmpty()) {
         emptyList()
     } else {
         val ordered = ordered(candidates, terms, coverage)
@@ -135,9 +117,9 @@ internal object DocumentSelection {
 
     private fun extraChunks(
         ordered: DocumentCandidates,
-        first: Hits,
+        first: Selection,
         terms: Terms,
-    ): Hits {
+    ): Selection {
         val firstByDoc = first.associateBy { it.docId }
         val used = first.map { it.chunkId }.toSet()
         return ordered.asSequence()
@@ -156,10 +138,10 @@ internal object DocumentSelection {
 
     private fun fillRemaining(
         ordered: DocumentCandidates,
-        already: Hits,
+        already: Selection,
         need: Int,
         terms: Terms,
-    ): Hits {
+    ): Selection {
         if (need <= 0) return emptyList()
         val used = already.map { it.chunkId }.toMutableSet()
         return ordered.asSequence()
@@ -173,7 +155,7 @@ internal object DocumentSelection {
     private fun bestChunk(
         document: DocumentCandidate,
         terms: Terms,
-        used: ChunkIds,
+        used: UsedChunks,
     ): ScoredChunk? = document.chunks
         .asSequence()
         .filter { it.hit.chunkId !in used }

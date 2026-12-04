@@ -10,18 +10,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Hit(
-    val chunkId: Long,
-    val docId: Long,
+    val chunkId: ChunkId,
+    val docId: DocId,
     val uri: String,
     val title: String,
     val heading: String,
     val ordinal: Int,
     val content: String,
-    val score: Double,
+    val score: FusedScore,
     val vectorRank: Int?,
     val textRank: Int?,
     /** The vector cosine similarity — the relevance signal RRF cannot express; null on FTS-only hits. */
-    val similarity: Double? = null,
+    val similarity: Similarity? = null,
 )
 
 @Serializable
