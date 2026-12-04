@@ -46,6 +46,13 @@ object QueryExpansion {
 
     fun userPrompt(query: String): String = "Query: ${query.take(MAX_QUERY_CHARS)}"
 
+    /** One canonical vocabulary leg; [useInCoverage] is its separately measured selection opt-in. */
+    private data class SynonymFamily(
+        val trigger: Regex,
+        val terms: String,
+        val useInCoverage: Boolean = false,
+    )
+
     /**
      * The deterministic third leg's terms: the corpus laws' CANONICAL
      * vocabulary for a paraphrase's concept words — measured 22/11, the
@@ -55,21 +62,45 @@ object QueryExpansion {
      * terms; null when nothing triggers. Pure data + a word match — no chat
      * call, and the leg can only ADD recall (the expansion law).
      */
-    private val SYNONYMS: List<Pair<Regex, String>> = listOf(
-        Regex("\\b(dispatch|if[- ]?else|else[- ]?if|branching)\\b") to
+    private val SYNONYMS: List<SynonymFamily> = listOf(
+        SynonymFamily(
+            Regex("\\b(dispatch|if[- ]?else|else[- ]?if|branching)\\b"),
             "mode table predicate table dispatch data priority",
-        Regex("\\b(accumulat\\w*|collecting errors?|error accumulation)\\b") to
+        ),
+        SynonymFamily(
+            Regex("\\b(accumulat\\w*|collecting errors?|error accumulation)\\b"),
             "validated traverse error accumulation applicative",
-        Regex("\\b(nullable|null checks?|optional values?)\\b") to
+        ),
+        SynonymFamily(
+            Regex("\\b(nullable|null checks?|optional values?)\\b"),
             "option maybe some none parse don't validate tagged records",
+        ),
+        SynonymFamily(
+            // Both words are required: chaining effectful steps is Monad, not middleware.
+            Regex("(?=.*\\bchain(?:s|ed|ing)?\\b)(?=.*\\bfeature\\b).*"),
+            "add a feature to my bot chained onto another feature decorate middleware " +
+                "higher order functions function composition",
+            useInCoverage = true,
+        ),
     )
 
-    /** The canonical terms for the query's concept words, or null when no trigger fires. */
-    fun synonyms(query: String): String? {
+    private fun matchingTerms(query: String, eligible: (SynonymFamily) -> Boolean): List<String> {
         val low = query.lowercase()
-        val terms = SYNONYMS.filter { it.first.containsMatchIn(low) }.map { it.second }.distinct()
-        return terms.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        return SYNONYMS.filter { eligible(it) && it.trigger.containsMatchIn(low) }.map { it.terms }.distinct()
     }
+
+    /** The canonical terms for the query's concept words, or null when no trigger fires. */
+    fun synonyms(query: String): String? = matchingTerms(query) { true }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" ")
+
+    /**
+     * Coverage stays on the original wording except for a family explicitly
+     * measured as safe for coverage-first selection. Candidate generation and
+     * selection weights are separate decisions, not one global side effect.
+     */
+    fun coverageText(query: String): String =
+        (listOf(query) + matchingTerms(query) { it.useInCoverage }).joinToString(" ")
 
     /**
      * The model's answer → the restatement, or null for "no second leg": a

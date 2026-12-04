@@ -155,7 +155,7 @@ class RagService(
         } else {
             searchFused(queryLegs, retrievalK, request.hyde, relaxed)
         }
-        val terms = relaxedTerms(text)
+        val terms = relaxedTerms(QueryExpansion.coverageText(text))
         val coverage = DocumentCoverage.of(
             documentTexts,
             fused.documents.take(COVERAGE_DOCS),

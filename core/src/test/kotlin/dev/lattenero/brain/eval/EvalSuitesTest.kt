@@ -1,5 +1,6 @@
 package dev.lattenero.brain.eval
 
+import dev.lattenero.brain.rag.QueryExpansion
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -99,6 +100,17 @@ class EvalSuitesTest {
         assertThatThrownBy { EvalSuites.parse(live, "live").validate() }
             .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("only recall and grounded suites can run live")
+    }
+
+    @Test
+    fun `the production suite keeps its measured coverage vocabulary`() {
+        val cases = EvalSuites.load("production-recall").cases.filterIsInstance<RecallCase>()
+        assertThat(cases).hasSize(40)
+        cases.forEach { case ->
+            assertThat(QueryExpansion.coverageText(case.question))
+                .withFailMessage("coverage changed for ${case.id}")
+                .isEqualTo(case.question)
+        }
     }
 
     @Test

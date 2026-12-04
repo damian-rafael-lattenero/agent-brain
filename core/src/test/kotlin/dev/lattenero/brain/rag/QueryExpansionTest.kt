@@ -51,6 +51,39 @@ class QueryExpansionTest {
     }
 
     @Test
+    fun `a chained feature maps to composition without capturing monadic chains`() {
+        val literal =
+            "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature"
+        assertThat(QueryExpansion.synonyms(literal))
+            .contains("middleware")
+            .contains("decorate")
+            .contains("higher order functions")
+            .contains("function composition")
+        assertThat(QueryExpansion.synonyms("chain effectful steps where each needs the previous result")).isNull()
+        assertThat(QueryExpansion.synonyms("feature flags for gradual rollout")).isNull()
+    }
+
+    @Test
+    fun `coverage changes only for the explicitly measured synonym family`() {
+        val chained =
+            "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature"
+        assertThat(QueryExpansion.coverageText(chained))
+            .startsWith(chained)
+            .contains("decorate")
+            .contains("function composition")
+
+        val legacy = listOf(
+            "how do I dispatch on data without if-else chains",
+            "How should Validation Errors ACCUMULATE across a list",
+            "nullable values need total parsing",
+        )
+        legacy.forEach { question ->
+            assertThat(QueryExpansion.synonyms(question)).isNotNull()
+            assertThat(QueryExpansion.coverageText(question)).isEqualTo(question)
+        }
+    }
+
+    @Test
     fun `synonyms combine when several triggers fire`() {
         val combined = QueryExpansion.synonyms("dispatch the nullable accumulate path")
         assertThat(combined).contains("mode table").contains("validated").contains("option maybe")
