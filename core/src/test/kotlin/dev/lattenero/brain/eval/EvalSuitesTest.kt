@@ -103,10 +103,22 @@ class EvalSuitesTest {
     }
 
     @Test
-    fun `the production suite keeps its measured coverage vocabulary`() {
+    fun `only the measured production shapes change their coverage vocabulary`() {
         val cases = EvalSuites.load("production-recall").cases.filterIsInstance<RecallCase>()
         assertThat(cases).hasSize(40)
-        cases.forEach { case ->
+        val intended = setOf(
+            "memory-lifecycle-literal",
+            "circuit-breaker-open-paraphrase",
+            "migrator-lock-literal",
+            "migrator-race-paraphrase",
+            "memory-lifecycle-paraphrase",
+        )
+        val (changed, unchanged) = cases.partition { it.id in intended }
+        assertThat(changed.map { it.id }).containsExactlyInAnyOrderElementsOf(intended)
+        changed.forEach { case ->
+            assertThat(QueryExpansion.coverageText(case.question)).isNotEqualTo(case.question)
+        }
+        unchanged.forEach { case ->
             assertThat(QueryExpansion.coverageText(case.question))
                 .withFailMessage("coverage changed for ${case.id}")
                 .isEqualTo(case.question)

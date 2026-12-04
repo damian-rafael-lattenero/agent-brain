@@ -153,7 +153,8 @@ class IndexerIT {
         assertThat(response.citations.first().uri).endsWith("docs/deep/locks.md")
         assertThat(response.citations.first().title).isEqualTo("deep/locks.md")
         assertThat(response.citations.first().heading).isEqualTo("deep/locks.md > Locks")
-        val documentLeg = execution.trace.legs.single { it.role == QueryExpansion.LegRole.DOCUMENT }
-        assertThat(documentLeg.hits.map { it.uri }).anyMatch { it.endsWith("docs/deep/locks.md") }
+        val documentLegs = execution.trace.legs.filter { it.role == QueryExpansion.LegRole.DOCUMENT }
+        assertThat(documentLegs).isNotEmpty
+        assertThat(documentLegs.flatMap { it.hits }.map { it.uri }).anyMatch { it.endsWith("docs/deep/locks.md") }
     }
 }

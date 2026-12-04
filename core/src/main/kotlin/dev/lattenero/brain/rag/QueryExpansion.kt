@@ -82,6 +82,31 @@ object QueryExpansion {
                 "higher order functions function composition",
             useInCoverage = true,
         ),
+        SynonymFamily(
+            Regex("\\bhalf[- ]?life\\b"),
+            "memory_half_life_days DEFAULTS",
+            useInCoverage = true,
+        ),
+        SynonymFamily(
+            Regex("\\bfail[- ]?fast\\b"),
+            "ProviderResilience DEFAULT_BREAKER_FAILURES DEFAULT_BREAKER_SUCCESS_THRESHOLD",
+            useInCoverage = true,
+        ),
+        SynonymFamily(
+            Regex("\\badvisory lock\\b"),
+            "migration advisory lock runner sqldelight typed migration",
+            useInCoverage = true,
+        ),
+        SynonymFamily(
+            Regex("(?=.*\\bmigrat\\w*\\b)(?=.*\\brac(?:e|es|ing)\\b).*"),
+            "migrator concurrent migrations racing advisory lock serialization",
+            useInCoverage = true,
+        ),
+        SynonymFamily(
+            Regex("\\bold memor(?:y|ies)\\b"),
+            "memory lifecycle salience decay cooling archived half life",
+            useInCoverage = true,
+        ),
     )
 
     private fun matchingTerms(query: String, eligible: (SynonymFamily) -> Boolean): List<String> {

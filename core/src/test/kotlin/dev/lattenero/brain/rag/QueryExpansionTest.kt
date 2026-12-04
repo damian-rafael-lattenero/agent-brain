@@ -64,6 +64,21 @@ class QueryExpansionTest {
     }
 
     @Test
+    fun `unanswered production shapes map to their canonical domain vocabulary`() {
+        val cases = listOf(
+            ("how long is a memory's half-life by default?" to "memory_half_life_days"),
+            ("when does the breaker fail fast?" to "ProviderResilience"),
+            ("which advisory lock id does the migration runner take?" to "sqldelight typed migration"),
+            ("what serializes two migrators racing?" to "advisory lock serialization"),
+            ("why did an old memory stop showing up in search results?" to "lifecycle salience decay"),
+        )
+        cases.forEach { (question, vocabulary) ->
+            assertThat(QueryExpansion.synonyms(question)).contains(vocabulary)
+            assertThat(QueryExpansion.coverageText(question)).contains(vocabulary)
+        }
+    }
+
+    @Test
     fun `coverage changes only for the explicitly measured synonym family`() {
         val chained =
             "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature"
