@@ -2,11 +2,20 @@ package dev.lattenero.brain.rag
 
 import java.sql.SQLException
 
+internal typealias FoundLegs = List<LegHits>
+internal typealias Hits = List<Hit>
+internal typealias ScoredChunks = List<ScoredChunk>
+internal typealias DocumentCandidates = List<DocumentCandidate>
+internal typealias Terms = List<String>
+internal typealias ChunkScores = Map<Long, Double>
+internal typealias DocumentCoverageScores = Map<Long, Int>
+internal typealias ChunkIds = Set<Long>
+
 /** One retrieval leg's ordered hits: a query text's chunk list or document-card list. */
 internal data class LegHits(
     val role: QueryExpansion.LegRole,
     val text: String,
-    val hits: List<Hit>,
+    val hits: Hits,
 )
 
 /** A chunk with the RRF score the chunk-level fusion gave it. */
@@ -23,7 +32,7 @@ internal data class DocumentCandidate(
     val documentScore: Double,
     /** The best chunk's fused score: the strongest single piece of evidence the document owns. */
     val bestChunkScore: Double,
-    val chunks: List<ScoredChunk>,
+    val chunks: ScoredChunks,
 )
 
 /**
@@ -33,7 +42,7 @@ internal data class DocumentCandidate(
  * restatement and the card leg gets three independent votes.
  */
 internal object DocumentFusion {
-    fun rank(found: List<LegHits>, chunkScores: Map<Long, Double>): List<DocumentCandidate> {
+    fun rank(found: FoundLegs, chunkScores: ChunkScores): DocumentCandidates {
         val chunksByDoc = LinkedHashMap<Long, LinkedHashMap<Long, Hit>>()
         val ranksByDoc = HashMap<Long, MutableList<Int>>()
         for (leg in found) {
@@ -64,7 +73,7 @@ internal object DocumentFusion {
     }
 
     /** Coverage first is the selection rule; this order is only the neutral fallback. */
-    fun chunkOrder(terms: List<String>): Comparator<ScoredChunk> =
+    fun chunkOrder(terms: Terms): Comparator<ScoredChunk> =
         compareByDescending<ScoredChunk> { lexicalCoverage(it.hit.content, terms) }
             .thenByDescending { it.score }
             .thenByDescending { it.hit.similarity ?: 0.0 }
@@ -82,11 +91,11 @@ internal object DocumentFusion {
  */
 internal object DocumentSelection {
     fun select(
-        candidates: List<DocumentCandidate>,
+        candidates: DocumentCandidates,
         k: Int,
-        terms: List<String>,
-        coverage: Map<Long, Int>,
-    ): List<Hit> = if (k <= 0 || candidates.isEmpty()) {
+        terms: Terms,
+        coverage: DocumentCoverageScores,
+    ): Hits = if (k <= 0 || candidates.isEmpty()) {
         emptyList()
     } else {
         val ordered = ordered(candidates, terms, coverage)
@@ -101,10 +110,10 @@ internal object DocumentSelection {
     }
 
     private fun ordered(
-        candidates: List<DocumentCandidate>,
-        terms: List<String>,
-        coverage: Map<Long, Int>,
-    ): List<DocumentCandidate> = candidates.sortedWith(
+        candidates: DocumentCandidates,
+        terms: Terms,
+        coverage: DocumentCoverageScores,
+    ): DocumentCandidates = candidates.sortedWith(
         compareByDescending<DocumentCandidate> { coverage[it.docId] ?: 0 }
             .thenByDescending { it.bestChunkScore }
             .thenByDescending { it.documentScore }
@@ -116,10 +125,10 @@ internal object DocumentSelection {
     )
 
     private fun extraChunks(
-        ordered: List<DocumentCandidate>,
-        first: List<Hit>,
-        terms: List<String>,
-    ): List<Hit> {
+        ordered: DocumentCandidates,
+        first: Hits,
+        terms: Terms,
+    ): Hits {
         val firstByDoc = first.associateBy { it.docId }
         val used = first.map { it.chunkId }.toSet()
         return ordered.asSequence()
@@ -137,11 +146,11 @@ internal object DocumentSelection {
     }
 
     private fun fillRemaining(
-        ordered: List<DocumentCandidate>,
-        already: List<Hit>,
+        ordered: DocumentCandidates,
+        already: Hits,
         need: Int,
-        terms: List<String>,
-    ): List<Hit> {
+        terms: Terms,
+    ): Hits {
         if (need <= 0) return emptyList()
         val used = already.map { it.chunkId }.toMutableSet()
         return ordered.asSequence()
@@ -154,14 +163,14 @@ internal object DocumentSelection {
 
     private fun bestChunk(
         document: DocumentCandidate,
-        terms: List<String>,
-        used: Set<Long>,
+        terms: Terms,
+        used: ChunkIds,
     ): ScoredChunk? = document.chunks
         .asSequence()
         .filter { it.hit.chunkId !in used }
         .minWithOrNull(DocumentFusion.chunkOrder(terms))
 
-    private fun addsCoverage(first: Hit, next: Hit, terms: List<String>): Boolean =
+    private fun addsCoverage(first: Hit, next: Hit, terms: Terms): Boolean =
         terms.isEmpty() || terms.any { term ->
             !first.content.contains(term, ignoreCase = true) &&
                 next.content.contains(term, ignoreCase = true)
@@ -172,10 +181,10 @@ internal object DocumentSelection {
 internal object DocumentCoverage {
     suspend fun of(
         reader: DocumentTextReader?,
-        documents: List<DocumentCandidate>,
-        terms: List<String>,
+        documents: DocumentCandidates,
+        terms: Terms,
         onFailure: (String) -> Unit,
-    ): Map<Long, Int> = if (reader == null || terms.isEmpty() || documents.isEmpty()) {
+    ): DocumentCoverageScores = if (reader == null || terms.isEmpty() || documents.isEmpty()) {
         emptyMap()
     } else {
         try {
