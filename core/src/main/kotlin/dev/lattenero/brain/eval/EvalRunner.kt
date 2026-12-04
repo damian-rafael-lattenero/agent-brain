@@ -300,7 +300,7 @@ class EvalRunner(
             // canonical top-five path, never the depth-50 pool it is measured against.
             val candidate = retrieval.execute(request.copy(k = CANDIDATE_K, relaxed = true, rerank = false))
             val evidenceDocs = brain.ragDocuments.contents(
-                (canonical.response.hits + candidate.response.hits).map { it.docId }.toSet(),
+                (canonical.response.hits + candidate.response.hits).map { it.docId.value }.toSet(),
             )
             recallCase(
                 case,
@@ -745,7 +745,7 @@ internal fun documentEvidenceRank(
 ): Int? {
     if (needles.isEmpty()) return null
     val supportedDocs = hits.mapNotNull { hit ->
-        val text = documents[hit.docId] ?: return@mapNotNull null
+        val text = documents[hit.docId.value] ?: return@mapNotNull null
         if (needles.all { text.contains(it, ignoreCase = true) }) hit.docId else null
     }.toSet()
     return rankOf(hits) { it.docId in supportedDocs }

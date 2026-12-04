@@ -1,6 +1,8 @@
 package dev.lattenero.brain.eval
 
 import dev.lattenero.brain.memory.MemoryExtractor
+import dev.lattenero.brain.rag.ChunkId
+import dev.lattenero.brain.rag.DocId
 import dev.lattenero.brain.rag.GroundedAnswer
 import dev.lattenero.brain.rag.Hit
 import org.assertj.core.api.Assertions.assertThat
@@ -8,7 +10,7 @@ import org.junit.jupiter.api.Test
 
 class EvalAssertionsTest {
     private fun hit(uri: String, content: String) =
-        Hit(chunkId = 1, docId = 1, uri = uri, title = "t", heading = "h", ordinal = 0, content = content, score = 1.0, vectorRank = 1, textRank = null)
+        Hit(chunkId = ChunkId(1), docId = DocId(1), uri = uri, title = "t", heading = "h", ordinal = 0, content = content, score = 1.0, vectorRank = 1, textRank = null)
 
     @Test
     fun `normalization collapses case and whitespace`() {

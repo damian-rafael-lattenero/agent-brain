@@ -18,7 +18,7 @@ data class TracedHit(
     companion object {
         fun of(hits: List<Hit>): List<TracedHit> =
             hits.mapIndexed { index, hit ->
-                TracedHit(hit.chunkId, hit.uri, index + 1, hit.vectorRank, hit.textRank)
+                TracedHit(hit.chunkId.value, hit.uri, index + 1, hit.vectorRank, hit.textRank)
             }
     }
 }

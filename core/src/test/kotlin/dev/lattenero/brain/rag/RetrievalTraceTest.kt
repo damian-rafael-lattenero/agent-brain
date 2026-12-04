@@ -7,7 +7,7 @@ class RetrievalTraceTest {
     private val expected = "/docs/expected.md"
 
     private fun hit(id: Long, uri: String, vectorRank: Int? = null, textRank: Int? = null) =
-        Hit(id, 1, uri, "t", "h", 1, "content", 0.0, vectorRank, textRank)
+        Hit(ChunkId(id), DocId(1), uri, "t", "h", 1, "content", 0.0, vectorRank, textRank)
 
     @Test
     fun `traced hits keep the store leg ranks and their final rank`() {

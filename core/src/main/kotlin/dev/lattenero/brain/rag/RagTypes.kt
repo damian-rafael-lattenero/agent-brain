@@ -1,5 +1,7 @@
 package dev.lattenero.brain.rag
 
+import kotlinx.serialization.Serializable
+
 /**
  * The named raw types of the retrieval core. Each alias documents the role of
  * a primitive or container that a bare Long, Double or List cannot express,
@@ -11,22 +13,30 @@ package dev.lattenero.brain.rag
  */
 
 /** The base id representation: one place to change Long for UUID or String. */
-internal typealias Id = Long
+typealias Id = Long
 
-/** `chunks.id`: one indexed passage. */
-internal typealias ChunkId = Id
+/** `chunks.id`: one indexed passage. Nominal, so a DocId can never stand in. */
+@Serializable
+@JvmInline
+value class ChunkId(val value: Id) : Comparable<ChunkId> {
+    override fun compareTo(other: ChunkId): Int = value.compareTo(other.value)
+}
 
-/** `documents.id`: the unit a citation names. */
-internal typealias DocId = Id
+/** `documents.id`: the unit a citation names. Nominal, so a ChunkId can never stand in. */
+@Serializable
+@JvmInline
+value class DocId(val value: Id) : Comparable<DocId> {
+    override fun compareTo(other: DocId): Int = value.compareTo(other.value)
+}
 
 /** A chunk's fused RRF score from the chunk-level fusion over the legs. */
-internal typealias FusedScore = Double
+typealias FusedScore = Double
 
 /** A document's RRF sum across the legs: the second fusion level. */
 internal typealias DocumentScore = Double
 
 /** The vector cosine similarity; null on FTS-only hits. */
-internal typealias Similarity = Double
+typealias Similarity = Double
 
 /** How many distinct coverage terms a full document's text contains. */
 internal typealias CoverageCount = Int

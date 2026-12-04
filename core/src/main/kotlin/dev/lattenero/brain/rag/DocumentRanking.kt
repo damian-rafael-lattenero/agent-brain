@@ -34,10 +34,10 @@ internal data class DocumentCandidate(
  */
 internal object DocumentFusion {
     fun rank(found: RetrievedLegs, chunkScores: ChunkScores): DocumentCandidates {
-        val chunksByDoc = LinkedHashMap<Long, LinkedHashMap<Long, Hit>>()
-        val ranksByDoc = HashMap<Long, MutableList<Int>>()
+        val chunksByDoc = LinkedHashMap<DocId, LinkedHashMap<ChunkId, Hit>>()
+        val ranksByDoc = HashMap<DocId, MutableList<Int>>()
         for (leg in found) {
-            val bestRank = HashMap<Long, Int>()
+            val bestRank = HashMap<DocId, Int>()
             leg.hits.forEachIndexed { index, hit ->
                 val chunks = chunksByDoc.getOrPut(hit.docId) { LinkedHashMap() }
                 if (!chunks.containsKey(hit.chunkId)) chunks[hit.chunkId] = hit
@@ -179,8 +179,8 @@ internal object DocumentCoverage {
         emptyMap()
     } else {
         try {
-            reader.contents(documents.map { it.docId }.toSet())
-                .mapValues { (_, text) -> lexicalCoverage(text, terms) }
+            reader.contents(documents.map { it.docId.value }.toSet())
+                .entries.associate { (id, text) -> DocId(id) to lexicalCoverage(text, terms) }
         } catch (e: SQLException) {
             onFailure(e.message ?: "SQLException")
             emptyMap()

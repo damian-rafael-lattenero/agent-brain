@@ -39,7 +39,7 @@ class RagQueryLogger(private val db: Database) {
         if (hits.isEmpty()) return
         val entersQueue: Boolean = source == QuerySource.Agent
         try {
-            val chunkIds: String = json.encodeToString(ListSerializer(Long.serializer()), hits.map { it.chunkId })
+            val chunkIds: String = json.encodeToString(ListSerializer(Long.serializer()), hits.map { it.chunkId.value })
             val topUris: String = json.encodeToString(ListSerializer(String.serializer()), hits.map { it.uri })
             db.withDriver { brainDb ->
                 brainDb.ragQueryLogQueries.insertRagQueryLog(

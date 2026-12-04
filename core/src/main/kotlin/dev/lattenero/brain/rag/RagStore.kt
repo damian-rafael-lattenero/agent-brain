@@ -191,8 +191,8 @@ class RagStore(private val db: Database) {
             k.toLong(),
         ).executeAsList().map {
             Hit(
-                chunkId = it.id,
-                docId = it.doc_id,
+                chunkId = ChunkId(it.id),
+                docId = DocId(it.doc_id),
                 uri = it.uri,
                 title = it.title,
                 heading = it.heading,
@@ -223,8 +223,8 @@ class RagStore(private val db: Database) {
                 terms = terms.joinToString(" "),
             ).executeAsList().map {
                 Hit(
-                    chunkId = it.id,
-                    docId = it.doc_id,
+                    chunkId = ChunkId(it.id),
+                    docId = DocId(it.doc_id),
                     uri = it.uri,
                     title = it.title,
                     heading = it.heading,
@@ -279,8 +279,8 @@ class RagStore(private val db: Database) {
             strict
         } else {
             val byId = (strict + extra).distinctBy { it.chunkId }.associateBy { it.chunkId }
-            Rrf.fuse(listOf(strict.map { it.chunkId }, extra.map { it.chunkId }))
-                .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
+            Rrf.fuse(listOf(strict.map { it.chunkId.value }, extra.map { it.chunkId.value }))
+                .mapNotNull { entry -> byId[ChunkId(entry.id)]?.copy(score = entry.score) }
                 .take(k)
         }
         return candidates
@@ -315,8 +315,8 @@ class RagStore(private val db: Database) {
             k.toLong(),
         ).executeAsList().map {
             Hit(
-                chunkId = it.id,
-                docId = it.doc_id,
+                chunkId = ChunkId(it.id),
+                docId = DocId(it.doc_id),
                 uri = it.uri,
                 title = it.title,
                 heading = it.heading,

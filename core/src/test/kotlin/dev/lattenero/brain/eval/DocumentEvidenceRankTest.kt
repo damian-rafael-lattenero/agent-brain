@@ -1,5 +1,7 @@
 package dev.lattenero.brain.eval
 
+import dev.lattenero.brain.rag.ChunkId
+import dev.lattenero.brain.rag.DocId
 import dev.lattenero.brain.rag.Hit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -28,5 +30,5 @@ class DocumentEvidenceRankTest {
     }
 
     private fun hit(id: Long, doc: Long, content: String): Hit =
-        Hit(id, doc, "u$doc", "t", "h", 0, content, 0.0, null, null)
+        Hit(ChunkId(id), DocId(doc), "u$doc", "t", "h", 0, content, 0.0, null, null)
 }

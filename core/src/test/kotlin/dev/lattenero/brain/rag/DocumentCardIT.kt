@@ -62,7 +62,7 @@ class DocumentCardIT {
 
         assertThat(hits).hasSize(1)
         val hit = hits.single()
-        assertThat(hit.docId).isEqualTo(docId)
+        assertThat(hit.docId).isEqualTo(DocId(docId))
         assertThat(hit.uri).isEqualTo("/corpus/card.md")
         assertThat(hit.content).isEqualTo("nearest available evidence")
         assertThat(hit.score).isEqualTo(Rrf.contribution(1))

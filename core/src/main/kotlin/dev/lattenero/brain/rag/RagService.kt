@@ -218,10 +218,10 @@ class RagService(
 
     private fun fuse(found: List<LegHits>, k: Int): FusedStage {
         val byId = found.flatMap { it.hits }.distinctBy { it.chunkId }.associateBy { it.chunkId }
-        val ranked = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId } })
-        val chunkScores = ranked.associate { it.id to it.score }
+        val ranked = Rrf.fuse(found.map { leg -> leg.hits.map { it.chunkId.value } })
+        val chunkScores = ranked.associate { ChunkId(it.id) to it.score }
         val fused = ranked
-            .mapNotNull { entry -> byId[entry.id]?.copy(score = entry.score) }
+            .mapNotNull { entry -> byId[ChunkId(entry.id)]?.copy(score = entry.score) }
             .take(k)
         return FusedStage(
             hits = fused,

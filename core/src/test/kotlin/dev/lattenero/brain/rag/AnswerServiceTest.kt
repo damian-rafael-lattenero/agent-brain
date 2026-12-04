@@ -18,8 +18,8 @@ class AnswerServiceTest {
         "I want to add this extra feature to my bot mirror kotlin and it is chain to the other feature"
 
     private fun hit(uri: String, content: String): Hit = Hit(
-        chunkId = 1,
-        docId = 1,
+        chunkId = ChunkId(1),
+        docId = DocId(1),
         uri = uri,
         title = uri.substringAfterLast('/'),
         heading = "problem shapes",
