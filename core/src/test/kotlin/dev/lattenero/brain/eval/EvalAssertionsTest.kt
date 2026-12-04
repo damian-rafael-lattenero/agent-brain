@@ -97,6 +97,24 @@ class EvalAssertionsTest {
     }
 
     @Test
+    fun `a grounded answer accepts a curated alternate citation`() {
+        val case = GroundedCase(
+            id = "g",
+            question = "which lock?",
+            uri = "/a.md",
+            needles = listOf("727001"),
+            alternateUris = listOf("/b.md"),
+        )
+        val hits = listOf(hit("/a.md", "unrelated"), hit("/b.md", "lock 727001"))
+
+        val check = EvalAssertions.grounded(case, hits, GroundedAnswer("the lock is 727001", listOf(2)))
+
+        assertThat(check.ok).isTrue()
+        assertThat(check.citedExpected).isTrue()
+        assertThat(check.citedUris).containsExactly("/b.md")
+    }
+
+    @Test
     fun `a grounded answer parses only as the declared JSON object`() {
         assertThat(EvalAssertions.parseGrounded("""{"answer":"x","citations":[1]}"""))
             .isEqualTo(GroundedAnswer("x", listOf(1)))

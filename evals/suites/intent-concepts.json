@@ -1,0 +1,154 @@
+{
+  "name": "intent-concepts",
+  "kind": "grounded",
+  "gate": 0.9,
+  "live": true,
+  "description": "Generalization of intent-to-concept answering over the production corpus: 18 reviewed regression probes plus 18 unseen discriminators across Kotlin, Nushell and FP. A case passes only when the answer states an expected concept and cites any curated canonical or alternate document. Runtime deployment facts are deliberately outside this conceptual suite; the 0.9 gate is fixed.",
+  "cases": [
+    {
+      "type": "grounded", "id": "kotlin-sealed-states", "question": "In Kotlin, how should I model loading, success, and failure states so invalid combinations are impossible?",
+      "uri": "/kotlin-kb/notes/canon-map.md", "alternateUris": ["/kotlin-kb/official/docs/topics/sealed-classes.md", "/fp-kb/notes/questionnaire-1-domain-types-errors.md"], "needles": ["sealed interface", "sealed class"]
+    },
+    {
+      "type": "grounded", "id": "kotlin-exhaustive-when", "question": "In Kotlin, why should a when over a sealed interface omit a catch-all else during pattern matching?",
+      "uri": "/kotlin-kb/notes/canon-map.md", "alternateUris": ["/kotlin-kb/official/docs/topics/sealed-classes.md", "/agent-brain/docs/book/B08.md"], "needles": ["exhaustive", "compiler"]
+    },
+    {
+      "type": "grounded", "id": "kotlin-parse-boundary", "question": "In Kotlin, where should untrusted JSON be parsed into an ADT, and what should downstream code do instead of null checks?",
+      "uri": "/fp-kb/notes/parse-don-t-validate-adts.md", "alternateUris": ["/kotlin-kb/notes/canon-map.md"], "needles": ["boundary", "pattern-match", "pattern matching"]
+    },
+    {
+      "type": "grounded", "id": "kotlin-data-object", "question": "In Kotlin, when is data object useful in a sealed hierarchy?",
+      "uri": "/kotlin-kb/notes/modern-language-features.md", "alternateUris": ["/kotlin-kb/official/docs/topics/whatsnew/whatsnew19.md"], "needles": ["data object", "singleton"]
+    },
+    {
+      "type": "grounded", "id": "kotlin-validated", "question": "In Kotlin or kap, how do I validate several fields and collect every error instead of stopping at the first?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/kap/docs/modules/kap-arrow.md", "/kotlin-kb/notes/canon-map.md"], "needles": ["Validated", "withV", "zipV"]
+    },
+    {
+      "type": "grounded", "id": "kotlin-dependent-errors", "question": "In Kotlin or kap, how do I chain fallible steps when each step needs the previous result?",
+      "uri": "/fp-kb/notes/kotlin-error-taxonomy.md", "alternateUris": ["/fp-kb/notes/problem-shapes.md", "/agent-brain/docs/book/B13.md"], "needles": ["andThen", "Monad", "Either"]
+    },
+    {
+      "type": "grounded", "id": "nu-absence", "question": "In Nushell, how do I represent an absent value without using an empty string sentinel?",
+      "uri": "/nushell-kb/notes/canon-map.md", "alternateUris": ["/agent-brain/docs/book/B07.md"], "needles": ["null", "empty value"]
+    },
+    {
+      "type": "grounded", "id": "nu-result", "question": "In Nushell, how can a function return success or failure as a value instead of throwing?",
+      "uri": "/nushell-kb/notes/canon-map.md", "alternateUris": ["/fp-kb/notes/problem-shapes.md"], "needles": ["Result", "Res", "tagged record", "Either"]
+    },
+    {
+      "type": "grounded", "id": "nu-fold", "question": "In Nushell, how do I fold a list into one value without a mutable accumulator?",
+      "uri": "/nushell-kb/notes/canon-map.md", "needles": ["reduce", "--fold"]
+    },
+    {
+      "type": "grounded", "id": "nu-parallel", "question": "In Nushell, how do I run three independent jobs and combine their results?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/nushell-kb/official/book/parallelism.md", "/agent-brain/docs/book/N09.md"], "needles": ["traverse-jobs", "par-each", "job spawn"]
+    },
+    {
+      "type": "grounded", "id": "nu-event-wait", "question": "In Nushell, how do I wait for a job without polling or an arbitrary sleep?",
+      "uri": "/nushell-kb/notes/reactive-jobs.md", "alternateUris": ["/fp-kb/notes/event-bound-waits.md"], "needles": ["job recv", "--timeout"]
+    },
+    {
+      "type": "grounded", "id": "nu-dispatch", "question": "In Nushell, how can I replace a long if/else command dispatch with a table of predicates and closures?",
+      "uri": "/fp-kb/notes/anti-patterns-law.md", "needles": ["predicate", "mode table", "dispatch table"]
+    },
+    {
+      "type": "grounded", "id": "fp-maybe", "question": "I have a value that is usually present but sometimes absent. Which FP abstraction fits, and when is it not enough?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/agent-brain/docs/book/B07.md"], "needles": ["Maybe", "Option"]
+    },
+    {
+      "type": "grounded", "id": "fp-applicative-stream", "question": "Three independent processes produce results. When is this Applicative and when is it streaming with backpressure?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/haskell-kb/notes/concepts/applicative.md", "/haskell-kb/notes/concepts/streaming-backpressure.md"], "needles": ["Applicative", "backpressure"]
+    },
+    {
+      "type": "grounded", "id": "fp-reader", "question": "I am passing configuration through every function call. Which FP pattern removes that plumbing without a global variable?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/theory-kb/official/milewski-ctfp/english/part3/ch05.md"], "needles": ["Reader", "R => A"]
+    },
+    {
+      "type": "grounded", "id": "fp-io-edge", "question": "How do I keep business logic pure when it needs a database, a clock, and HTTP calls?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/agent-brain/docs/fp-refactor-plan.md"], "needles": ["pure core", "edge", "IO"]
+    },
+    {
+      "type": "grounded", "id": "fp-applicative-monad", "question": "What is the practical difference between Applicative and Monad for effectful computations?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/haskell-kb/notes/concepts/applicative.md", "/haskell-kb/notes/concepts/monad.md"], "needles": ["independent", "dependent", "depends"]
+    },
+    {
+      "type": "grounded", "id": "fp-laws", "question": "How do property tests provide evidence that a functional abstraction still obeys its laws after refactoring?",
+      "uri": "/fp-kb/notes/algebraic-laws-testing.md", "alternateUris": ["/haskell-kb/notes/concepts/laws-as-properties.md"], "needles": ["property", "generated", "evidence"]
+    },
+
+    {
+      "type": "grounded", "id": "holdout-kotlin-enum", "question": "In Kotlin, when should I choose enum class rather than a sealed interface for a closed set of wire values?",
+      "uri": "/kotlin-kb/notes/canon-map.md", "needles": ["enum class", "closed"]
+    },
+    {
+      "type": "grounded", "id": "holdout-kotlin-value-class", "question": "In Kotlin, how do I stop confusing UserId and OrderId without a runtime wrapper cost?",
+      "uri": "/fp-kb/notes/kotlin-fp-practice.md", "alternateUris": ["/kotlin-kb/notes/modern-language-features.md", "/kotlin-kb/notes/canon-map.md", "/agent-brain/docs/book/B17.md"], "needles": ["value class", "JvmInline"]
+    },
+    {
+      "type": "grounded", "id": "holdout-kotlin-either", "question": "In Kotlin, when should Either be preferred to Validated?",
+      "uri": "/fp-kb/notes/kotlin-error-taxonomy.md", "alternateUris": ["/fp-kb/notes/problem-shapes.md"], "needles": ["short-circuit", "first failure", "dependent"]
+    },
+    {
+      "type": "grounded", "id": "holdout-kotlin-cancellation", "question": "Why must Kotlin CancellationException be rethrown rather than converted into a domain error?",
+      "uri": "/kotlin-kb/notes/coroutines-structured-concurrency.md", "alternateUris": ["/fp-kb/notes/kotlin-error-taxonomy.md"], "needles": ["CancellationException", "rethrow", "cancellation"]
+    },
+    {
+      "type": "grounded", "id": "holdout-kotlin-fold", "question": "In Kotlin, what is the FP alternative to a var accumulator in a loop?",
+      "uri": "/fp-kb/notes/kotlin-fp-practice.md", "alternateUris": ["/fp-kb/notes/questionnaire-1-domain-types-errors.md"], "needles": ["fold", "traverse", "sequence"]
+    },
+    {
+      "type": "grounded", "id": "holdout-kotlin-context", "question": "In Kotlin, when are explicit parameters better than context parameters?",
+      "uri": "/kotlin-kb/notes/modern-language-features.md", "alternateUris": ["/kotlin-kb/official/docs/topics/whatsnew/whatsnew2020.md", "/fp-kb/notes/kotlin-2-4-features.md"], "needles": ["explicit parameters", "compatibility", "pre-2.4", "third occurrence", "two call sites"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-empty", "question": "In Nushell, why is `'' | is-empty` not proof that a value is absent?",
+      "uri": "/nushell-kb/notes/canon-map.md", "needles": ["null", "empty value", "describe"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-complete", "question": "In Nushell, how do I capture an external command's exit code and stderr without discarding the error?",
+      "uri": "/nushell-kb/notes/bash-tool-laws.md", "alternateUris": ["/nushell-kb/official/book/stdout_stderr_exit_codes.md", "/nushell-kb/official/book/pipelines.md", "/nushell-kb/notes/syntax-gotchas.md"], "needles": ["complete", "exit_code", "stderr"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-deadline", "question": "In Nushell, why must job recv carry a timeout?",
+      "uri": "/nushell-kb/notes/reactive-jobs.md", "alternateUris": ["/fp-kb/notes/event-bound-waits.md", "/agent-brain/docs/book/N09.md"], "needles": ["timeout", "deadline"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-watch", "question": "In Nushell, how do I process file-change events without polling the directory?",
+      "uri": "/fp-kb/notes/event-bound-waits.md", "alternateUris": ["/nushell-kb/notes/watch-streams.md", "/nushell-kb/official/commands/docs/watch.md"], "needles": ["watch", "event"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-immutable", "question": "In Nushell, how do I update a nested cell in a record without mutating the original?",
+      "uri": "/nushell-kb/notes/canon-map.md", "alternateUris": ["/fp-kb/notes/okasaki-persistence-in-one-paragraph.md"], "needles": ["update", "immutab"]
+    },
+    {
+      "type": "grounded", "id": "holdout-nu-total-dispatch", "question": "In Nushell, how do I make dispatch over a closed set of tags total without a compiler proof?",
+      "uri": "/nushell-kb/notes/canon-map.md", "needles": ["match", "cover every tag", "census tests"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-map-bind", "question": "Why is map enough for transforming a successful value but andThen needed when the next step can also fail?",
+      "uri": "/haskell-kb/notes/concepts/monad.md", "alternateUris": ["/fp-kb/notes/problem-shapes.md", "/fp-kb/notes/kotlin-error-taxonomy.md", "/kotlin-kb/notes/canon-map.md", "/haskell-kb/notes/concepts/maybe-either.md"], "needles": ["map", "andThen"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-validated-either", "question": "Why can Validated accumulate errors but Either with andThen usually cannot?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/fp-kb/notes/kotlin-error-taxonomy.md"], "needles": ["applicative", "short-circuit"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-state-fold", "question": "I receive a sequence of events and need current state. When is a fold enough and when do I need a concurrent Ref?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "needles": ["fold", "Ref"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-resilience", "question": "I want retry and timeout around an existing effect without changing its core. Is that Monad or a resilience policy?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "needles": ["resilience", "policy", "retry"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-string-tag", "question": "Why should a string tag with three known values become a sealed interface at the boundary?",
+      "uri": "/fp-kb/notes/problem-shapes.md", "alternateUris": ["/fp-kb/notes/parse-don-t-validate-adts.md", "/fp-kb/notes/no-opaque-types-law.md", "/agent-brain/docs/book/B06.md", "/kotlin-kb/notes/canon-map.md"], "needles": ["ADT", "sealed", "exhaustive"]
+    },
+    {
+      "type": "grounded", "id": "holdout-fp-substitution", "question": "Why can replacing a pure function call with its result preserve behavior when the function is total and deterministic?",
+      "uri": "/haskell-kb/notes/concepts/pure-function.md", "alternateUris": ["/fp-kb/notes/problem-shapes.md"], "needles": ["referential transparency", "interchangeable", "substitutability", "same input"]
+    }
+  ]
+}

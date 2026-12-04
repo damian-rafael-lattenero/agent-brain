@@ -93,6 +93,7 @@ class EvalRunnerIT {
             "production-recall",
             "naming-recall",
             "naming-answer",
+            "intent-concepts",
         )
         // The canon-recall jurisdiction grew with the rungs (plan §5: every
         // rung adds its per-language eval case): the Canon, the Theory and

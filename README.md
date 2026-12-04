@@ -300,6 +300,7 @@ Claims and the command that proves each one, in a clean clone with colima runnin
 | `grounded-citation` | grounded | chat | the composed answer parses as `{answer, citations}`, cites the expected document and states the expected fact (gate 0.8, 5 questions) |
 | `naming-recall` | live recall | embed | the production top 5 contains the problem-shape evidence for the owner's three literal intent-to-concept prompts (gate 1.0) |
 | `naming-answer` | live grounded | chat | the answer names the expected abstraction and cites the problem-shape evidence for the same three prompts (gate 1.0) |
+| `intent-concepts` | live grounded | chat | 36 Kotlin, Nushell and FP concept questions: 18 reviewed regressions plus 18 generalization holdouts, with curated alternate citations (gate 0.9) |
 
 Every case is graded by a **pure assertion** over what the model returned
 (`EvalAssertions`) and carries its **latency**, **tokens** and **declared cost**.

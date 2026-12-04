@@ -62,10 +62,10 @@ object EvalAssertions {
         }
         val cited = answer.citations.distinct().sorted().mapNotNull { number -> hits.getOrNull(number - 1) }
         val citedUris = cited.map { it.uri }
-        val citedExpected = cited.any { it.uri.endsWith(case.uri) }
+        val citedExpected = cited.any { hit -> case.expectedUris.any { expected -> hit.uri.endsWith(expected) } }
         val answerSupports = supports(answer.answer, case.needles)
         val failure = when {
-            !citedExpected -> "cited ${citedUris.ifEmpty { listOf("nothing") }} instead of ${case.uri}"
+            !citedExpected -> "cited ${citedUris.ifEmpty { listOf("nothing") }} instead of ${case.expectedUris}"
             !answerSupports -> "the answer does not state ${case.needles} (got \"${answer.answer.take(120)}\")"
             else -> null
         }

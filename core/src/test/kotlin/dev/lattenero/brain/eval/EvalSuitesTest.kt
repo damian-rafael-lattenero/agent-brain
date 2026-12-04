@@ -27,6 +27,7 @@ class EvalSuitesTest {
             "production-recall",
             "naming-recall",
             "naming-answer",
+            "intent-concepts",
         )
         assertThat(suites.map { it.kind }).containsExactly(
             EvalKind.RECALL,
@@ -43,6 +44,7 @@ class EvalSuitesTest {
             EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.GROUNDED,
+            EvalKind.GROUNDED,
         )
         assertThat(suites.map { it.axis }).containsExactly(
             EvalAxis.EMBED,
@@ -58,6 +60,7 @@ class EvalSuitesTest {
             EvalAxis.EMBED,
             EvalAxis.EMBED,
             EvalAxis.EMBED,
+            EvalAxis.CHAT,
             EvalAxis.CHAT,
         )
         assertThat(suites.map { it.gate }).allSatisfy { assertThat(it).isBetween(0.0, 1.0) }
@@ -79,7 +82,7 @@ class EvalSuitesTest {
         assertThat(production.candidateGate).isEqualTo(0.85)
         // Drift guard: 21 cases carry curated alternates after the 03/12 evidence audit.
         assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(21)
-        val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer")
+        val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
         val namingAnswer = suites.single { it.name == "naming-answer" }
@@ -88,6 +91,11 @@ class EvalSuitesTest {
         val recallQuestions = namingRecall.cases.filterIsInstance<RecallCase>().map { it.question }
         val answerQuestions = namingAnswer.cases.filterIsInstance<GroundedCase>().map { it.question }
         assertThat(answerQuestions).containsExactlyElementsOf(recallQuestions)
+        val intent = suites.single { it.name == "intent-concepts" }
+        assertThat(intent.live).isTrue()
+        assertThat(intent.gate).isEqualTo(0.9)
+        assertThat(intent.cases).hasSize(36)
+        assertThat(intent.cases.count { it.id.startsWith("holdout-") }).isEqualTo(18)
     }
 
     @Test
@@ -190,6 +198,18 @@ class EvalSuitesTest {
         assertThatThrownBy { EvalSuites.parse(unverifiable, "weak").validate() }
             .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("needs at least one needle")
+    }
+
+    @Test
+    fun `a grounded case cannot repeat its expected citation`() {
+        val duplicate = """
+            {"name":"dup-grounded","kind":"grounded","gate":0.9,"cases":[
+              {"type":"grounded","id":"one","question":"a","uri":"/a.md","alternateUris":["/a.md"],"needles":["x"]}
+            ]}
+        """.trimIndent()
+        assertThatThrownBy { EvalSuites.parse(duplicate, "dup-grounded").validate() }
+            .isInstanceOf(EvalSuiteException::class.java)
+            .hasMessageContaining("repeats expected uris")
     }
 
     @Test

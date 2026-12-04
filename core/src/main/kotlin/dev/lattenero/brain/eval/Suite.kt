@@ -127,7 +127,11 @@ data class GroundedCase(
     val uri: String,
     val needles: List<String>,
     val k: Int = DEFAULT_GROUNDED_K,
+    /** Other documents that validly support the same answer; any one citation counts. */
+    val alternateUris: List<String> = emptyList(),
 ) : EvalCase {
+    val expectedUris: List<String> get() = listOf(uri) + alternateUris
+
     companion object {
         const val DEFAULT_GROUNDED_K = 5
     }
@@ -319,7 +323,18 @@ data class EvalSuite(
         if (case.k < 1) throw EvalSuiteException("$name: memory case ${case.id} has k < 1")
     }
 
+    private fun requireGroundedUris(case: GroundedCase) {
+        if (case.uri.isBlank() || case.alternateUris.any { it.isBlank() }) {
+            throw EvalSuiteException("$name: grounded case ${case.id} has a blank expected uri")
+        }
+        val duplicate = case.expectedUris.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        if (duplicate.isNotEmpty()) {
+            throw EvalSuiteException("$name: grounded case ${case.id} repeats expected uris ${duplicate.sorted()}")
+        }
+    }
+
     private fun requireGrounded(case: GroundedCase) {
+        requireGroundedUris(case)
         if (case.needles.isEmpty()) {
             throw EvalSuiteException("$name: grounded case ${case.id} needs at least one needle to verify its answer")
         }
@@ -358,6 +373,7 @@ data class EvalSuite(
             "production-recall",
             "naming-recall",
             "naming-answer",
+            "intent-concepts",
         )
     }
 }
