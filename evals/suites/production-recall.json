@@ -433,12 +433,13 @@
       "type": "recall",
       "id": "breaker-burns-attempts",
       "question": "an open breaker burns attempts without calling the provider",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/breaker-attempts.md",
       "needles": [
         "breaker",
         "attempt"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt"
       ]
     },
@@ -581,11 +582,12 @@
       "type": "recall",
       "id": "quarantine-http-endpoint",
       "question": "which endpoint shows quarantined memory turns?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/quarantine-endpoint.md",
       "needles": [
         "/memory/quarantine"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md",
         "/Users/lattenero/Projects/agent-brain/docs/answers/quarantine-reasons.md"
       ]
     },
