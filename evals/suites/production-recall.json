@@ -56,12 +56,12 @@
       "type": "recall",
       "id": "jdk-policy-literal",
       "question": "which JDK distribution is installed through Homebrew casks?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
       "needles": [
         "corretto"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
+        "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
         "/Users/lattenero/Projects/kap/.github/workflows/publish.yml",
         "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
         "/Users/lattenero/Projects/agent-brain/gradle.properties",
@@ -208,12 +208,12 @@
       "type": "recall",
       "id": "tailer-dedupe-paraphrase",
       "question": "what does the database do with an event id it already has?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
       "needles": [
         "deduplicat"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
         "/Users/lattenero/Projects/agent-brain/docs/book/A2.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0001_init.sql"
       ]
@@ -248,13 +248,13 @@
       "type": "recall",
       "id": "jdk-casks-paraphrase",
       "question": "which brew casks install the JDKs?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
       "needles": [
         "corretto"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
         "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
-        "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
         "/Users/lattenero/Projects/agent-brain/gradle.properties"
       ]
     },
@@ -338,13 +338,13 @@
       "type": "recall",
       "id": "memory-dedup-paraphrase",
       "question": "what happens when I save something I already told it?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
       "needles": [
         "reinforc"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
-        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
         "/Users/lattenero/Projects/agent-brain/docs/book/C4.md",
         "/Users/lattenero/Projects/zcode-bot-kotlin/docs/runbook.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt"
@@ -354,14 +354,14 @@
       "type": "recall",
       "id": "dream-reconcile-paraphrase",
       "question": "what happens when a new fact contradicts an older one?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
       "needles": [
         "invalidat",
         "supersede"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0006_memory_invalidation.sql",
-        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt"
       ]
     },
@@ -482,25 +482,25 @@
       "type": "recall",
       "id": "giants-repetition-pattern",
       "question": "what to do when the model repeats the same sentence until it fills the cap",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "quarantine"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md"
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt"
       ]
     },
     {
       "type": "recall",
       "id": "queue-attempts-mechanics",
       "question": "how does the queue decide which turns are pending and how many times they are retried",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
       "needles": [
         "attempt",
         "pending"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
+        "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
         "/Users/lattenero/Projects/agent-brain/docs/book/G-answers.md"
       ]
     }
