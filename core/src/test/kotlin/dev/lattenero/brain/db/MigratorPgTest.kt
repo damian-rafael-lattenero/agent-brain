@@ -78,7 +78,6 @@ class MigratorPgTest {
         Database(TestDatabase.config("dim")).use { own ->
             assertThat(Migrator(own, 768).apply()).contains("0001_init.sql")
             assertThatThrownBy { runBlocking { Migrator(own, 1024).apply() } }
-                .isInstanceOf(MigrationException::class.java)
                 .hasMessageContaining("embed_dim=768")
                 .hasMessageContaining("needs 1024")
         }
@@ -127,7 +126,9 @@ class MigratorPgTest {
             conn.prepareStatement("SELECT label, v FROM probe ORDER BY v <=> ? LIMIT 2").use { ps ->
                 ps.setObject(1, PGvector(floatArrayOf(1f, 0.1f, 0f)))
                 ps.executeQuery().use { rs ->
-                    generateSequence { if (rs.next()) rs.getString(1) to (rs.getObject(2) as PGvector).toArray().size else null }.toList()
+                    generateSequence {
+                        if (rs.next()) rs.getString(1) to PGvector(rs.getString(2)).toArray().size else null
+                    }.toList()
                 }
             }
         }

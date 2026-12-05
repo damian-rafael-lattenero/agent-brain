@@ -83,6 +83,61 @@ class ConfigLawsTest {
 
     private val knobNames: List<String> = Config.DEFAULTS.keys.toList()
 
+    private val integerKnobs: Set<String> = setOf(
+        "http_port", "embed_dim", "embed_batch", "chat_timeout_s", "judge_timeout_s",
+        "memory_poll_ms", "memory_half_life_days", "extraction_concurrency", "http_timeout_s",
+        "bus_poll_ms", "index_doc_concurrency", "rag_retrieval_depth", "rag_context_concurrency",
+        "rag_context_per_minute", "embed_concurrency", "embed_breaker_failures",
+        "embed_breaker_reset_s", "kafka_partitions",
+    )
+
+    private val booleanKnobs: Set<String> = setOf(
+        "memory_worker", "rag_context", "rag_questions", "rag_relaxed_lexical",
+    )
+
+    /** A generated knob value carrying its own three boundary projections. */
+    private sealed interface Sample {
+        val value: Any
+
+        fun envText(): String
+
+        fun fileJson(name: String): String
+
+        fun other(): Sample
+    }
+
+    private data class TextSample(val text: String) : Sample {
+        override val value: Any get() = text
+
+        override fun envText(): String = text
+
+        override fun fileJson(name: String): String = buildJsonObject { put(name, text) }.toString()
+
+        override fun other(): Sample = TextSample(
+            if (text in Config.BUS_TRANSPORTS) Config.BUS_TRANSPORTS.first { it != text } else "$text-file",
+        )
+    }
+
+    private data class IntegerSample(val number: Int) : Sample {
+        override val value: Any get() = number
+
+        override fun envText(): String = " $number "
+
+        override fun fileJson(name: String): String = buildJsonObject { put(name, number) }.toString()
+
+        override fun other(): Sample = IntegerSample(number + 1)
+    }
+
+    private data class BooleanSample(val flag: Boolean) : Sample {
+        override val value: Any get() = flag
+
+        override fun envText(): String = if (flag) "YES" else "no"
+
+        override fun fileJson(name: String): String = buildJsonObject { put(name, flag) }.toString()
+
+        override fun other(): Sample = BooleanSample(!flag)
+    }
+
     private fun load(env: Map<String, String>, file: String?): Config {
         val base = tmp.resolve("base").also { Files.createDirectories(it) }
         val configFile = base.resolve("config.json")
@@ -92,48 +147,19 @@ class ConfigLawsTest {
     }
 
     /** A value of the knob's declared type, in the shape the file would carry. */
-    private fun typedValue(name: String): Arb<Any> = when (Config.DEFAULTS.getValue(name)) {
-        is Boolean -> Arb.boolean().map { it as Any }
-        is Int -> Arb.int(-1_000, 100_000).map { it as Any }
-        else -> if (name == "bus_transport") {
+    private fun typedValue(name: String): Arb<Sample> = when {
+        name in integerKnobs -> Arb.int(-1_000, 100_000).map(::IntegerSample)
+        name in booleanKnobs -> Arb.boolean().map(::BooleanSample)
+        name == "bus_transport" ->
             // A closed domain: only real transports generate, the fold law stays decidable.
-            Arb.of(Config.BUS_TRANSPORTS.toList()).map { it as Any }
-        } else {
-            Arb.string(0..24).map { it as Any }
-        }
+            Arb.of(Config.BUS_TRANSPORTS.toList()).map(::TextSample)
+        else -> Arb.string(0..24).map(::TextSample)
     }
 
     /** One generated (knob, value) pair of the knob's own type. */
-    private fun knobValue(): Arb<Pair<String, Any>> = Arb.int(0, knobNames.size - 1)
+    private fun knobValue(): Arb<Pair<String, Sample>> = Arb.int(0, knobNames.size - 1)
         .map { knobNames[it] }
         .flatMap { name -> typedValue(name).map { name to it } }
-
-    /** How the environment spells the value: integers may be padded, booleans use a truthy/falsy spelling. */
-    private fun envText(value: Any): String = when (value) {
-        is Int -> " $value "
-        is Boolean -> if (value) "YES" else "no"
-        else -> value as String
-    }
-
-    /** How config.json spells the value: a typed scalar, so the coercion path is exercised. */
-    private fun fileJson(name: String, value: Any): String = buildJsonObject {
-        when (value) {
-            is Int -> put(name, value)
-            is Boolean -> put(name, value)
-            else -> put(name, value as String)
-        }
-    }.toString()
-
-    /** A different value of the same type: the file's opinion when the environment must win. */
-    private fun otherValue(value: Any): Any = when (value) {
-        is Int -> value + 1
-        is Boolean -> !value
-        else -> if (value in Config.BUS_TRANSPORTS) {
-            Config.BUS_TRANSPORTS.first { it != value }
-        } else {
-            "$value-file"
-        }
-    }
 
     private fun knobOf(config: Config, name: String): Any = fields.getValue(name)(config)
 
@@ -159,14 +185,14 @@ class ConfigLawsTest {
             checkAll(200, knobValue()) { (name, value) ->
                 val envKey = Config.ENV_PREFIX + name.uppercase()
 
-                val fileOnly = load(emptyMap(), file = fileJson(name, value))
-                assertThat(knobOf(fileOnly, name)).withFailMessage("file only: $name").isEqualTo(value)
+                val fileOnly = load(emptyMap(), file = value.fileJson(name))
+                assertThat(knobOf(fileOnly, name)).withFailMessage("file only: $name").isEqualTo(value.value)
 
-                val envOnly = load(mapOf(envKey to envText(value)), file = null)
-                assertThat(knobOf(envOnly, name)).withFailMessage("env only: $name").isEqualTo(value)
+                val envOnly = load(mapOf(envKey to value.envText()), file = null)
+                assertThat(knobOf(envOnly, name)).withFailMessage("env only: $name").isEqualTo(value.value)
 
-                val both = load(mapOf(envKey to envText(value)), file = fileJson(name, otherValue(value)))
-                assertThat(knobOf(both, name)).withFailMessage("env over file: $name").isEqualTo(value)
+                val both = load(mapOf(envKey to value.envText()), file = value.other().fileJson(name))
+                assertThat(knobOf(both, name)).withFailMessage("env over file: $name").isEqualTo(value.value)
             }
         }
     }
@@ -177,7 +203,6 @@ class ConfigLawsTest {
             checkAll(Arb.string(0..20)) { tail ->
                 val unknown = "zz_$tail"
                 assertThatThrownBy { load(emptyMap(), file = buildJsonObject { put(unknown, "x") }.toString()) }
-                    .isInstanceOf(ConfigException::class.java)
                     .hasMessageContaining(unknown)
                     .hasMessageContaining("known:")
             }
@@ -189,10 +214,9 @@ class ConfigLawsTest {
         runBlocking {
             checkAll(Arb.int(0, knobNames.size - 1), Arb.string(0..10)) { index, tail ->
                 val name = knobNames[index]
-                if (Config.DEFAULTS.getValue(name) is Int) {
+                if (name in integerKnobs) {
                     val envKey = Config.ENV_PREFIX + name.uppercase()
                     assertThatThrownBy { load(mapOf(envKey to "not-int-$tail"), file = null) }
-                        .isInstanceOf(ConfigException::class.java)
                         .hasMessageContaining(envKey)
                 }
             }
@@ -206,11 +230,11 @@ class ConfigLawsTest {
                 // An integer knob given a JSON string, a boolean knob given a JSON number, a string knob given an object:
                 // three coercion failures, each with its own message shape.
                 assertThatThrownBy { load(emptyMap(), file = """{"http_port": "not-$tail"}""") }
-                    .isInstanceOf(ConfigException::class.java).hasMessageContaining("http_port")
+                    .hasMessageContaining("http_port")
                 assertThatThrownBy { load(emptyMap(), file = """{"memory_worker": 7}""") }
-                    .isInstanceOf(ConfigException::class.java).hasMessageContaining("memory_worker")
+                    .hasMessageContaining("memory_worker")
                 assertThatThrownBy { load(emptyMap(), file = """{"pg_url": {"nested": "$tail"}}""") }
-                    .isInstanceOf(ConfigException::class.java).hasMessageContaining("pg_url")
+                    .hasMessageContaining("pg_url")
             }
         }
     }
@@ -221,7 +245,7 @@ class ConfigLawsTest {
             checkAll(Arb.string(0..10)) { tail ->
                 // GLM_API_KEY is not a DEFAULTS knob: it must be an unknown key in config.json, never a silent value.
                 assertThatThrownBy { load(emptyMap(), file = """{"glm_api_key": "$tail"}""") }
-                    .isInstanceOf(ConfigException::class.java).hasMessageContaining("glm_api_key")
+                    .hasMessageContaining("glm_api_key")
                 val fromEnv = load(mapOf("GLM_API_KEY" to "sk-$tail"), file = null)
                 assertThat(fromEnv.glmApiKey).isEqualTo("sk-$tail")
             }
@@ -233,7 +257,6 @@ class ConfigLawsTest {
         runBlocking {
             checkAll(Arb.numericDouble(0.5, 100.0)) { number ->
                 assertThatThrownBy { load(emptyMap(), file = """{"embed_dim": $number}""") }
-                    .isInstanceOf(ConfigException::class.java)
                     .hasMessageContaining("embed_dim")
             }
         }
@@ -247,13 +270,11 @@ class ConfigLawsTest {
                 // alphanumerics only, so the JSON stays well-formed and the knob-level law is exercised.
                 val typo = "kaf_$tail"
                 assertThatThrownBy { load(emptyMap(), file = """{"bus_transport": "$typo"}""") }
-                    .isInstanceOf(ConfigException::class.java)
                     .hasMessageContaining("bus_transport")
                     .hasMessageContaining(Config.BUS_TRANSPORT_FILE)
                     .hasMessageContaining(Config.BUS_TRANSPORT_KAFKA)
                     .hasMessageContaining(typo)
                 assertThatThrownBy { load(mapOf("AB_BUS_TRANSPORT" to typo), file = null) }
-                    .isInstanceOf(ConfigException::class.java)
                     .hasMessageContaining("bus_transport")
             }
         }

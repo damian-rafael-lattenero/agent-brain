@@ -20,7 +20,6 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.abs
@@ -154,14 +153,14 @@ class MemorySearchEquivalenceIT {
                     conn.createStatement().use { st ->
                         st.executeQuery("SELECT id, salience, created_at FROM memories").use { rs ->
                             generateSequence {
-                                if (!rs.next()) null else rs.getLong(1) to (rs.getDouble(2) to (rs.getObject(3) as Timestamp).toInstant())
+                                if (!rs.next()) null else rs.getLong(1) to (rs.getDouble(2) to rs.getTimestamp(3).toInstant())
                             }.toMap()
                         }
                     }
                 }
                 val pgNow: Instant = query { conn ->
                     conn.createStatement().use { st ->
-                        st.executeQuery("SELECT now()").use { rs -> rs.next(); (rs.getObject(1) as Timestamp).toInstant() }
+                        st.executeQuery("SELECT now()").use { rs -> rs.next(); rs.getTimestamp(1).toInstant() }
                     }
                 }
                 val vecRanks = query { conn -> vecLeg(conn, vector, model, candidates, halfLifeDays) }
@@ -301,8 +300,8 @@ class MemorySearchEquivalenceIT {
                         if (!rs.next()) null else Row(
                             rs.getLong(1),
                             rs.getDouble(2),
-                            (rs.getObject(3) as Timestamp?)?.toInstant(),
-                            (rs.getObject(4) as Timestamp).toInstant(),
+                            rs.getTimestamp(3)?.toInstant(),
+                            rs.getTimestamp(4).toInstant(),
                         )
                     }.toList()
                 }
@@ -310,7 +309,7 @@ class MemorySearchEquivalenceIT {
         }
         val pgNow: Instant = query { conn ->
             conn.createStatement().use { st ->
-                st.executeQuery("SELECT now()").use { rs -> rs.next(); (rs.getObject(1) as Timestamp).toInstant() }
+                st.executeQuery("SELECT now()").use { rs -> rs.next(); rs.getTimestamp(1).toInstant() }
             }
         }
         val expected = rows.groupBy { row ->

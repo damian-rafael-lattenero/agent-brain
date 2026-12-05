@@ -8,6 +8,7 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import kap.evalGraph
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -23,6 +24,7 @@ import java.security.MessageDigest
 class PgBusIngestIT {
     private lateinit var config: Config
     private lateinit var db: Database
+    private val json = Json { ignoreUnknownKeys = true }
 
     @BeforeAll
     fun up() {
@@ -37,11 +39,15 @@ class PgBusIngestIT {
         if (::db.isInitialized) db.close()
     }
 
-    private fun fixtureLines(): List<String> =
-        javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.bufferedReader().readLines().filter { it.isNotBlank() }
+    private fun fixtureLines(): List<String> {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+            "missing bus fixture"
+        }
+        return stream.bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
+    }
 
     private fun fixtureEvents(): List<BusEvent> =
-        fixtureLines().map { (BusEvents.parse(it) as BusEvents.Parsed.Ok).event }
+        fixtureLines().map { json.decodeFromString<BusEvent>(it) }
 
     @Test
     fun `a batch is inserted once and a repeat of it is counted as duplicates`() = runBlocking<Unit> {

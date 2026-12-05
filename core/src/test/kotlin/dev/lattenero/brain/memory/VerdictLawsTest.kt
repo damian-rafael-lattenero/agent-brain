@@ -78,7 +78,7 @@ class VerdictLawsTest {
         val chat = FakeChatProvider { _, _ -> throw IllegalStateException("ollama is down") }
         val judge = VerdictJudge(chat, 5.seconds)
         val attempt = judge.judge("old claim", "new claim")
-        assertThat(attempt).isInstanceOf(VerdictAttempt.Skipped::class.java)
+        assertThat(attempt).isEqualTo(VerdictAttempt.Skipped("IllegalStateException: ollama is down"))
     }
 
     /** LAW 6 — a hanging chat times out into a Skipped within the judge's own budget. */
@@ -101,7 +101,7 @@ class VerdictLawsTest {
         }
         val judge = VerdictJudge(slow, 50.milliseconds)
         val attempt = judge.judge("old claim", "new claim")
-        assertThat(attempt).isInstanceOf(VerdictAttempt.Skipped::class.java)
+        assertThat(attempt).isEqualTo(VerdictAttempt.Skipped("verdict call timed out after 50ms"))
     }
 
     /** LAW 7 — the judge's ONE message carries old first, new second: order is meaning. */

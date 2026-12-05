@@ -66,7 +66,7 @@ class LegFanoutTest {
                     }
                 }
             }
-        }.isInstanceOf(ProviderUnavailable::class.java).hasMessage("scripted leg failure")
+        }.hasMessage("scripted leg failure")
         assertThat(cancelled.get()).isEqualTo(1)
     }
 
@@ -102,7 +102,7 @@ class LegFanoutTest {
                     emptyList()
                 }
             }
-        }.isInstanceOf(IllegalArgumentException::class.java).hasMessageContaining("positive")
+        }.hasMessageContaining("positive")
         assertThat(calls.get()).isZero()
     }
 

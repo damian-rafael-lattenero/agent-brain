@@ -63,54 +63,95 @@ class AnswerServiceTest {
         val chat = FakeChatProvider { _, _ ->
             """{"answer":"Use Maybe / Option: absence is a value.","citations":[9,1,1]}"""
         }
-        val response = served(AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt)))
+        val attempt = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
 
-        val grounded = response.outcome as AnswerOutcome.Grounded
-        assertThat(grounded.answer).contains("Maybe / Option")
-        assertThat(grounded.citations).containsExactlyElementsOf(evidence.citations)
-        assertThat(response.chatModel).isEqualTo("fake-chat")
+        val expected = AnswerAttempt.Served(
+            evidence,
+            AnswerEvidence.Grounded(
+                embedModel = evidence.embedModel,
+                chatModel = "fake-chat",
+                answer = "Use Maybe / Option: absence is a value.",
+                citations = evidence.citations,
+            ),
+        )
+        assertThat(attempt).isEqualTo(expected)
     }
 
     @Test
     fun `an abstention never carries citations`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> """{"answer":"unknown","citations":[1]}""" }
-        val attempt = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
+        val evidence = retrieval()
+        val attempt = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
 
-        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
-        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt).isEqualTo(
+            AnswerAttempt.Served(
+                evidence,
+                AnswerEvidence.InsufficientEvidence(
+                    embedModel = evidence.embedModel,
+                    chatModel = "fake-chat",
+                    answer = AnswerService.INSUFFICIENT_ANSWER,
+                ),
+            ),
+        )
     }
 
     @Test
     fun `an answer without a valid citation is insufficient evidence`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> """{"answer":"Maybe","citations":[9]}""" }
-        val attempt = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
+        val evidence = retrieval()
+        val attempt = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
 
-        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
-        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt).isEqualTo(
+            AnswerAttempt.Served(
+                evidence,
+                AnswerEvidence.InsufficientEvidence(
+                    embedModel = evidence.embedModel,
+                    chatModel = "fake-chat",
+                    answer = AnswerService.INSUFFICIENT_ANSWER,
+                ),
+            ),
+        )
     }
 
     @Test
     fun `empty retrieval abstains without a model call`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> error("the model must not be called") }
-        val service = AnswerService(retrieve = { retrieval(hits = emptyList()) }, chat = chat)
+        val evidence = retrieval(hits = emptyList())
+        val service = AnswerService(retrieve = { evidence }, chat = chat)
 
         val attempt = service.answer(AnswerRequest("an unrelated question"))
 
-        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
-        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt).isEqualTo(
+            AnswerAttempt.Served(
+                evidence,
+                AnswerEvidence.InsufficientEvidence(
+                    embedModel = evidence.embedModel,
+                    chatModel = "fake-chat",
+                    answer = AnswerService.INSUFFICIENT_ANSWER,
+                ),
+            ),
+        )
         assertThat(chat.calls).isEmpty()
     }
 
     @Test
     fun `malformed model output is an edge failure with its retrieval evidence`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> "Maybe, without the JSON contract" }
-        val service = AnswerService(retrieve = { retrieval() }, chat = chat)
+        val evidence = retrieval()
+        val service = AnswerService(retrieve = { evidence }, chat = chat)
 
         val attempt = service.answer(AnswerRequest(maybePrompt))
 
-        val failed = attempt as AnswerAttempt.Failed
-        assertThat(failed.evidence.failure).contains("did not return JSON")
-        assertThat(failed.retrieval.hits).isNotEmpty()
+        assertThat(attempt).isEqualTo(
+            AnswerAttempt.Failed(
+                evidence,
+                AnswerEvidence.InvalidModelOutput(
+                    embedModel = evidence.embedModel,
+                    chatModel = "fake-chat",
+                    failure = "the answer model did not return JSON {answer, citations:[int]}",
+                ),
+            ),
+        )
     }
 
     @Test
@@ -119,21 +160,30 @@ class AnswerServiceTest {
             val evidence = retrieval()
             val encoded = numbers.joinToString(",")
             val chat = FakeChatProvider { _, _ -> """{"answer":"Maybe","citations":[$encoded]}""" }
-            val response = served(AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt)))
+            val attempt = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
             val validNumbers = numbers.filter { it in 1..evidence.hits.size }
 
-            if (validNumbers.isEmpty()) {
-                assertThat(response.outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+            val expected = if (validNumbers.isEmpty()) {
+                AnswerAttempt.Served(
+                    evidence,
+                    AnswerEvidence.InsufficientEvidence(
+                        embedModel = evidence.embedModel,
+                        chatModel = "fake-chat",
+                        answer = AnswerService.INSUFFICIENT_ANSWER,
+                    ),
+                )
             } else {
-                val grounded = response.outcome as AnswerOutcome.Grounded
-                assertThat(grounded.citations).isEqualTo(grounded.citations.distinct())
-                assertThat(grounded.citations).allMatch { it in evidence.citations }
+                AnswerAttempt.Served(
+                    evidence,
+                    AnswerEvidence.Grounded(
+                        embedModel = evidence.embedModel,
+                        chatModel = "fake-chat",
+                        answer = "Maybe",
+                        citations = validNumbers.distinct().sorted().mapNotNull { evidence.citations.getOrNull(it - 1) },
+                    ),
+                )
             }
+            assertThat(attempt).isEqualTo(expected)
         }
-    }
-
-    private fun served(attempt: AnswerAttempt): AnswerResponse {
-        assertThat(attempt).isInstanceOf(AnswerAttempt.Served::class.java)
-        return (attempt as AnswerAttempt.Served).response()
     }
 }

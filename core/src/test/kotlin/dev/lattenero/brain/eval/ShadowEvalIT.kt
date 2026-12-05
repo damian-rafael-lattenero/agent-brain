@@ -131,10 +131,10 @@ class ShadowEvalIT {
     fun `verdict parse laws - score range, reason, unparsable`() {
         assertThat(ShadowEval.ShadowVerdict.parse("""{"score":5,"reason":"ok"}""").score).isEqualTo(5)
         assertThatThrownBy { ShadowEval.ShadowVerdict.parse("""{"score":9,"reason":"x"}""") }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("score 9 outside 1..5")
         assertThatThrownBy { ShadowEval.ShadowVerdict.parse("""{"reason":"no score"}""") }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("missing 'score'")
         assertThatThrownBy { ShadowEval.ShadowVerdict.parse("rambled") }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("not a JsonObject")
     }
 }

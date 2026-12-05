@@ -36,8 +36,8 @@ class CorrectionExtractorTest {
         val chat = FakeChatProvider { _, _ -> throw AssertionError("the blank gate must not reach the model") }
         for (blank in listOf("", "   ", "\n\t\n")) {
             val outcome = extractor(chat).extract(blank).evalGraph()
-            assertThat(outcome.isLeft()).withFailMessage("blank '$blank' must be Invalid").isTrue
-            assertThat((outcome as Either.Left).value.reason).contains("blank correction text")
+            val reason = outcome.fold({ it.reason }, { "unexpected right for blank '$blank': $it" })
+            assertThat(reason).withFailMessage("blank '$blank' must be Invalid").contains("blank correction text")
         }
         assertThat(chat.calls).isEmpty()
     }
@@ -50,8 +50,7 @@ class CorrectionExtractorTest {
         val outcome = extractor(chat).extract("no spanish in the code").evalGraph()
         assertThat(chat.calls).hasSize(1)
         assertThat(chat.calls.single().second).contains("no spanish in the code")
-        assertThat((outcome as Either.Right).value)
-            .isEqualTo("Always write code comments in English.")
+        assertThat(outcome.getOrNull()).isEqualTo("Always write code comments in English.")
     }
 
     @Test
@@ -59,7 +58,7 @@ class CorrectionExtractorTest {
         val rambling = "Always commit before pushing. You should also run the tests. And ask before rewriting. " +
             "The reason is that the owner wants checkpoints and small verifiable units of work."
         val outcome = CorrectionExtractor.parse(ChatResult(rambling))
-        assertThat((outcome as Either.Right).value).isEqualTo("Always commit before pushing.")
+        assertThat(outcome.getOrNull()).isEqualTo("Always commit before pushing.")
     }
 
     @Test
@@ -67,31 +66,31 @@ class CorrectionExtractorTest {
         val outcome = CorrectionExtractor.parse(
             ChatResult("""{"rule": "Commit often. Push together with the commit. Never force."}"""),
         )
-        assertThat((outcome as Either.Right).value).isEqualTo("Commit often.")
+        assertThat(outcome.getOrNull()).isEqualTo("Commit often.")
     }
 
     @Test
     fun `JSON garbage without a sentence is Invalid with the raw kept as evidence`() {
         for (garbage in listOf("""{"count": 42}""", """[1, 2, 3]""", """{"rule": 7}""", "{ this is not json")) {
             val outcome = CorrectionExtractor.parse(ChatResult(garbage))
-            assertThat(outcome).withFailMessage(garbage).isInstanceOf(Either.Left::class.java)
-            assertThat((outcome as Either.Left).value.reason).contains("JSON garbage")
-            assertThat(outcome.value.raw).isEqualTo(garbage)
+            val invalid = outcome.fold({ it }, { error("expected Invalid for '$garbage', got $it") })
+            assertThat(invalid.reason).contains("JSON garbage")
+            assertThat(invalid.raw).isEqualTo(garbage)
         }
     }
 
     @Test
     fun `a blank answer is Invalid with the reason`() {
         val outcome = CorrectionExtractor.parse(ChatResult("   \n  "))
-        assertThat(outcome).isInstanceOf(Either.Left::class.java)
-        assertThat((outcome as Either.Left).value.reason).contains("blank answer")
+        val reason = outcome.fold({ it.reason }, { "unexpected right: $it" })
+        assertThat(reason).contains("blank answer")
     }
 
     @Test
     fun `the candidate is capped at the memory item cap`() {
         val long = "x".repeat(CorrectionExtractor.MAX_CANDIDATE_CHARS + 500)
         val outcome = CorrectionExtractor.parse(ChatResult(long))
-        assertThat((outcome as Either.Right).value).hasSize(CorrectionExtractor.MAX_CANDIDATE_CHARS)
+        assertThat(outcome.getOrNull()).hasSize(CorrectionExtractor.MAX_CANDIDATE_CHARS)
     }
 
     /** LAW - totality: ANY judge string lands in exactly one bin, never throws. */
@@ -99,7 +98,7 @@ class CorrectionExtractorTest {
     fun `law - the parse is total over any judge string`() = runTest {
         checkAll(Arb.string(0..400)) { raw ->
             val outcome: Either<ExtractionInvalid, String> = CorrectionExtractor.parse(ChatResult(raw))
-            assertThat(outcome.isLeft() || (outcome is Either.Right && outcome.value.isNotBlank())).isTrue
+            assertThat(outcome.fold({ true }, { it.isNotBlank() })).isTrue
         }
     }
 }

@@ -14,27 +14,31 @@ import org.junit.jupiter.api.Test
  * any other exception is a bug, not a bad request.
  */
 class RunOrBadRequestTest {
+    // Production's runOrBadRequest accepts its typed-failure contract as a Class token. Direct
+    // unit tests of that edge must supply it; this is not test-side dispatch.
+    private val badRequestType = IllegalArgumentException::class.java
+
     @Test
     fun `a cancellation propagates and never answers a 400`() {
         assertThatThrownBy {
             runBlocking {
                 runOrBadRequest(
-                    IllegalArgumentException::class.java,
+                    badRequestType,
                     "bad request",
                     badRequest = { fail<Unit>("a cancelled route must not answer a 400: $it") },
                 ) { throw CancellationException("client gone") }
             }
-        }.isInstanceOf(CancellationException::class.java)
+        }.hasMessage("client gone")
     }
 
     @Test
     fun `the typed failure answers the 400 with its message, the hint as fallback`() {
         runBlocking {
             val answered = mutableListOf<String>()
-            runOrBadRequest(IllegalArgumentException::class.java, "bad globs", badRequest = { answered += it }) {
+            runOrBadRequest(badRequestType, "bad globs", badRequest = { answered += it }) {
                 throw IllegalArgumentException("glob must exist")
             }
-            runOrBadRequest(IllegalArgumentException::class.java, "bad globs", badRequest = { answered += it }) {
+            runOrBadRequest(badRequestType, "bad globs", badRequest = { answered += it }) {
                 throw IllegalArgumentException()
             }
             assertThat(answered).containsExactly("glob must exist", "bad globs")
@@ -46,19 +50,19 @@ class RunOrBadRequestTest {
         assertThatThrownBy {
             runBlocking {
                 runOrBadRequest(
-                    IllegalArgumentException::class.java,
+                    badRequestType,
                     "bad request",
                     badRequest = { fail<Unit>("must not answer a 400: $it") },
                 ) { throw IllegalStateException("a bug") }
             }
-        }.isInstanceOf(IllegalStateException::class.java)
+        }.hasMessage("a bug")
     }
 
     @Test
     fun `a handler that runs is untouched`() {
         runBlocking {
             var ran = false
-            runOrBadRequest(IllegalArgumentException::class.java, "bad request", badRequest = { fail<Unit>(it) }) {
+            runOrBadRequest(badRequestType, "bad request", badRequest = { fail<Unit>(it) }) {
                 ran = true
             }
             assertThat(ran).isTrue()

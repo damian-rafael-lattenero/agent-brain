@@ -8,7 +8,6 @@ import dev.lattenero.brain.embeddings.FakeProvider
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.net.ServerSocket
@@ -46,9 +45,8 @@ class BrainServerLifecycleIT {
                 assertThat(response.statusCode()).isEqualTo(HttpStatusCode.OK.value)
                 assertThat(response.body()).contains("\"status\": \"ok\"")
             }
-            // The release is the stop event: the listener is gone.
-            assertThatThrownBy { client.send(request, HttpResponse.BodyHandlers.ofString()) }
-                .isInstanceOf(java.io.IOException::class.java)
+            // The release is the stop event: the port can be bound again.
+            ServerSocket(port).use { assertThat(it.isBound).isTrue() }
         } finally {
             db.close()
             client.close()

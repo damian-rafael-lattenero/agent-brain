@@ -38,13 +38,15 @@ class DocumentCardIT {
     @Test
     fun `a matching card returns the nearest evidence chunk with its document rank`() = runBlocking<Unit> {
         val content = "A document whose chunks use unrelated vocabulary."
-        val docId = (store.upsertDocument(
+        val inserted = store.upsertDocument(
             "test",
             "/corpus/card.md",
             "card.md",
             content,
             Corpus.sha256(content),
-        ) as RagStore.Upsert.Changed).docId
+        )
+        val docId = db.documentId("/corpus/card.md")
+        assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(docId, inserted = true))
         val query = basis(0)
         val nearest = basis(0)
         nearest[1] = 1.0f
@@ -75,13 +77,15 @@ class DocumentCardIT {
     @Test
     fun `candidate search fuses only the top document card`() = runBlocking<Unit> {
         val content = "A second document that must not contribute more than one card vote."
-        val docId = (store.upsertDocument(
+        val inserted = store.upsertDocument(
             "test",
             "/corpus/second-card.md",
             "second-card.md",
             content,
             Corpus.sha256(content),
-        ) as RagStore.Upsert.Changed).docId
+        )
+        val docId = db.documentId("/corpus/second-card.md")
+        assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(docId, inserted = true))
         store.replaceChunks(
             docId,
             MODEL,

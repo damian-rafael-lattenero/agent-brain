@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.sql.DriverManager
-import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
 
@@ -83,7 +82,7 @@ class MemoryRankingEvidenceIT {
                 val vecRanks = leg(conn, "SELECT id FROM memories WHERE embed_model = ? ORDER BY embedding <=> ?::vector, id LIMIT ?", embedModel, vector, candidates)
                 val ftsRanks = ftsLeg(conn, queryString, embedModel, candidates)
                 val pgNow: Instant = conn.createStatement().use { st ->
-                    st.executeQuery("SELECT now()").use { rs -> rs.next(); (rs.getObject(1) as Timestamp).toInstant() }
+                    st.executeQuery("SELECT now()").use { rs -> rs.next(); rs.getTimestamp(1).toInstant() }
                 }
 
                 data class Row(val id: Long, val kind: String, val content: String, val salience: Double, val createdAt: Instant, val rrf: Double) {
@@ -107,7 +106,7 @@ class MemoryRankingEvidenceIT {
                                     kind = rs.getString(2),
                                     content = rs.getString(3),
                                     salience = rs.getDouble(4),
-                                    createdAt = (rs.getObject(5) as Timestamp).toInstant(),
+                                    createdAt = rs.getTimestamp(5).toInstant(),
                                     rrf = Rrf.score(listOfNotNull(vecRanks[id], ftsRanks[id])),
                                 )
                             }

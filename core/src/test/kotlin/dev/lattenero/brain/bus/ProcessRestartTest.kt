@@ -1,6 +1,5 @@
 package dev.lattenero.brain.bus
 
-import kap.ProcessExhaustedException
 import kap.RestartPolicy
 import kap.evalGraph
 import kotlinx.coroutines.delay
@@ -89,7 +88,7 @@ class ProcessRestartTest {
 
         val failure = runCatching { handle.await() }.exceptionOrNull()
 
-        assertThat(failure).isInstanceOf(ProcessExhaustedException::class.java)
+        assertThat(failure).hasMessageContaining("exhausted its restart policy after 2 restarts")
         assertThat(handle.restarts.value).isEqualTo(2)
         // The handler never accepted the batch, so the persisted floor stayed at zero.
         assertThat(tailer.offset).isZero

@@ -11,16 +11,16 @@ import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 /**
@@ -87,19 +87,19 @@ class MemoryExtractorParseBinsLawsTest {
         .toList()
 
     private fun rawItems(parsed: JsonObject, key: String): List<String> =
-        (parsed[key] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()
+        parsed[key]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
 
     @Test
     fun `totality - any raw lands in exactly one bin, never an exception`() {
         runBlocking {
             checkAll(anyAnswer()) { raw ->
-                when (val outcome = MemoryExtractor.parseBins(raw)) {
-                    is ParseOutcome.Parsed -> assertThat(outcome.extraction.raw).isEqualTo(raw)
-                    is ParseOutcome.Invalid -> {
-                        assertThat(outcome.reason).isNotBlank
-                        assertThat(outcome.raw).isEqualTo(raw)
-                    }
-                }
+                val outcome = MemoryExtractor.parseBins(raw)
+                val parsed = runCatching { MemoryExtractor.parse(ChatResult(raw)) }
+                val expected = parsed.fold(
+                    { ParseOutcome.Parsed(it) },
+                    { ParseOutcome.Invalid(requireNotNull(it.message), raw) },
+                )
+                assertThat(outcome).isEqualTo(expected)
             }
         }
     }
@@ -108,9 +108,8 @@ class MemoryExtractorParseBinsLawsTest {
     fun `the caps hold - every kept item is in min-max, at most ten per kind, never duplicated`() {
         runBlocking {
             checkAll(rawAnswer()) { raw ->
-                val outcome = MemoryExtractor.parseBins(raw)
-                val extraction = (outcome as? ParseOutcome.Parsed)?.extraction
-                    ?: return@checkAll
+                val extraction = MemoryExtractor.parse(ChatResult(raw))
+                assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(ParseOutcome.Parsed(extraction))
                 for (kind in listOf(extraction.facts, extraction.decisions, extraction.preferences)) {
                     assertThat(kind.size).isLessThanOrEqualTo(MemoryExtractor.MAX_ITEMS_PER_KIND)
                     assertThat(kind).doesNotHaveDuplicates()
@@ -129,10 +128,9 @@ class MemoryExtractorParseBinsLawsTest {
     fun `the bins equal the spec - trim, drop short, clip long, dedupe, cap per kind, in order`() {
         runBlocking {
             checkAll(rawAnswer()) { raw ->
-                val outcome = MemoryExtractor.parseBins(raw)
-                val extraction = (outcome as? ParseOutcome.Parsed)?.extraction
-                    ?: return@checkAll
-                val parsed = Json.parseToJsonElement(raw) as JsonObject
+                val extraction = MemoryExtractor.parse(ChatResult(raw))
+                assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(ParseOutcome.Parsed(extraction))
+                val parsed = Json.parseToJsonElement(raw).jsonObject
                 assertThat(extraction.facts).containsExactlyElementsOf(expectedKind(rawItems(parsed, "facts")))
                 assertThat(extraction.decisions).containsExactlyElementsOf(expectedKind(rawItems(parsed, "decisions")))
                 assertThat(extraction.preferences).containsExactlyElementsOf(expectedKind(rawItems(parsed, "preferences")))
@@ -145,11 +143,13 @@ class MemoryExtractorParseBinsLawsTest {
         runBlocking {
             checkAll(Arb.int(301, 500)) { length ->
                 val raw = """{"facts": ["${"q".repeat(length)}"], "decisions": [], "preferences": [], "summary": ""}"""
-                val extraction = (MemoryExtractor.parseBins(raw) as ParseOutcome.Parsed).extraction
+                val extraction = MemoryExtractor.parse(ChatResult(raw))
+                assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(ParseOutcome.Parsed(extraction))
                 assertThat(extraction.facts).containsExactly("q".repeat(MemoryExtractor.MAX_ITEM_CHARS))
 
                 val rawShort = """{"facts": ["${"x".repeat(MemoryExtractor.MIN_ITEM_CHARS - 1)}"], "decisions": [], "preferences": [], "summary": ""}"""
-                val dropped = (MemoryExtractor.parseBins(rawShort) as ParseOutcome.Parsed).extraction
+                val dropped = MemoryExtractor.parse(ChatResult(rawShort))
+                assertThat(MemoryExtractor.parseBins(rawShort)).isEqualTo(ParseOutcome.Parsed(dropped))
                 assertThat(dropped.facts).isEmpty()
             }
         }
@@ -164,19 +164,25 @@ class MemoryExtractorParseBinsLawsTest {
         val atMax = "M".repeat(MemoryExtractor.MAX_ITEM_CHARS)
         val overMax = "O".repeat(MemoryExtractor.MAX_ITEM_CHARS + 1)
         val facts = rawWith(facts = listOf(atMin, underMin, atMax, overMax))
-        val extraction = (MemoryExtractor.parseBins(facts) as ParseOutcome.Parsed).extraction
+        val extraction = MemoryExtractor.parse(ChatResult(facts))
+        assertThat(MemoryExtractor.parseBins(facts)).isEqualTo(ParseOutcome.Parsed(extraction))
         assertThat(extraction.facts).containsExactly(atMin, atMax, overMax.take(MemoryExtractor.MAX_ITEM_CHARS))
         assertThat(extraction.facts.last().length).isEqualTo(MemoryExtractor.MAX_ITEM_CHARS)
 
         // A summary at exactly MAX is kept unchanged; at MAX+1 it is clipped to exactly MAX; blank stays empty.
         val summaryAtMax = "S".repeat(MemoryExtractor.MAX_SUMMARY_CHARS)
         val summaryOver = "T".repeat(MemoryExtractor.MAX_SUMMARY_CHARS + 1)
-        assertThat((MemoryExtractor.parseBins(rawWith(summary = summaryAtMax)) as ParseOutcome.Parsed).extraction.summary)
-            .isEqualTo(summaryAtMax)
-        assertThat((MemoryExtractor.parseBins(rawWith(summary = summaryOver)) as ParseOutcome.Parsed).extraction.summary)
+        val rawAtMax = rawWith(summary = summaryAtMax)
+        assertThat(MemoryExtractor.parse(ChatResult(rawAtMax)).summary).isEqualTo(summaryAtMax)
+        assertThat(MemoryExtractor.parseBins(rawAtMax)).isEqualTo(ParseOutcome.Parsed(MemoryExtractor.parse(ChatResult(rawAtMax))))
+        val rawOver = rawWith(summary = summaryOver)
+        assertThat(MemoryExtractor.parse(ChatResult(rawOver)).summary)
             .isEqualTo(summaryOver.take(MemoryExtractor.MAX_SUMMARY_CHARS))
-        assertThat((MemoryExtractor.parseBins(rawWith(summary = "   ")) as ParseOutcome.Parsed).extraction.summary)
-            .isEmpty()
+        assertThat(MemoryExtractor.parseBins(rawOver)).isEqualTo(ParseOutcome.Parsed(MemoryExtractor.parse(ChatResult(rawOver))))
+        val rawBlankSummary = rawWith(summary = "   ")
+        assertThat(MemoryExtractor.parse(ChatResult(rawBlankSummary)).summary).isEmpty()
+        assertThat(MemoryExtractor.parseBins(rawBlankSummary))
+            .isEqualTo(ParseOutcome.Parsed(MemoryExtractor.parse(ChatResult(rawBlankSummary))))
     }
 
     private fun rawWith(facts: List<String> = emptyList(), summary: String = ""): String =
@@ -191,21 +197,13 @@ class MemoryExtractorParseBinsLawsTest {
     fun `parse is the throwing twin of parseBins - same extraction or the same bin as the exception`() {
         runBlocking {
             checkAll(anyAnswer()) { raw ->
-                when (val outcome = MemoryExtractor.parseBins(raw)) {
-                    is ParseOutcome.Parsed -> {
-                        val extraction = MemoryExtractor.parse(ChatResult(raw))
-                        assertThat(extraction.facts).isEqualTo(outcome.extraction.facts)
-                        assertThat(extraction.decisions).isEqualTo(outcome.extraction.decisions)
-                        assertThat(extraction.preferences).isEqualTo(outcome.extraction.preferences)
-                        assertThat(extraction.summary).isEqualTo(outcome.extraction.summary)
-                    }
-                    is ParseOutcome.Invalid -> {
-                        assertThatThrownBy { MemoryExtractor.parse(ChatResult(raw)) }
-                            .isInstanceOf(ExtractionInvalid::class.java)
-                            .hasMessage(outcome.reason)
-                            .extracting("raw").isEqualTo(outcome.raw)
-                    }
-                }
+                val outcome = MemoryExtractor.parseBins(raw)
+                val parsed = runCatching { MemoryExtractor.parse(ChatResult(raw)) }
+                val expected = parsed.fold(
+                    { ParseOutcome.Parsed(it) },
+                    { ParseOutcome.Invalid(requireNotNull(it.message), raw) },
+                )
+                assertThat(outcome).isEqualTo(expected)
             }
         }
     }
@@ -228,39 +226,51 @@ class MemoryExtractorParseBinsLawsTest {
     fun `template echoes quarantine the whole extraction - one echo means a degenerate answer`() {
         for (echo in incidentEchoes) {
             for (kind in listOf("decisions", "preferences", "summary")) {
-                val outcome = MemoryExtractor.parseBins(answerWith(echo, kind))
-                assertThat(outcome).isInstanceOf(ParseOutcome.Invalid::class.java)
-                assertThat((outcome as ParseOutcome.Invalid).reason).contains("template-echo")
+                val raw = answerWith(echo, kind)
+                val outcome = MemoryExtractor.parseBins(raw)
+                assertThat(outcome.toString()).contains("template-echo")
+                assertThat(outcome).isEqualTo(
+                    ParseOutcome.Invalid(
+                        "template-echo: the model echoed the prompt's own fields: \"$echo\"",
+                        raw,
+                    ),
+                )
             }
         }
     }
 
     @Test
     fun `an echoed fact quarantines too - the echo check covers every kind`() {
-        val outcome = MemoryExtractor.parseBins(
-            buildJsonObject {
-                putJsonArray("facts") { add(JsonPrimitive("A one-sentence summary of the turn.")) }
-                putJsonArray("decisions") { }
-                putJsonArray("preferences") { }
-                put("summary", "")
-            }.toString(),
+        val raw = buildJsonObject {
+            putJsonArray("facts") { add(JsonPrimitive("A one-sentence summary of the turn.")) }
+            putJsonArray("decisions") { }
+            putJsonArray("preferences") { }
+            put("summary", "")
+        }.toString()
+        assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(
+            ParseOutcome.Invalid(
+                "template-echo: the model echoed the prompt's own fields: \"A one-sentence summary of the turn.\"",
+                raw,
+            ),
         )
-        assertThat(outcome).isInstanceOf(ParseOutcome.Invalid::class.java)
     }
 
     @Test
     fun `case and punctuation do not hide an echo - normalization is the comparison surface`() {
-        val outcome = MemoryExtractor.parseBins(answerWith("a ONE-SENTENCE summary of the turn..!"))
-        assertThat(outcome).isInstanceOf(ParseOutcome.Invalid::class.java)
-        assertThat((outcome as ParseOutcome.Invalid).reason).contains("template-echo")
+        val raw = answerWith("a ONE-SENTENCE summary of the turn..!")
+        assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(
+            ParseOutcome.Invalid(
+                "template-echo: the model echoed the prompt's own fields: \"a ONE-SENTENCE summary of the turn..!\"",
+                raw,
+            ),
+        )
     }
 
     @Test
     fun `real content that merely resembles the prompt stays parsed - no false positives`() {
-        val outcome = MemoryExtractor.parseBins(
-            answerWith("The user decided to deploy the brain at noon after the gate went green."),
-        )
-        assertThat(outcome).isInstanceOf(ParseOutcome.Parsed::class.java)
-        assertThat((outcome as ParseOutcome.Parsed).extraction.decisions).hasSize(1)
+        val raw = answerWith("The user decided to deploy the brain at noon after the gate went green.")
+        val extraction = MemoryExtractor.parse(ChatResult(raw))
+        assertThat(MemoryExtractor.parseBins(raw)).isEqualTo(ParseOutcome.Parsed(extraction))
+        assertThat(extraction.decisions).hasSize(1)
     }
 }

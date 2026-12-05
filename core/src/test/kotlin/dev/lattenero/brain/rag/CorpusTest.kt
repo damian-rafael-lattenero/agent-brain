@@ -30,7 +30,8 @@ class CorpusTest {
         val corpus = Corpus()
         assertThat(corpus.source("/Users/x/Projects/cv/**/*.md").root.toString()).isEqualTo("/Users/x/Projects/cv")
         assertThat(corpus.source("/Users/x/notes.md").root.toString()).isEqualTo("/Users/x")
-        assertThatThrownBy { corpus.source("relative/*.md") }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { corpus.source("relative/*.md") }
+            .hasMessage("corpus globs must be absolute: relative/*.md")
     }
 
     @Test

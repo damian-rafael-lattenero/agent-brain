@@ -113,7 +113,9 @@ class ChunkerTest {
     fun `deterministic and parameter-checked`() {
         val text = "# A\n" + "x ".repeat(500) + "\n# B\ny"
         assertThat(chunker.chunk("T", text)).isEqualTo(chunker.chunk("T", text))
-        assertThatThrownBy { Chunker(targetChars = 10) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { Chunker(targetChars = 400, overlapChars = 300) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { Chunker(targetChars = 10) }
+            .hasMessage("targetChars must be >= 200")
+        assertThatThrownBy { Chunker(targetChars = 400, overlapChars = 300) }
+            .hasMessage("overlapChars must be in [0, targetChars/2)")
     }
 }

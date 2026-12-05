@@ -37,7 +37,8 @@ class RagStoreIT {
         store = RagStore(db)
         for ((uri, text) in docs) {
             val up = store.upsertDocument("test", uri, uri.substringAfterLast('/'), text, Corpus.sha256(text))
-            val id = (up as RagStore.Upsert.Changed).docId
+            val id = db.documentId(uri)
+            assertThat(up).isEqualTo(RagStore.Upsert.Changed(id, inserted = true))
             val chunks = Chunker().chunk(uri.substringAfterLast('/'), text)
             val vectors = provider.embed(chunks.map { it.content })
             store.replaceChunks(id, provider.model, chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) })
@@ -56,12 +57,11 @@ class RagStoreIT {
     @Test
     fun `an unchanged document is reported as such and a changed one is updated in place`() = runBlocking<Unit> {
         val text = docs.getValue("/corpus/kafka.md")
+        val docId = db.documentId("/corpus/kafka.md")
         val same = store.upsertDocument("test", "/corpus/kafka.md", "kafka.md", text, Corpus.sha256(text))
-        assertThat(same).isInstanceOf(RagStore.Upsert.Unchanged::class.java)
+        assertThat(same).isEqualTo(RagStore.Upsert.Unchanged(docId))
         val changed = store.upsertDocument("test", "/corpus/kafka.md", "kafka.md", "$text\nmore", Corpus.sha256("$text\nmore"))
-        assertThat(changed).isInstanceOf(RagStore.Upsert.Changed::class.java)
-        assertThat((changed as RagStore.Upsert.Changed).inserted).isFalse
-        assertThat(changed.docId).isEqualTo((same as RagStore.Upsert.Unchanged).docId)
+        assertThat(changed).isEqualTo(RagStore.Upsert.Changed(docId, inserted = false))
         // restore the content so the other tests see the original chunks
         store.upsertDocument("test", "/corpus/kafka.md", "kafka.md", text, Corpus.sha256(text))
     }
@@ -101,7 +101,9 @@ class RagStoreIT {
     @Test
     fun `documents missing from a rescan are deleted with their chunks`() = runBlocking<Unit> {
         val text = "Temporary\nthis document will vanish"
-        val id = (store.upsertDocument("tmp", "/corpus/tmp.md", "tmp.md", text, Corpus.sha256(text)) as RagStore.Upsert.Changed).docId
+        val inserted = store.upsertDocument("tmp", "/corpus/tmp.md", "tmp.md", text, Corpus.sha256(text))
+        val id = db.documentId("/corpus/tmp.md")
+        assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(id, inserted = true))
         store.replaceChunks(id, provider.model, listOf(RagStore.ChunkRow(0, "tmp.md", text, provider.embed(listOf(text)).single())))
         assertThat(store.deleteDocumentsNotIn("tmp", emptyList())).isEqualTo(1)
         assertThat(store.stats().bySource).doesNotContainKey("tmp")

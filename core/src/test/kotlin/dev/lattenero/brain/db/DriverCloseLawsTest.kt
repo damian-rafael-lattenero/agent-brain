@@ -47,9 +47,9 @@ class DriverCloseLawsTest {
         // path throws the same through withConnection.
         assertThatThrownBy {
             runBlocking { db.withDriver { it.memoriesQueries.countMemories().executeAsOne() } }
-        }.isInstanceOf(java.sql.SQLException::class.java)
+        }.hasMessageContaining("closed")
         assertThatThrownBy {
             runBlocking { db.ping() }
-        }.isInstanceOf(java.sql.SQLException::class.java)
+        }.hasMessageContaining("closed")
     }
 }

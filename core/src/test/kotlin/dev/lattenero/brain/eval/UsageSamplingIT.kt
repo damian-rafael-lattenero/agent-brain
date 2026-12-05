@@ -123,9 +123,15 @@ class UsageSamplingIT {
             assertThat(report.cases.map { it.answerEvidence?.status?.wire }).containsExactlyInAnyOrder(
                 "grounded", "insufficient_evidence", "invalid_model_output",
             )
-            val grounded = report.cases.single { it.answerEvidence?.status?.wire == "grounded" }
-                .answerEvidence as AnswerEvidence.Grounded
-            assertThat(grounded.answer).isEqualTo("oldest grounded")
+            assertThat(report.cases.single { it.answerEvidence?.status?.wire == "grounded" }.answerEvidence)
+                .isEqualTo(
+                    AnswerEvidence.Grounded(
+                        embedModel = "nomic-test",
+                        chatModel = "answer-test",
+                        answer = "oldest grounded",
+                        citations = emptyList(),
+                    ),
+                )
             val review = EvalReviewStore(db).pending(EvalReviewStore.MAX_LIMIT).filter { it.runId == report.runId }
             assertThat(review.map { it.caseResult.answerEvidence?.status?.wire }).containsExactlyInAnyOrder(
                 "insufficient_evidence", "invalid_model_output",

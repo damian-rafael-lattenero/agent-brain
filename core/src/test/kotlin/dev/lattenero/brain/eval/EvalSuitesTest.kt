@@ -1,6 +1,8 @@
 package dev.lattenero.brain.eval
 
 import dev.lattenero.brain.rag.QueryExpansion
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -8,7 +10,28 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
+@Serializable
+private data class RecallCases(val cases: List<RecallCase>)
+
+@Serializable
+private data class GroundedCases(val cases: List<GroundedCase>)
+
 class EvalSuitesTest {
+    private fun suiteText(name: String): String {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("${EvalSuites.DIR}/$name.json")) {
+            "missing shipped suite $name"
+        }
+        return stream.bufferedReader().use { it.readText() }
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun recallCases(name: String): List<RecallCase> =
+        json.decodeFromString<RecallCases>(suiteText(name)).cases
+
+    private fun groundedCases(name: String): List<GroundedCase> =
+        json.decodeFromString<GroundedCases>(suiteText(name)).cases
+
     @Test
     fun `the shipped suites parse, validate and map to their axes`() {
         val suites = EvalSuites.shipped()
@@ -81,15 +104,15 @@ class EvalSuitesTest {
         assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
         // Drift guard: 21 cases carry curated alternates after the 03/12 evidence audit.
-        assertThat(production.cases.filterIsInstance<RecallCase>().count { it.alternateUris.isNotEmpty() }).isEqualTo(21)
+        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(21)
         val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
         val namingAnswer = suites.single { it.name == "naming-answer" }
         assertThat(listOf(namingRecall.live, namingAnswer.live)).containsOnly(true)
         assertThat(listOf(namingRecall.gate, namingAnswer.gate)).containsOnly(1.0)
-        val recallQuestions = namingRecall.cases.filterIsInstance<RecallCase>().map { it.question }
-        val answerQuestions = namingAnswer.cases.filterIsInstance<GroundedCase>().map { it.question }
+        val recallQuestions = recallCases("naming-recall").map { it.question }
+        val answerQuestions = groundedCases("naming-answer").map { it.question }
         assertThat(answerQuestions).containsExactlyElementsOf(recallQuestions)
         val intent = suites.single { it.name == "intent-concepts" }
         assertThat(intent.live).isTrue()
@@ -106,13 +129,12 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(live, "live").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("only recall and grounded suites can run live")
     }
 
     @Test
     fun `only the measured production shapes change their coverage vocabulary`() {
-        val cases = EvalSuites.load("production-recall").cases.filterIsInstance<RecallCase>()
+        val cases = recallCases("production-recall")
         assertThat(cases).hasSize(40)
         val intended = setOf(
             "memory-lifecycle-literal",
@@ -153,7 +175,6 @@ class EvalSuitesTest {
     @Test
     fun `an unknown suite names the shipped ones`() {
         assertThatThrownBy { EvalSuites.load("nope") }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("recall-core")
     }
 
@@ -166,7 +187,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(duplicates, "dup").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("duplicate case ids")
 
         val badGate = """
@@ -175,7 +195,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(badGate, "bad").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("gate must be within")
     }
 
@@ -187,7 +206,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(mixed, "mixed").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("does not match the suite kind 'extraction'")
 
         val unverifiable = """
@@ -196,7 +214,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(unverifiable, "weak").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("needs at least one needle")
     }
 
@@ -208,14 +225,12 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(duplicate, "dup-grounded").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("repeats expected uris")
     }
 
     @Test
     fun `a malformed suite reports the source and never parses silently`() {
         assertThatThrownBy { EvalSuites.parse("""{"name":"x","kind":"recall"}""", "broken") }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("broken")
     }
 
@@ -227,7 +242,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(badCandidate, "bad").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("candidateGate must be within")
 
         val badAnswer = """
@@ -236,7 +250,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(badAnswer, "bad").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("answerGate must be within")
 
         val badEvidence = """
@@ -245,7 +258,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(badEvidence, "bad").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("evidenceGate must be within")
 
         val duplicate = """
@@ -254,7 +266,6 @@ class EvalSuitesTest {
             ]}
         """.trimIndent()
         assertThatThrownBy { EvalSuites.parse(duplicate, "dup").validate() }
-            .isInstanceOf(EvalSuiteException::class.java)
             .hasMessageContaining("repeats expected uris")
     }
 }

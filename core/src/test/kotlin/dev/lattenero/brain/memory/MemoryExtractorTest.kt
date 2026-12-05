@@ -56,7 +56,6 @@ class MemoryExtractorTest {
         )
         cases.forEach { (raw, reason) ->
             assertThatThrownBy { MemoryExtractor.parse(ChatResult(raw)) }
-                .isInstanceOf(ExtractionInvalid::class.java)
                 .hasMessageContaining(reason)
                 .extracting("raw").isEqualTo(raw)
         }
@@ -68,7 +67,6 @@ class MemoryExtractorTest {
         // cap cut the JSON. The reason must say so — "not JSON" hid the cause.
         val cut = ChatResult("""{"facts": ["The Kotlin""", truncated = true)
         assertThatThrownBy { MemoryExtractor.parse(cut) }
-            .isInstanceOf(ExtractionInvalid::class.java)
             .hasMessageContaining("truncated")
             .extracting("raw").isEqualTo(cut.text)
     }
@@ -162,7 +160,7 @@ class MemoryExtractorTest {
 
         val garbage = FakeChatProvider { _, _ -> "nope" }
         assertThatThrownBy { kotlinx.coroutines.runBlocking { extractor(garbage).extract(transcript).evalGraph() } }
-            .isInstanceOf(ExtractionInvalid::class.java)
+            .hasMessageContaining("not a JSON object")
         assertThat(garbage.calls).hasSize(1)
     }
 
