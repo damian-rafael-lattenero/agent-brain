@@ -533,11 +533,12 @@
       "type": "recall",
       "id": "relevance-confidence-floor",
       "question": "which cosine similarity floor decides whether a retrieval is relevant?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/relevance-floor.md",
       "needles": [
         "0.55"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/RagService.kt"
       ]
     },
@@ -592,12 +593,13 @@
       "type": "recall",
       "id": "extraction-item-limits",
       "question": "what limits does the extraction parser enforce on each item?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-item-limits.md",
       "needles": [
         "300",
         "10"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md",
         "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-model.md"
       ]
     },
@@ -684,21 +686,24 @@
       "type": "recall",
       "id": "corrections-bus-kind",
       "question": "how do the owner's corrections reach the brain?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/corrections-ingest.md",
       "needles": [
         "kind='correction'"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql"
+      ]
     },
     {
       "type": "recall",
       "id": "tailer-byte-offset",
       "question": "how does the file transport track its position in the bus file?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/tailer-byte-offset.md",
       "needles": [
         "byte offset"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
         "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md"
       ]
     },
@@ -729,11 +734,12 @@
       "type": "recall",
       "id": "same-verdict-reinforces-oldest",
       "question": "what does a Same verdict do to the two rows?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/same-verdict-merge.md",
       "needles": [
         "reinforce"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt",
         "/Users/lattenero/Projects/agent-brain/docs/answers/memory-dedup.md"
       ]
     },
