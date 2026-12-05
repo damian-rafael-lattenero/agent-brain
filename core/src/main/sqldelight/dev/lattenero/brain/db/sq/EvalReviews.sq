@@ -1,0 +1,43 @@
+-- TYPING-ONLY declaration: runtime DDL is Migrator's. uuid stands in as TEXT;
+-- statements cast binds explicitly. case_result preserves the complete graded
+-- CaseResult, so the owner reviews the evidence that existed at eval time.
+CREATE TABLE eval_reviews (
+  run_id TEXT NOT NULL,
+  case_id TEXT NOT NULL,
+  suite TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  model TEXT NOT NULL,
+  case_result JSONB NOT NULL,
+  label TEXT,
+  created_at TIMESTAMPTZ NOT NULL,
+  decided_at TIMESTAMPTZ,
+  PRIMARY KEY (run_id, case_id)
+);
+
+insertReview:
+INSERT INTO eval_reviews (run_id, case_id, suite, kind, model, case_result, created_at)
+VALUES (:runId::uuid, :caseId, :suite, :kind, :model, :caseResult::jsonb, :createdAt::timestamptz)
+ON CONFLICT (run_id, case_id) DO NOTHING;
+
+-- A terminal owner decision, guarded to pending rows only. Replays update zero.
+decideReview:
+UPDATE eval_reviews
+SET label = :label, decided_at = :decidedAt::timestamptz
+WHERE run_id = :runId::uuid AND case_id = :caseId
+  AND label IS NULL
+  AND :label IN ('yes', 'no', 'unsure');
+
+pendingReviews:
+SELECT run_id, case_id, suite, kind, model, case_result, label, created_at, decided_at
+FROM eval_reviews
+WHERE label IS NULL
+ORDER BY created_at, case_id
+LIMIT :lim;
+
+reviewByKey:
+SELECT run_id, case_id, suite, kind, model, case_result, label, created_at, decided_at
+FROM eval_reviews
+WHERE run_id = :runId::uuid AND case_id = :caseId;
+
+countPendingReviews:
+SELECT count(*) AS n FROM eval_reviews WHERE label IS NULL;

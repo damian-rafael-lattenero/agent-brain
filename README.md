@@ -85,6 +85,7 @@ agent-brain serve | migrate [--status] | ingest [--once] | bridge [--once] | bus
             | memory quarantine | memory status | memory run [--once]
             | eval [--suite NAME|PATH[,...]] [--gate G] [--matrix MODEL[@DIM],...] [--out DIR] [--strict]
             | eval latest [--suite S] [--matrix] [--limit N] [--md]
+            | eval review pending [--limit N] | eval review export PATH [--limit N] | eval review import PATH
             | health [--url U] | embed TEXT... | config
 ```
 
@@ -363,6 +364,23 @@ the PRODUCTION latency columns (p50/p95 are what callers actually felt, not the 
 Nothing to grade answers honestly and exits 0; a run below the gate exits 1 and the nightly speaks
 loud. Evidence stays: each graded row stores the verdict verbatim, and a graded row never grades
 twice. The nightly (`scripts/rag-nightly.nu`) runs the usage leg after the real-questions suite.
+
+### Eval review (human adjudication)
+
+Failed recall and grounded cases with a retrieval trace are enqueued automatically when
+the eval ledger records a run. The complete `CaseResult` is preserved in `eval_reviews`:
+question, expected source, ranks, answer, support and trace. The owner decides later:
+
+```
+agent-brain eval review pending [--limit N]       # JSON queue
+agent-brain eval review export PATH [--limit N]   # edit decision: yes|no|unsure
+agent-brain eval review import PATH               # validates all, then applies
+```
+
+Blank decisions stay pending. Unknown labels, duplicate keys and malformed files reject the
+whole import before any write. A decision is terminal for that `(run_id, case_id)`; replaying
+the file is a no-op. Reviewing never changes `eval_runs`, suite files, gates, corpus data or
+retrieval behavior.
 
 `eval_runs` (main database, migration `0004_eval_product.sql`) holds one row per (suite, model):
 `kind`, `axis`, `gate`, `ok`, `passed`/`total`, `p50_ms`/`p95_ms`, `tokens_prompt`/`tokens_completion`,

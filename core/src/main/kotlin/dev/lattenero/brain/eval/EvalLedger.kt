@@ -44,33 +44,37 @@ data class StoredRun(
  */
 class EvalLedger(private val db: Database, private val embedDim: Int) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val reviews = EvalReviewStore(db)
 
     /** Applies pending migrations then inserts the run; the row is the durable artifact. */
     suspend fun record(report: EvalReport) {
         Migrator(db, embedDim).apply()
         db.withDriver { brainDb ->
-            brainDb.evalRunsQueries.insertEvalRun(
-                suite = report.suite,
-                model = report.model,
-                provider = report.provider,
-                passed = report.passed,
-                total = report.total,
-                costUsd = BigDecimal.valueOf(report.metrics.costUsd),
-                detail = json.encodeToString(EvalReport.serializer(), report),
-                runId = UUID.fromString(report.runId),
-                matrixId = report.matrixId?.let(UUID::fromString),
-                kind = report.kind.label,
-                axis = report.axis.label,
-                gate = report.gate,
-                ok = report.ok,
-                tokensPrompt = report.metrics.promptTokens,
-                tokensCompletion = report.metrics.completionTokens,
-                costKnown = report.metrics.costKnown,
-                p50Ms = report.metrics.p50Ms.toInt(),
-                p95Ms = report.metrics.p95Ms.toInt(),
-                durationMs = report.durationMs.toInt(),
-                startedAt = OffsetDateTime.parse(report.startedAt),
-            )
+            brainDb.transaction {
+                brainDb.evalRunsQueries.insertEvalRun(
+                    suite = report.suite,
+                    model = report.model,
+                    provider = report.provider,
+                    passed = report.passed,
+                    total = report.total,
+                    costUsd = BigDecimal.valueOf(report.metrics.costUsd),
+                    detail = json.encodeToString(EvalReport.serializer(), report),
+                    runId = UUID.fromString(report.runId),
+                    matrixId = report.matrixId?.let(UUID::fromString),
+                    kind = report.kind.label,
+                    axis = report.axis.label,
+                    gate = report.gate,
+                    ok = report.ok,
+                    tokensPrompt = report.metrics.promptTokens,
+                    tokensCompletion = report.metrics.completionTokens,
+                    costKnown = report.metrics.costKnown,
+                    p50Ms = report.metrics.p50Ms.toInt(),
+                    p95Ms = report.metrics.p95Ms.toInt(),
+                    durationMs = report.durationMs.toInt(),
+                    startedAt = OffsetDateTime.parse(report.startedAt),
+                )
+                reviews.enqueueWithin(brainDb, report)
+            }
         }
     }
 

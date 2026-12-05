@@ -32,6 +32,7 @@ import dev.lattenero.brain.eval.PriceTable
 import dev.lattenero.brain.eval.ShadowEval
 import dev.lattenero.brain.eval.StoredRun
 import dev.lattenero.brain.eval.UsageEval
+import dev.lattenero.brain.eval.evalReview
 import dev.lattenero.brain.http.readCorpusFile
 import dev.lattenero.brain.memory.DedupReport
 import dev.lattenero.brain.memory.DreamPass
@@ -193,7 +194,7 @@ fun run(args: Array<String>): Int {
             "backfill-edges" -> backfillEdges()
             "dream" -> dream(rest)
             "export-lora-pairs" -> exportLoraPairs(rest)
-            "eval" -> eval(rest)
+            "eval" -> if (rest.firstOrNull() == "review") evalReview(rest.drop(1)) else eval(rest)
             "usage-eval" -> usageEval(rest)
             "doctor" -> doctor(rest)
             "shadow-eval" -> shadowEval(rest)

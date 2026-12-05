@@ -63,7 +63,7 @@ class MigratorPgTest {
         }
         assertThat(tables).contains(
             "schema_migrations", "brain_meta", "bus_events", "documents", "chunks",
-            "memories", "memory_quarantine", "eval_runs",
+            "memories", "memory_quarantine", "eval_runs", "eval_reviews",
         )
         val extension = db.withConnection { conn ->
             conn.createStatement().use { st ->
