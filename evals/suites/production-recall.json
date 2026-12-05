@@ -21,14 +21,13 @@
     {
       "type": "recall",
       "id": "embedding-dimensions-literal",
-      "question": "how many dimensions does nomic-embed-text produce?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md",
+      "question": "which embedding model does the brain use in production and how many dimensions does it produce?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/embedding-dimensions.md",
       "needles": [
-        "768"
+        "qwen3-embedding-8b",
+        "4096"
       ],
-      "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/docs/book/C5.md"
-      ]
+      "alternateUris": []
     },
     {
       "type": "recall",
@@ -56,11 +55,12 @@
       "type": "recall",
       "id": "jdk-policy-literal",
       "question": "which JDK distribution is installed through Homebrew casks?",
-      "uri": "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/jdk-policy.md",
       "needles": [
         "corretto"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
         "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
         "/Users/lattenero/Projects/kap/.github/workflows/publish.yml",
         "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
@@ -139,12 +139,13 @@
       "type": "recall",
       "id": "dream-reconcile-literal",
       "question": "what governs whether a contradiction supersedes the older memory?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-contradiction-verdict.md",
       "needles": [
         "judge",
         "supersede"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt",
         "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
@@ -172,12 +173,13 @@
       "type": "recall",
       "id": "bus-transport-literal",
       "question": "which transports can carry bus events into the brain?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md",
       "needles": [
         "file",
         "kafka"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
         "/Users/lattenero/Projects/agent-brain/docs/book/C2.md"
       ]
     },
@@ -185,12 +187,13 @@
       "type": "recall",
       "id": "metrics-inventory-literal",
       "question": "where are the bus lag and duplicate counters exposed?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/observability.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/metrics-inventory.md",
       "needles": [
         "/metrics",
         "prometheus"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/observability.md",
         "/Users/lattenero/Projects/agent-brain/ops/grafana/dashboards/agent-brain.json"
       ]
     },
@@ -208,11 +211,12 @@
       "type": "recall",
       "id": "tailer-dedupe-paraphrase",
       "question": "what does the database do with an event id it already has?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/tailer-dedupe.md",
       "needles": [
         "deduplicat"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0010_corrections.sql",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/FileTailer.kt",
         "/Users/lattenero/Projects/agent-brain/docs/book/A2.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0001_init.sql"
@@ -222,12 +226,13 @@
       "type": "recall",
       "id": "hybrid-citations-paraphrase",
       "question": "where do the citations of a retrieval hit point?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/hybrid-citations.md",
       "needles": [
         "uri",
         "ordinal"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/RagService.kt"
       ]
     },
@@ -235,12 +240,13 @@
       "type": "recall",
       "id": "kap-slow-embedding-paraphrase",
       "question": "what broke the retry of a slow embedding call?",
-      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-resilience.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/kap-slow-embedding-retry.md",
       "needles": [
         "timeout",
         "cancellation"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/kap/docs/modules/kap-resilience.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/EmbedPipeline.kt"
       ]
     },
@@ -284,11 +290,13 @@
       "type": "recall",
       "id": "extraction-schema-paraphrase",
       "question": "which model answers the extraction under a schema?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-model.md",
       "needles": [
         "deepseek-v4.1-flash"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md"
+      ]
     },
     {
       "type": "recall",
@@ -338,11 +346,12 @@
       "type": "recall",
       "id": "memory-dedup-paraphrase",
       "question": "what happens when I save something I already told it?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-dedup.md",
       "needles": [
         "reinforc"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
         "/Users/lattenero/Projects/agent-brain/docs/book/C4.md",
@@ -354,12 +363,13 @@
       "type": "recall",
       "id": "dream-reconcile-paraphrase",
       "question": "what happens when a new fact contradicts an older one?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-contradiction-outcome.md",
       "needles": [
         "invalidat",
         "supersede"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/MemoryEvalLegs.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Dream.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/resources/migrations/0006_memory_invalidation.sql",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Verdict.kt"
@@ -393,13 +403,14 @@
       "type": "recall",
       "id": "quarantine-reasons-paraphrase",
       "question": "why would a turn end up in the quarantine instead of the memory store?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/quarantine-reasons.md",
       "needles": [
         "reason",
         "template-echo",
         "invalid"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryExtractor.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt"
       ]
     },
@@ -445,12 +456,13 @@
       "type": "recall",
       "id": "dedup-pairs-not-corruption",
       "question": "are near-duplicate pairs with an invalidated row corruption",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/dedup-pairs-not-corruption.md",
       "needles": [
         "invalid",
         "lifecycle"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt"
       ]
     },
@@ -469,12 +481,13 @@
       "type": "recall",
       "id": "judge-secrets-durable",
       "question": "where do the judge's secrets live after a deploy that rewrites the plist",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/judge-secrets-durability.md",
       "needles": [
         "file",
         "environment"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
         "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/DeploySpawn.kt"
       ]
     },
