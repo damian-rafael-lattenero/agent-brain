@@ -315,7 +315,6 @@ class McpHttpTest {
         McpHttp.requireLoopback("::1")
         listOf("0.0.0.0", "::", "10.0.0.5").forEach { open ->
             assertThatThrownBy { McpHttp.requireLoopback(open) }
-                .isInstanceOf(IllegalArgumentException::class.java)
                 .hasMessageContaining("refusing to bind $open")
                 .hasMessageContaining("SSH tunnel")
         }

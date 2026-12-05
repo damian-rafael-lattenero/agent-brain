@@ -171,7 +171,7 @@ class BrainMcpStdioTest {
     }
 
     /** Sends the requests; collects responses UNTIL every json-rpc id has an answer (notifications get none). */
-    private fun session(requests: List<String>, @Suppress("UNUSED_PARAMETER") answers: Int): Map<Int, JsonObject> {
+    private fun session(requests: List<String>): Map<Int, JsonObject> {
         val process = ProcessBuilder(launcher.absolutePath, "--ab-base", java.nio.file.Files.createTempDirectory("brain-mcp-t").toFile().absolutePath)
             .apply {
                 environment()["AB_HTTP_PORT"] = port.toString()
@@ -232,7 +232,6 @@ class BrainMcpStdioTest {
                 """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"eval_latest","arguments":{}}}""",
                 """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"rag_answer","arguments":{"query":"value sometimes absent"}}}""",
             ),
-            answers = 11,
         )
         val init = out.getValue(1)
         val toolsList = out.getValue(2)
@@ -311,7 +310,6 @@ class BrainMcpStdioTest {
                     """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"rag_query","arguments":{"query":""}}}""",
                     """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"rag_query","arguments":{"query":"x","k":999}}}""",
                 ),
-                answers = 4,
             )
             val first = envelopeOf(out.getValue(2))
             assertThat(first["status"]!!.jsonPrimitive.content).isEqualTo("error")

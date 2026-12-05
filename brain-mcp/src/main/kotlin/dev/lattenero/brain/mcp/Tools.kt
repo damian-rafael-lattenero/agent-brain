@@ -1,11 +1,15 @@
 package dev.lattenero.brain.mcp
 
+import arrow.core.Either
 import kap.Kap
 import kap.Ref
 import kap.evalGraph
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
@@ -82,6 +86,34 @@ sealed interface Envelope {
         const val KIND_INTERNAL = "internal_error"
     }
 }
+
+/** The brain's wire answer parsed once; malformed JSON is an invalid-input value, never a thrown failure. */
+internal fun parsePayload(payload: String): Either<ToolFailure, Pair<String, JsonElement>> =
+    Either.catch { payload to Json.parseToJsonElement(payload) }
+        .mapLeft { cause -> ToolFailure.Invalid(cause.message ?: "the brain answered invalid JSON") }
+
+/** The success envelope, or the legacy `{error}` shape translated at this boundary into an invalid-input envelope. */
+internal fun responseEnvelope(payload: String, parsed: JsonElement, spec: ToolSpec, trace: String): JsonObject {
+    val legacyMessage = legacyErrorMessage(payload, parsed)
+    return if (legacyMessage != null) {
+        Envelope.Err(Envelope.KIND_INVALID_INPUT, legacyMessage, spec.nextStep, trace, spec.version).toJson()
+    } else {
+        Envelope.Ok(
+            parsed, warnings = emptyList(), nextStep = spec.nextStep, traceId = trace, toolVersion = spec.version,
+        ).toJson()
+    }
+}
+
+/** `null` means the answer is not the legacy error shape; a present error without a message keeps the raw prefix. */
+private fun legacyErrorMessage(payload: String, parsed: JsonElement): String? =
+    Either.catch { parsed.jsonObject }.getOrNull()
+        ?.takeIf { body -> body.containsKey("error") && !body.containsKey("status") }
+        ?.let { body ->
+            Either.catch { body.getValue("error").jsonObject["message"]?.jsonPrimitive?.content }
+                .getOrNull() ?: payload.take(ERROR_PREFIX_CHARS)
+        }
+
+private const val ERROR_PREFIX_CHARS = 200
 
 /**
  * Monotonic per-process trace ids: "trace-<epochMillis>-<seq>". The sequence is

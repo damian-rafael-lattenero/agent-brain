@@ -1,21 +1,19 @@
 package dev.lattenero.brain.mcp
 
 import arrow.core.Either
+import arrow.core.flatMap
 import dev.lattenero.brain.Brain
 import kap.Kap
-import kap.KapTimeoutException
 import kap.Ref
 import kap.Resource
 import kap.awaiting
 import kap.race
-import kap.recoverKinds
+import kap.recover
 import kap.KapTypeSafe
 import kap.evalGraph
-import kap.timeoutAsFailure
+import kap.timeout
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.http.HttpClients
-import dev.lattenero.brain.memory.MemorySearchRequest
-import dev.lattenero.brain.memory.MemoryService
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -42,7 +40,6 @@ import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.int
@@ -190,23 +187,36 @@ object BrainTools {
 internal class HttpBrainClient(baseUrl: String, private val client: HttpClient, private val timeout: Duration) {
     private val root = baseUrl.trimEnd('/')
 
-    suspend fun post(path: String, body: String): Pair<Int, String> =
-        Kap {
-            val response = client.post(root + path) {
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-            response.status.value to response.bodyAsText()
+    suspend fun post(path: String, body: String): Either<ToolFailure, Pair<Int, String>> = request {
+        val response = client.post(root + path) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
         }
-            .timeoutAsFailure(timeout)
-            .evalGraph()
+        response.status.value to response.bodyAsText()
+    }
 
-    suspend fun get(path: String): Pair<Int, String> =
-        Kap {
-            val response = client.get(root + path)
-            response.status.value to response.bodyAsText()
-        }
-            .timeoutAsFailure(timeout)
+    suspend fun get(path: String): Either<ToolFailure, Pair<Int, String>> = request {
+        val response = client.get(root + path)
+        response.status.value to response.bodyAsText()
+    }
+
+    /**
+     * The transport edge: timeout and transport failures are VALUES of the
+     * failure ADT, so no caller has to classify a Throwable by its runtime
+     * type. Failure inside the HTTP call is an unavailable brain by
+     * construction; cancellation still propagates through kap.
+     */
+    private suspend fun request(call: suspend () -> Pair<Int, String>): Either<ToolFailure, Pair<Int, String>> =
+        Kap<Either<ToolFailure, Pair<Int, String>>> { Either.Right(call()) }
+            .timeout(timeout, Kap.of(Either.Left(ToolFailure.TimedOut(timeout))))
+            .recover { cause ->
+                Either.Left(
+                    ToolFailure.Unavailable(
+                        "the brain's HTTP API is unavailable (${cause.message ?: "no error detail"}); " +
+                            "is `agent-brain serve` up?",
+                    ),
+                )
+            }
             .evalGraph()
 }
 
@@ -381,18 +391,11 @@ internal fun newServer(wiring: ToolWiring, http: HttpBrainClient, traces: Traces
                 when (spec.name) {
                     BrainTools.ragQuery.name -> ragQueryCall(http, args)
                     BrainTools.ragAnswer.name -> ragAnswerCall(http, args)
-                    BrainTools.memorySearch.name -> {
-                        val k = BrainTools.intArg(args, "k", MemoryService.DEFAULT_K, 50)
-                        http.post("/memory/search", Json.encodeToString(MemorySearchRequest.serializer(), MemorySearchRequest(BrainTools.stringArg(args, "query"), k))).second
-                    }
-                    BrainTools.memoryRecent.name -> {
-                        val limit = BrainTools.intArg(args, "limit", MemoryService.DEFAULT_K, 50)
-                        val kind = BrainTools.stringArg(args, "kind")
-                        http.get("/memory/recent?limit=$limit" + (if (kind.isEmpty()) "" else "&kind=" + java.net.URLEncoder.encode(kind, Charsets.UTF_8))).second
-                    }
-                    BrainTools.memoryStatus.name -> http.get("/memory/status").second
-                    BrainTools.busStatus.name -> http.get("/bus/status").second
-                    BrainTools.evalLatest.name -> http.get("/eval/latest").second
+                    BrainTools.memorySearch.name -> memorySearchCall(http, args)
+                    BrainTools.memoryRecent.name -> memoryRecentCall(http, args)
+                    BrainTools.memoryStatus.name -> http.get("/memory/status").map { it.second }
+                    BrainTools.busStatus.name -> http.get("/bus/status").map { it.second }
+                    BrainTools.evalLatest.name -> http.get("/eval/latest").map { it.second }
                     else -> throw IllegalStateException("unrouted tool ${spec.name}")
                 }
             }
@@ -435,13 +438,8 @@ private fun shutdownSignal(mainThread: Thread): Kap<Unit> =
 /** How long the shutdown hook waits for main to finish the Resource release before the JVM halts. */
 private const val SHUTDOWN_JOIN_MS = 5_000L
 
-internal suspend fun brainReady(http: HttpBrainClient): Boolean = try {
-    http.get("/ready").first == 200
-} catch (e: java.io.IOException) {
-    false
-} catch (_: KapTimeoutException) {
-    false
-}
+internal suspend fun brainReady(http: HttpBrainClient): Boolean =
+    http.get("/ready").fold({ false }, { (status, _) -> status == 200 })
 
 private fun loadConfig(): Config {
     val base = System.getProperty("AB_BASE_OVERRIDE")
@@ -452,52 +450,24 @@ private fun loadConfig(): Config {
     return Config.load(env)
 }
 
-/** One handler shape: validate → call the brain over HTTP → envelope; failures classify into [ToolFailure]. */
+/** One handler shape: validate → call the brain over HTTP → envelope; failures are [ToolFailure] values. */
 internal suspend fun envelope(
     traces: Traces,
     spec: ToolSpec,
     request: CallToolRequest,
-    body: suspend (JsonObject?) -> String,
+    body: suspend (JsonObject?) -> Either<ToolFailure, String>,
 ): CallToolResult {
     val trace = traces.next()
     val args = request.params.arguments
     val outcome: Either<ToolFailure, Pair<String, JsonElement>> = Kap {
-        val payload = body(args)
-        payload to Json.parseToJsonElement(payload)
-    }.recoverKinds(classifyToolFailure(spec)).evalGraph()
-    val result: JsonObject = when (val folded = outcome) {
-        is Either.Left -> when (val kind: ToolFailure = folded.value) {
-            is ToolFailure.Invalid ->
-                Envelope.Err(
-                    Envelope.KIND_INVALID_INPUT, kind.message ?: "invalid arguments",
-                    spec.nextStep, trace, spec.version,
-                ).toJson()
-            is ToolFailure.Unavailable ->
-                Envelope.Err(Envelope.KIND_UNAVAILABLE, kind.message, spec.nextStep, trace, spec.version).toJson()
-            is ToolFailure.TimedOut ->
-                Envelope.Err(
-                    Envelope.KIND_UNAVAILABLE, "the brain's HTTP API timed out after ${kind.duration}",
-                    spec.nextStep, trace, spec.version,
-                ).toJson()
-            is ToolFailure.Internal ->
-                Envelope.Err(
-                    Envelope.KIND_INTERNAL, "${kind.cause::class.simpleName}: ${kind.cause.message}",
-                    spec.nextStep, trace, spec.version,
-                ).toJson()
-        }
-        is Either.Right -> {
-            val payload = folded.value.first
-            val parsed = folded.value.second
-            if (parsed is JsonObject && parsed.containsKey("error") && !parsed.containsKey("status")) {
-                Envelope.Err(
-                    Envelope.KIND_INVALID_INPUT,
-                    (parsed["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content ?: payload.take(200),
-                    spec.nextStep, trace, spec.version,
-                ).toJson()
-            } else {
-                Envelope.Ok(parsed, warnings = emptyList(), nextStep = spec.nextStep, traceId = trace, toolVersion = spec.version).toJson()
-            }
-        }
-    }
+        body(args).flatMap { payload -> parsePayload(payload) }
+    }.recover { cause ->
+        log.warn("tool {} failed: {}", spec.name, cause.message)
+        Either.Left(ToolFailure.Internal(cause))
+    }.evalGraph()
+    val result: JsonObject = outcome.fold(
+        { failure -> failure.toEnvelope(spec, trace).toJson() },
+        { (payload, parsed) -> responseEnvelope(payload, parsed, spec, trace) },
+    )
     return CallToolResult(content = listOf(TextContent(text = result.toString())))
 }
