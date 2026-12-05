@@ -1,4 +1,9 @@
 #!/opt/homebrew/bin/nu
+# HISTORICAL generator for evals/suites/production-recall.json. After the
+# 05/12 owner review that file is curated: its canonical primaries came from
+# human adjudication, not from this remap. The generator refuses to run unless
+# REGENERATE_PRODUCTION_SUITE=yes is set deliberately.
+#
 # gen-production-suite.nu — one-shot generator for evals/suites/production-recall.json:
 # the 41 known-answer cases of recall-core + real-questions, fused into a LIVE
 # suite (kind recall, gate 0.6). A generator, not a hand-written file: the cases
@@ -12,6 +17,9 @@
 # matcher is suffix-based (`uri.endsWith(case.uri)`), so the full absolute uri
 # is the safest spelling; a fixture the map does not know keeps its own uri and
 # shows up in the live run as the honest miss it is.
+if (($env | get --optional REGENERATE_PRODUCTION_SUITE | default "no") != "yes") {
+    error make {msg: "production-recall.json is owner-curated; set REGENERATE_PRODUCTION_SUITE=yes only to rebuild deliberately"}
+}
 let remap: record = {
     '/migrator-lock.md': '/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt'
     '/embedding-dimensions.md': '/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md'
