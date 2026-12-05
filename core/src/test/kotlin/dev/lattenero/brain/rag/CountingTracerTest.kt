@@ -1,6 +1,5 @@
 package dev.lattenero.brain.rag
 
-import kap.TraceEvent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
@@ -37,7 +36,7 @@ class CountingTracerTest {
     fun `concurrent events on one phase lose no update and never tear a snapshot`() {
         val tracer = CountingTracer()
         // Warm the phase through the same non-suspending path the writers use.
-        tracer.onEvent(TraceEvent.Succeeded(PHASE, DURATION))
+        tracer.onSuccess(PHASE, DURATION)
         val phase = tracer.phases.getValue(PHASE)
 
         val start = CountDownLatch(1)
@@ -61,9 +60,9 @@ class CountingTracerTest {
                 repeat(PER_THREAD) { i ->
                     // Half succeed, half fail: both branches of the fold, one known duration.
                     if ((thread + i) % 2 == 0) {
-                        tracer.onEvent(TraceEvent.Succeeded(PHASE, DURATION))
+                        tracer.onSuccess(PHASE, DURATION)
                     } else {
-                        tracer.onEvent(TraceEvent.Failed(PHASE, DURATION, IllegalStateException("scripted $thread/$i")))
+                        tracer.onFailure(PHASE, DURATION, IllegalStateException("scripted $thread/$i"))
                     }
                 }
             }

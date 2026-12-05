@@ -6,7 +6,6 @@ import dev.lattenero.brain.embeddings.withProviderResilience
 import dev.lattenero.brain.json.JsonFields
 import kap.CircuitBreaker
 import kap.Kap
-import kap.KapTracer
 import kap.RateLimiter
 import kap.map
 import kap.recover
@@ -123,7 +122,7 @@ object ContextPrompts {
 class ChunkContextualizer(
     private val chat: ChatProvider,
     private val timeout: Duration,
-    private val tracer: KapTracer,
+    private val tracer: PhaseTracer,
     private val breaker: CircuitBreaker = CircuitBreaker(
         maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
         retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,

@@ -6,9 +6,10 @@ import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
 import dev.lattenero.brain.json.JsonValues
+import dev.lattenero.brain.rag.PhaseTracer
+import dev.lattenero.brain.rag.traced
 import kap.CircuitBreaker
 import kap.Kap
-import kap.KapTracer
 import kap.map
 import kap.traced
 import kotlinx.serialization.SerializationException
@@ -38,7 +39,7 @@ private val log = LoggerFactory.getLogger("agent-brain.memory")
 class CorrectionExtractor(
     private val chat: ChatProvider,
     private val timeout: Duration,
-    private val tracer: KapTracer,
+    private val tracer: PhaseTracer,
     val breaker: CircuitBreaker = CircuitBreaker(
         maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
         retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,

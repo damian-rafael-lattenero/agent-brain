@@ -7,9 +7,10 @@ import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
 import dev.lattenero.brain.json.JsonValues
+import dev.lattenero.brain.rag.PhaseTracer
+import dev.lattenero.brain.rag.traced
 import kap.CircuitBreaker
 import kap.Kap
-import kap.KapTracer
 import kap.andThen
 import kap.map
 import kap.traced
@@ -100,7 +101,7 @@ sealed interface ParseOutcome {
 class MemoryExtractor(
     private val chat: ChatProvider,
     private val timeout: Duration,
-    private val tracer: KapTracer,
+    private val tracer: PhaseTracer,
     val breaker: CircuitBreaker = CircuitBreaker(
         maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
         retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,

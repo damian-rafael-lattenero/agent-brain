@@ -5,12 +5,9 @@ import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
 import kap.CircuitBreaker
 import kap.Kap
-import kap.KapTracer
 import kap.Ref
 import kap.SyncCell
-import kap.TraceEvent
 import kap.map
-import kap.traced
 import kap.traverse
 import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
@@ -33,19 +30,16 @@ data class PhaseCounters(val count: Long = 0, val failures: Long = 0, val totalM
 }
 
 /**
- * Per-phase counters fed by KAP's `traced` combinator; the index report prints
+ * Per-phase counters fed by Kap's callback lifecycle; the index report prints
  * them.
  *
- * [KapTracer.onEvent] is a non-suspend SPI callback, so the counters cannot be
- * a kap `Ref` (whose operations suspend). kap 5.1's [SyncCell] is exactly the
- * non-suspending counterpart — [Ref.sync] gives a lock-free atomic register
- * with the same laws — so each phase holds ONE cell over [PhaseCounters]: an
- * event is a single atomic read-modify-write (count, failures and millis move
- * together) and [Phase.snapshot] observes a value the cell actually held. The
- * map of phases is a [ConcurrentHashMap] because `computeIfAbsent` is the
- * non-suspending way to create a phase on first sight of its name.
+ * The tracer callback is non-suspend, so the counters cannot be a kap `Ref`
+ * (whose operations suspend). kap 5.1's [SyncCell] is exactly the
+ * non-suspending counterpart, so each phase holds ONE cell over
+ * [PhaseCounters]. The map of phases is a [ConcurrentHashMap] because
+ * `computeIfAbsent` creates a phase on first sight of its name.
  */
-class CountingTracer : KapTracer {
+class CountingTracer : PhaseTracer {
     class Phase {
         private val state: SyncCell<PhaseCounters> = Ref.sync(PhaseCounters())
 
@@ -59,16 +53,14 @@ class CountingTracer : KapTracer {
 
     val phases = ConcurrentHashMap<String, Phase>()
 
-    override fun onEvent(event: TraceEvent) {
-        val phase = phases.computeIfAbsent(event.name) { Phase() }
-        // JUSTIFIED third-party boundary exception: kap's TraceEvent (external
-        // dependency) has no fold and no attempt/duration projection. This is the
-        // only place that inspects it; no domain value is cast or type-tested.
-        when (event) {
-            is TraceEvent.Started -> Unit
-            is TraceEvent.Succeeded -> phase.record(succeeded = true, duration = event.duration)
-            is TraceEvent.Failed -> phase.record(succeeded = false, duration = event.duration)
-        }
+    override fun onStart(name: String) = Unit
+
+    override fun onSuccess(name: String, duration: Duration) {
+        phases.computeIfAbsent(name) { Phase() }.record(succeeded = true, duration = duration)
+    }
+
+    override fun onFailure(name: String, duration: Duration, error: Throwable) {
+        phases.computeIfAbsent(name) { Phase() }.record(succeeded = false, duration = duration)
     }
 }
 
@@ -87,7 +79,7 @@ class EmbedPipeline(
     val batchSize: Int,
     private val concurrency: Int,
     private val timeout: Duration,
-    private val tracer: KapTracer,
+    private val tracer: PhaseTracer,
     val breaker: CircuitBreaker = CircuitBreaker(
         maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
         retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
