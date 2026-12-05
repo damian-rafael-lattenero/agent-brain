@@ -74,7 +74,7 @@ class McpToken private constructor(private val digest: ByteArray, val source: St
         private fun readTokenFile(path: String, readFile: (Path) -> String): String {
             val contents = runCatching { readFile(Path.of(path)) }.getOrElse { e ->
                 // The path is configuration, not a secret; the contents never enter the message.
-                throw McpTokenException("$ENV_TOKEN_FILE is unreadable: $path (${e::class.simpleName}: ${e.message})")
+                throw McpTokenException("$ENV_TOKEN_FILE is unreadable: $path (${e.message})")
             }
             return contents
         }

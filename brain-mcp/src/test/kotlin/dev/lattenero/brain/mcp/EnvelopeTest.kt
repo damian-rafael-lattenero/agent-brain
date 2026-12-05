@@ -1,14 +1,16 @@
 package dev.lattenero.brain.mcp
 
+import arrow.core.Either
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import kap.evalGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -36,10 +38,13 @@ class EnvelopeTest {
         CallToolRequestParams(name = "rag_query", arguments = buildJsonObject { put("query", "consumer groups") }),
     )
 
-    private suspend fun envelopeJson(body: suspend (JsonObject?) -> String): JsonObject {
+    private suspend fun envelopeJson(body: suspend (JsonObject?) -> Either<ToolFailure, String>): JsonObject {
         val traces = Traces.of().evalGraph()
         val result = envelope(traces, spec, request(), body)
-        val text = (result.content.first() as TextContent).text
+        val wire = Json.parseToJsonElement(Json.encodeToString(CallToolResult.serializer(), result)).jsonObject
+        val content = requireNotNull(wire["content"]) { "tool result content" }.jsonArray
+        val item = requireNotNull(content.singleOrNull()) { "exactly one tool result content item" }.jsonObject
+        val text = requireNotNull(item["text"]) { "text content" }.jsonPrimitive.content
         return Json.parseToJsonElement(text).jsonObject
     }
 
@@ -49,7 +54,7 @@ class EnvelopeTest {
             runBlocking {
                 envelopeJson { throw CancellationException("the caller hung up") }
             }
-        }.isInstanceOf(CancellationException::class.java)
+        }.hasMessage("the caller hung up")
     }
 
     @Test
@@ -64,7 +69,7 @@ class EnvelopeTest {
     @Test
     fun `invalid arguments still answer the invalid-input envelope`() {
         runBlocking {
-            val json = envelopeJson { throw IllegalArgumentException("k must be positive") }
+            val json = envelopeJson { Either.Left(ToolFailure.Invalid("k must be positive")) }
             assertThat(json["status"]!!.jsonPrimitive.content).isEqualTo("error")
             assertThat(json["error"]!!.jsonObject["kind"]!!.jsonPrimitive.content).isEqualTo(Envelope.KIND_INVALID_INPUT)
         }

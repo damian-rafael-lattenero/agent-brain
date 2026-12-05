@@ -19,7 +19,7 @@ internal object Panel {
      * resource is build output, immutable for the server's lifetime.
      */
     val html: String by lazy {
-        val stream = requireNotNull(Panel::class.java.classLoader.getResourceAsStream("panel.html")) {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("panel.html")) {
             "panel.html is missing from the classpath (run :brain-mcp:generatePanelHtml)"
         }
         stream.use { it.readBytes().decodeToString() }

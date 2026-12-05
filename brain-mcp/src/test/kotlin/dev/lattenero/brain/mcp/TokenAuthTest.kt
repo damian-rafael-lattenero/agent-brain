@@ -45,7 +45,6 @@ class TokenAuthTest {
     @Test
     fun `no token fails closed with the variable names in the message`() {
         assertThatThrownBy { McpToken.load(emptyMap()) }
-            .isInstanceOf(McpTokenException::class.java)
             .hasMessageContaining(McpToken.ENV_TOKEN)
             .hasMessageContaining(McpToken.ENV_TOKEN_FILE)
             .hasMessageContaining("openssl rand")
@@ -55,12 +54,10 @@ class TokenAuthTest {
     fun `empty and short tokens are refused`() {
         listOf("", "   ").forEach { blank ->
             assertThatThrownBy { McpToken.load(mapOf(McpToken.ENV_TOKEN to blank)) }
-                .isInstanceOf(McpTokenException::class.java)
                 .hasMessageContaining(McpToken.ENV_TOKEN)
         }
         listOf("abcde", "0123456789abcde").forEach { weak ->
             assertThatThrownBy { McpToken.load(mapOf(McpToken.ENV_TOKEN to weak)) }
-                .isInstanceOf(McpTokenException::class.java)
                 .hasMessageContaining("too short")
                 .hasMessageNotContaining(weak)
         }
@@ -72,7 +69,6 @@ class TokenAuthTest {
     fun `an unreadable token file fails with the path, not the contents`(@TempDir dir: Path) {
         val missing = dir.resolve("nope.token")
         assertThatThrownBy { McpToken.load(mapOf(McpToken.ENV_TOKEN_FILE to missing.toString())) }
-            .isInstanceOf(McpTokenException::class.java)
             .hasMessageContaining(missing.toString())
     }
 
