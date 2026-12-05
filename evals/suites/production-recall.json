@@ -126,12 +126,13 @@
       "type": "recall",
       "id": "memory-dedup-literal",
       "question": "what happens to the existing row when I save a near-duplicate memory?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-dedup.md",
       "needles": [
         "0.90",
         "cosine"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
         "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt"
       ]
     },

@@ -1,6 +1,6 @@
 # What happens when you save something you already told the brain
 
-**Canonical answer for:** `memory-dedup-paraphrase` in `evals/suites/production-recall.json`.
+**Canonical answer for:** `memory-dedup-paraphrase` and `memory-dedup-literal` in `evals/suites/production-recall.json`.
 **Status:** current, verified 2026-12-05.
 **Supersedes for this answer:** the dedup descriptions in `MemoryDedup.kt`, `MemoryStore.kt`, `docs/book/C4.md` and `zcode-bot-kotlin/docs/runbook.md`. Those files stay on disk; this is the single prose answer.
 
