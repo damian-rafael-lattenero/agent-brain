@@ -121,7 +121,7 @@
       "id": "extraction-model-literal",
       "question": "which model extracts memories from the turns?",
       "uri": "/extraction-model.md",
-      "needles": ["qwen"]
+      "needles": ["deepseek-v4.1-flash"]
     },
     {
       "type": "recall",
@@ -170,7 +170,7 @@
       "id": "extraction-schema-paraphrase",
       "question": "which model answers the extraction under a schema?",
       "uri": "/extraction-model.md",
-      "needles": ["qwen"]
+      "needles": ["deepseek-v4.1-flash"]
     },
     {
       "type": "recall",

@@ -200,7 +200,7 @@
       "question": "which model extracts memories from the turns?",
       "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
-        "qwen"
+        "deepseek-v4.1-flash"
       ],
       "alternateUris": []
     },
@@ -286,7 +286,7 @@
       "question": "which model answers the extraction under a schema?",
       "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
-        "qwen"
+        "deepseek-v4.1-flash"
       ],
       "alternateUris": []
     },

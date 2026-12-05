@@ -34,9 +34,11 @@ noise. The bot must be able to USE memories without a round trip to a human.
   only breaks exact relevance ties (2026-11-08: multiplying reinforcement
   into the ranking let old salience-3.0 veterans beat genuinely relevant
   fresh matches). Returned memories bump `last_accessed`.
-- **Default model is small and local.** `qwen2.5:1.5b` through Ollama: free,
-  CI-pullable, and good enough under a schema; the provider is a knob
-  (`chat_provider`, `chat_model`, `glm_chat_model`).
+- **Extractor model: remote in production.** `deepseek-v4.1-flash` through an
+  OpenAI-compatible relay performs extraction under the same strict schema. The
+  earlier small local Ollama default was retired after measurement showed the
+  stronger remote model recovering degraded giant-turn extraction; the provider
+  remains a knob (`chat_provider`, `chat_model`, `glm_chat_model`).
 - **Surfaces.** `POST /memory/search`, `POST /memory/save`, `GET
   /memory/recent`, `GET /memory/quarantine`, `GET /memory/status`; CLI `memory
   search|recent|save|quarantine|status|run [--once]`; in the bot `/memory` and
