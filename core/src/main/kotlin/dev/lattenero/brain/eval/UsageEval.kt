@@ -4,6 +4,7 @@ import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.UngradedSample
+import dev.lattenero.brain.json.JsonValues
 import dev.lattenero.brain.rag.AnswerEvidence
 import dev.lattenero.brain.rag.AnswerStatus
 import dev.lattenero.brain.rag.Citation
@@ -286,7 +287,7 @@ class UsageEval(
             fun parse(text: String, k: Int): UsageVerdict {
                 val root = json.parseToJsonElement(text).jsonObject
                 val relevant = root["relevant"]?.jsonArray ?: throw IllegalArgumentException("missing 'relevant'")
-                val ranks = relevant.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+                val ranks = relevant.mapNotNull(JsonValues::intOrNull)
                     .filter { it in 1..k }
                     .distinct()
                     .sorted()

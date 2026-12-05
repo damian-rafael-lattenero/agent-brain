@@ -16,6 +16,7 @@ import kap.map
 import kap.process
 import kap.repeat
 import kap.traverseSettled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -43,8 +44,20 @@ data class WorkerReport(
  * bins carry only what the edge needs to write the right row.
  */
 sealed interface ExtractionFailure {
+    fun <R> fold(
+        invalid: (Invalid) -> R,
+        gaveUp: (GaveUp) -> R,
+        providerDown: (ProviderDown) -> R,
+    ): R
+
     /** The model answered, but not with something we accept: quarantined with the raw output. */
-    data class Invalid(val reason: String, val raw: String) : ExtractionFailure
+    data class Invalid(val reason: String, val raw: String) : ExtractionFailure {
+        override fun <R> fold(
+            invalid: (Invalid) -> R,
+            gaveUp: (GaveUp) -> R,
+            providerDown: (ProviderDown) -> R,
+        ): R = invalid(this)
+    }
 
     /** The provider (chat or embed) could not answer: deferred, attempt counted, retried next cycle.
      *  [fromOpenBreaker] marks the special case measured 16/11: the rejection is the PROVIDER's
@@ -54,16 +67,33 @@ sealed interface ExtractionFailure {
         val attempts: Int,
         val reason: String,
         val fromOpenBreaker: Boolean = false,
-    ) : ExtractionFailure
+    ) : ExtractionFailure {
+        override fun <R> fold(
+            invalid: (Invalid) -> R,
+            gaveUp: (GaveUp) -> R,
+            providerDown: (ProviderDown) -> R,
+        ): R = providerDown(this)
+    }
 
     /** Deferred past the attempt cap: quarantined with the reason. */
-    data class GaveUp(val attempts: Int, val reason: String) : ExtractionFailure
+    data class GaveUp(val attempts: Int, val reason: String) : ExtractionFailure {
+        override fun <R> fold(
+            invalid: (Invalid) -> R,
+            gaveUp: (GaveUp) -> R,
+            providerDown: (ProviderDown) -> R,
+        ): R = gaveUp(this)
+    }
 }
 
 /** What one turn yielded when nothing failed. */
 sealed interface TurnOutcome {
+    fun <R> fold(empty: () -> R, stored: (Stored) -> R): R
+    fun storedOrNull(): Stored? = fold({ null }, { it })
+
     /** The transcript has neither prompt nor reply: nothing to extract, the turn is marked. */
-    data object EmptyTurn : TurnOutcome
+    data object EmptyTurn : TurnOutcome {
+        override fun <R> fold(empty: () -> R, stored: (Stored) -> R): R = empty()
+    }
 
     /**
      * Extraction and embed landed and the turn is marked. [inserted] rows are
@@ -81,7 +111,9 @@ sealed interface TurnOutcome {
         val merged: List<Long> = emptyList(),
         val insertedIds: List<Long> = emptyList(),
         val reconciled: Int = 0,
-    ) : TurnOutcome
+    ) : TurnOutcome {
+        override fun <R> fold(empty: () -> R, stored: (Stored) -> R): R = stored(this)
+    }
 }
 
 /**
@@ -182,10 +214,10 @@ class MemoryWorker(
             emptyTurns = 0,
         )
         val report = settled.fold(start) { acc, result ->
-            when (val either = result.getOrThrow()) {
-                is Either.Left -> acc.binned(either.value)
-                is Either.Right -> acc.completed(either.value)
-            }
+            result.getOrThrow().fold(
+                { failure -> acc.binned(failure) },
+                { outcome -> acc.completed(outcome) },
+            )
         }
         record(report)
         return report
@@ -259,10 +291,11 @@ class MemoryWorker(
         }
             .attempt()
             .map { settled ->
-                val outcome: Either<ExtractionFailure, TurnOutcome> = when (settled) {
-                    is Either.Left -> Either.Left(classify(settled.value, turn.attempts, params.maxAttempts))
-                    is Either.Right -> {
-                        val stored = settled.value
+                settled.fold(
+                    { failure ->
+                        Either.Left(classify(failure, turn.attempts, params.maxAttempts))
+                    },
+                    { stored ->
                         Either.Right(
                             TurnOutcome.Stored(
                                 stored.report.inserted,
@@ -271,9 +304,8 @@ class MemoryWorker(
                                 stored.reconciled,
                             ),
                         )
-                    }
-                }
-                outcome
+                    },
+                )
             }
 
     /**
@@ -282,12 +314,12 @@ class MemoryWorker(
      * regardless of what the graph pass did.
      */
     private suspend fun buildEdges(transcript: Transcript, outcome: TurnOutcome) {
+        val stored = outcome.storedOrNull()?.takeIf { it.insertedIds.isNotEmpty() } ?: return
         val builder = edges ?: return
-        if (outcome !is TurnOutcome.Stored || outcome.insertedIds.isEmpty()) return
-        when (val result = builder.forTurn(transcript.sessionId, transcript.turnId, outcome.insertedIds)) {
-            is EdgeOutcome.Built -> if (result.total > 0) log.debug("memory edges built: {}", result)
-            is EdgeOutcome.Failed -> log.warn("memory edge building degraded: {}", result.reason)
-        }
+        builder.forTurn(transcript.sessionId, transcript.turnId, stored.insertedIds).fold(
+            built = { result -> if (result.total > 0) log.debug("memory edges built: {}", result) },
+            failed = { result -> log.warn("memory edge building degraded: {}", result.reason) },
+        )
     }
 
     /**
@@ -300,29 +332,35 @@ class MemoryWorker(
         transcript: Transcript,
         turn: MemoryStore.PendingTurn,
     ) {
-        when (failure) {
-            is ExtractionFailure.Invalid -> {
-                store.quarantine(transcript, turn.eventId, "invalid extraction: ${failure.reason}", failure.raw)
-                store.markProcessed(turn.eventId)
-            }
-            is ExtractionFailure.GaveUp -> {
-                val reason = "gave up after ${failure.attempts} attempts: ${failure.reason}"
-                store.quarantine(transcript, turn.eventId, reason, "")
-                store.markProcessed(turn.eventId)
-            }
-            is ExtractionFailure.ProviderDown -> {
-                // A breaker-open rejection is the provider's self-healing
-                // state, not progress on the turn: the attempt counter stays
-                // UNTOUCHED (16/11: 13 queued turns burned 0->5 through
-                // bumpAttempts-per-cycle on an open breaker). Real provider
-                // outages keep counting — the cap still gives up eventually.
-                if (!failure.fromOpenBreaker) store.bumpAttempts(turn.eventId)
-                log.warn(
-                    "memory extraction deferred for {} (attempt {}): {}",
-                    turn.eventId, failure.attempts, failure.reason,
-                )
-            }
-        }
+        failure.fold(
+            invalid = {
+                suspend {
+                    store.quarantine(transcript, turn.eventId, "invalid extraction: ${it.reason}", it.raw)
+                    store.markProcessed(turn.eventId)
+                }
+            },
+            gaveUp = {
+                suspend {
+                    val reason = "gave up after ${it.attempts} attempts: ${it.reason}"
+                    store.quarantine(transcript, turn.eventId, reason, "")
+                    store.markProcessed(turn.eventId)
+                }
+            },
+            providerDown = {
+                suspend {
+                    // A breaker-open rejection is the provider's self-healing
+                    // state, not progress on the turn: the attempt counter stays
+                    // UNTOUCHED (16/11: 13 queued turns burned 0->5 through
+                    // bumpAttempts-per-cycle on an open breaker). Real provider
+                    // outages keep counting — the cap still gives up eventually.
+                    if (!it.fromOpenBreaker) store.bumpAttempts(turn.eventId)
+                    log.warn(
+                        "memory extraction deferred for {} (attempt {}): {}",
+                        turn.eventId, it.attempts, it.reason,
+                    )
+                }
+            },
+        ).invoke()
     }
 
     /**
@@ -340,8 +378,8 @@ class MemoryWorker(
                 heartbeatEvery = HEARTBEAT_EVERY,
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
-                        "memory worker failed (restart {} in {}): {}: {}",
-                        attempt, nextDelay, error::class.simpleName, error.message,
+                        "memory worker failed (restart {} in {}): {}",
+                        attempt, nextDelay, error.toString(),
                     )
                 },
             )
@@ -373,22 +411,29 @@ class MemoryWorker(
          * failure defers for free, at the CURRENT attempt count, for as long
          * as the breaker stays open.
          */
+        @Suppress("TooGenericExceptionCaught") // every non-cancellation attempt failure gets a bin
         internal fun classify(e: Throwable, attemptsSoFar: Int, maxAttempts: Int): ExtractionFailure {
-            if (e is ExtractionInvalid) return ExtractionFailure.Invalid(e.reason, e.raw)
-            val reason = "${e::class.simpleName}: ${e.message}"
-            // A breaker-open rejection defers FOR FREE — the provider's state,
-            // never the turn's budget (16/11 measured cascade: one giant turn
-            // opened the breaker and 12 queued turns burned to gave-up without
-            // a single model call). It never reaches the cap: attemptsSoFar
-            // does not move while the breaker stays open.
-            val attempts: Int = when (e) {
-                is CircuitBreakerOpenException -> attemptsSoFar
-                else -> attemptsSoFar + 1
-            }
-            return if (attempts >= maxAttempts) {
-                ExtractionFailure.GaveUp(attempts, reason)
-            } else {
-                ExtractionFailure.ProviderDown(attempts, reason, fromOpenBreaker = e is CircuitBreakerOpenException)
+            fun providerFailure(attempts: Int, reason: String, fromOpenBreaker: Boolean): ExtractionFailure =
+                if (attempts >= maxAttempts) {
+                    ExtractionFailure.GaveUp(attempts, reason)
+                } else {
+                    ExtractionFailure.ProviderDown(attempts, reason, fromOpenBreaker)
+                }
+
+            return try {
+                throw e
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (invalid: ExtractionInvalid) {
+                ExtractionFailure.Invalid(invalid.reason, invalid.raw)
+            } catch (open: CircuitBreakerOpenException) {
+                // A breaker-open rejection defers FOR FREE — the provider's state,
+                // never the turn's budget (16/11 measured cascade: one giant turn
+                // opened the breaker and 12 queued turns burned to gave-up without
+                // a single model call).
+                providerFailure(attemptsSoFar, open.message ?: open.toString(), fromOpenBreaker = true)
+            } catch (other: Exception) {
+                providerFailure(attemptsSoFar + 1, other.message ?: other.toString(), fromOpenBreaker = false)
             }
         }
 
@@ -404,22 +449,24 @@ class MemoryWorker(
     }
 
     /** The failure bins, counted: invalid and gave-up quarantined, provider-down deferred. */
-    private fun WorkerReport.binned(failure: ExtractionFailure): WorkerReport = when (failure) {
-        is ExtractionFailure.Invalid -> copy(quarantined = quarantined + 1)
-        is ExtractionFailure.GaveUp -> copy(quarantined = quarantined + 1)
-        is ExtractionFailure.ProviderDown -> copy(deferred = deferred + 1)
-    }
+    private fun WorkerReport.binned(failure: ExtractionFailure): WorkerReport = failure.fold(
+        invalid = { copy(quarantined = quarantined + 1) },
+        gaveUp = { copy(quarantined = quarantined + 1) },
+        providerDown = { copy(deferred = deferred + 1) },
+    )
 
     /** The outcomes, counted: empty turns alone; stored turns with rows, merges and verdict changes. */
-    private fun WorkerReport.completed(outcome: TurnOutcome): WorkerReport = when (outcome) {
-        is TurnOutcome.EmptyTurn -> copy(emptyTurns = emptyTurns + 1)
-        is TurnOutcome.Stored -> copy(
-            processed = processed + 1,
-            memories = memories + outcome.inserted,
-            merged = merged + outcome.merged.size,
-            reconciled = reconciled + outcome.reconciled,
-        )
-    }
+    private fun WorkerReport.completed(outcome: TurnOutcome): WorkerReport = outcome.fold(
+        empty = { copy(emptyTurns = emptyTurns + 1) },
+        stored = {
+            copy(
+                processed = processed + 1,
+                memories = memories + it.inserted,
+                merged = merged + it.merged.size,
+                reconciled = reconciled + it.reconciled,
+            )
+        },
+    )
 }
 
 /**
@@ -515,10 +562,10 @@ class MemoryService(
     /** The manual save's edge pass — the same honest degrade as the worker's: log, never raise. */
     private suspend fun buildEdges(id: Long) {
         val builder = edges ?: return
-        when (val outcome = builder.forMemory(id)) {
-            is EdgeOutcome.Built -> if (outcome.total > 0) log.debug("memory edges built: {}", outcome)
-            is EdgeOutcome.Failed -> log.warn("memory edge building degraded: {}", outcome.reason)
-        }
+        builder.forMemory(id).fold(
+            built = { outcome -> if (outcome.total > 0) log.debug("memory edges built: {}", outcome) },
+            failed = { outcome -> log.warn("memory edge building degraded: {}", outcome.reason) },
+        )
     }
 
     /**

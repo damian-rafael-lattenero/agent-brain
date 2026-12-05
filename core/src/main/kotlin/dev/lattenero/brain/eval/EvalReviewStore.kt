@@ -3,7 +3,6 @@ package dev.lattenero.brain.eval
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.BrainDb
 import dev.lattenero.brain.db.sq.Eval_reviews
-import dev.lattenero.brain.rag.AnswerEvidence
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -71,9 +70,7 @@ class EvalReviewStore(private val db: Database) {
     private fun needsReview(kind: EvalKind, case: CaseResult): Boolean = when (kind) {
         EvalKind.RECALL, EvalKind.GROUNDED -> !case.ok && case.trace != null
         EvalKind.USAGE ->
-            case.answerEvidence is AnswerEvidence.InsufficientEvidence ||
-                case.answerEvidence is AnswerEvidence.InvalidModelOutput ||
-                (!case.ok && case.verdictText != null)
+            case.answerEvidence?.reviewRequired == true || (!case.ok && case.verdictText != null)
         else -> false
     }
 

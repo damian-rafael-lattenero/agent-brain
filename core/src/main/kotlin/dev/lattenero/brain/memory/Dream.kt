@@ -182,21 +182,19 @@ class DreamPass(private val store: MemoryStore, private val judge: VerdictJudge)
         val (old, new) = listOf(seed, member)
             .map { MemoryStore.NeighborRow(it.id, it.content, it.createdAt, 0.0) }
             .let { MemoryReconcile.order(it[0], it[1]) }
-        return when (val attempt = judge.judge(old.content, new.content)) {
-            is VerdictAttempt.Skipped -> {
-                log.info("dream skipped pair ({}, {}): {}", old.id, new.id, attempt.reason)
-                ReconciledPair.skipped(old, new, 0.0)
-            }
-            is VerdictAttempt.Decided -> {
-                val action = MemoryReconcile.decide(attempt.verdict)
-                when (action) {
-                    ReconcileAction.InvalidateOld -> store.invalidate(old.id)
-                    ReconcileAction.MergeIntoOld -> store.mergeInto(old.id, new.id)
-                    ReconcileAction.Nothing -> Unit
-                }
-                ReconciledPair(old.id, new.id, attempt.verdict, action, 0.0, attempt.rationale)
-            }
+        val attempt = judge.judge(old.content, new.content)
+        val decided = attempt.decidedOrNull()
+        if (decided == null) {
+            log.info("dream skipped pair ({}, {}): {}", old.id, new.id, attempt.skippedReasonOrNull())
+            return ReconciledPair.skipped(old, new, 0.0)
         }
+        val action = MemoryReconcile.decide(decided.verdict)
+        when (action) {
+            ReconcileAction.InvalidateOld -> store.invalidate(old.id)
+            ReconcileAction.MergeIntoOld -> store.mergeInto(old.id, new.id)
+            ReconcileAction.Nothing -> Unit
+        }
+        return ReconciledPair(old.id, new.id, decided.verdict, action, 0.0, decided.rationale)
     }
 
     private fun DreamCluster.report(): DreamClusterReport {

@@ -22,19 +22,26 @@ data class GroundedAnswer(val answer: String = "", val citations: List<Int> = em
 @Serializable
 sealed interface AnswerOutcome {
     val answer: String
+    fun evidence(embedModel: String, chatModel: String): AnswerEvidence.Served
 
     @Serializable
     @SerialName("grounded")
     data class Grounded(
         override val answer: String,
         val citations: List<Citation>,
-    ) : AnswerOutcome
+    ) : AnswerOutcome {
+        override fun evidence(embedModel: String, chatModel: String): AnswerEvidence.Grounded =
+            AnswerEvidence.Grounded(embedModel, chatModel, answer, citations)
+    }
 
     @Serializable
     @SerialName("insufficient_evidence")
     data class InsufficientEvidence(
         override val answer: String = AnswerService.INSUFFICIENT_ANSWER,
-    ) : AnswerOutcome
+    ) : AnswerOutcome {
+        override fun evidence(embedModel: String, chatModel: String): AnswerEvidence.InsufficientEvidence =
+            AnswerEvidence.InsufficientEvidence(embedModel, chatModel, answer)
+    }
 }
 
 @Serializable
@@ -58,12 +65,22 @@ enum class AnswerStatus(val wire: String) {
     }
 }
 
+/** One answer row's variant-specific fields, already projected without inspection. */
+data class AnswerLogEvidence(
+    val status: AnswerStatus,
+    val text: String?,
+    val citations: List<Citation>,
+    val failure: String?,
+)
+
 /** Complete answer evidence, flat enough to persist and reconstruct at the usage-eval boundary. */
 @Serializable
 sealed interface AnswerEvidence {
     val embedModel: String
     val chatModel: String
     val status: AnswerStatus
+    val reviewRequired: Boolean
+    fun log(): AnswerLogEvidence
 
     @Serializable
     sealed interface Served : AnswerEvidence {
@@ -80,7 +97,9 @@ sealed interface AnswerEvidence {
         val citations: List<Citation>,
     ) : Served {
         override val status: AnswerStatus get() = AnswerStatus.GROUNDED
+        override val reviewRequired: Boolean get() = false
         override fun outcome(): AnswerOutcome = AnswerOutcome.Grounded(answer, citations)
+        override fun log(): AnswerLogEvidence = AnswerLogEvidence(status, answer, citations, null)
     }
 
     @Serializable
@@ -91,7 +110,9 @@ sealed interface AnswerEvidence {
         override val answer: String,
     ) : Served {
         override val status: AnswerStatus get() = AnswerStatus.INSUFFICIENT_EVIDENCE
+        override val reviewRequired: Boolean get() = true
         override fun outcome(): AnswerOutcome = AnswerOutcome.InsufficientEvidence(answer)
+        override fun log(): AnswerLogEvidence = AnswerLogEvidence(status, answer, emptyList(), null)
     }
 
     @Serializable
@@ -102,6 +123,8 @@ sealed interface AnswerEvidence {
         val failure: String,
     ) : AnswerEvidence {
         override val status: AnswerStatus get() = AnswerStatus.INVALID_MODEL_OUTPUT
+        override val reviewRequired: Boolean get() = true
+        override fun log(): AnswerLogEvidence = AnswerLogEvidence(status, null, emptyList(), failure)
     }
 }
 
@@ -109,6 +132,7 @@ sealed interface AnswerEvidence {
 sealed interface AnswerAttempt {
     val retrieval: QueryResponse
     val evidence: AnswerEvidence
+    fun <R> fold(served: (Served) -> R, failed: (Failed) -> R): R
 
     data class Served(
         override val retrieval: QueryResponse,
@@ -121,12 +145,16 @@ sealed interface AnswerAttempt {
             embedModel = retrieval.embedModel,
             chatModel = evidence.chatModel,
         )
+
+        override fun <R> fold(served: (Served) -> R, failed: (Failed) -> R): R = served(this)
     }
 
     data class Failed(
         override val retrieval: QueryResponse,
         override val evidence: AnswerEvidence.InvalidModelOutput,
-    ) : AnswerAttempt
+    ) : AnswerAttempt {
+        override fun <R> fold(served: (Served) -> R, failed: (Failed) -> R): R = failed(this)
+    }
 }
 
 /**
@@ -171,17 +199,8 @@ class AnswerService(
         return served(retrieval, outcome)
     }
 
-    private fun served(retrieval: QueryResponse, outcome: AnswerOutcome): AnswerAttempt.Served {
-        val evidence = when (outcome) {
-            is AnswerOutcome.Grounded -> AnswerEvidence.Grounded(
-                retrieval.embedModel, chat.model, outcome.answer, outcome.citations,
-            )
-            is AnswerOutcome.InsufficientEvidence -> AnswerEvidence.InsufficientEvidence(
-                retrieval.embedModel, chat.model, outcome.answer,
-            )
-        }
-        return AnswerAttempt.Served(retrieval, evidence)
-    }
+    private fun served(retrieval: QueryResponse, outcome: AnswerOutcome): AnswerAttempt.Served =
+        AnswerAttempt.Served(retrieval, outcome.evidence(retrieval.embedModel, chat.model))
 
     private fun isAbstention(answer: String): Boolean =
         answer.isBlank() || answer.trim().removeSuffix(".").equals("unknown", ignoreCase = true)

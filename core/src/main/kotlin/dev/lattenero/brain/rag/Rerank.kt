@@ -1,5 +1,7 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -71,9 +73,8 @@ object Rerank {
 
     /** The model's answer → the raw 1-based numbers it named; anything else is a null verdict. */
     fun parseVerdict(raw: String): List<Int>? = runCatching {
-        val parsed = json.parseToJsonElement(raw.trim())
-        val order = (parsed as? JsonObject)?.get("order") as? kotlinx.serialization.json.JsonArray
+        val order = JsonFields.fieldArrayOrNull(json.parseToJsonElement(raw.trim()), "order")
             ?: return null
-        order.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+        order.mapNotNull(JsonValues::intOrNull)
     }.getOrNull()
 }

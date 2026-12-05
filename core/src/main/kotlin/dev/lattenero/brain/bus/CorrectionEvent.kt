@@ -1,6 +1,7 @@
 package dev.lattenero.brain.bus
 
-import kotlinx.serialization.json.JsonPrimitive
+import dev.lattenero.brain.json.JsonFields
+import kotlinx.serialization.json.JsonObject
 
 /**
  * WHAT the owner's correction means (plan U8), as a closed taxonomy: steer
@@ -32,8 +33,8 @@ enum class CorrectionKind(val wire: String) {
 data class CorrectionEvent(val kind: CorrectionKind, val text: String) {
     companion object {
         /** The payload's string field, or null when it is absent or not a string. */
-        private fun field(payload: kotlinx.serialization.json.JsonObject, key: String): String? =
-            (payload[key] as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
+        private fun field(payload: JsonObject, key: String): String? =
+            JsonFields.fieldStringOrNull(payload, key)
 
         fun of(event: BusEvent): CorrectionEvent = CorrectionEvent(
             kind = CorrectionKind.parse(field(event.payload, "kind")),

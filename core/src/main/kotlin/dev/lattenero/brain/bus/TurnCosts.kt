@@ -3,6 +3,7 @@ package dev.lattenero.brain.bus
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.eval.Cost
 import dev.lattenero.brain.eval.PriceTable
+import dev.lattenero.brain.json.JsonFields
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -77,13 +78,13 @@ object TurnCostMap {
         if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
 
     private fun str(o: JsonObject, key: String): String? =
-        (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        JsonFields.fieldStringOrNull(o, key)
 
     private fun num(o: JsonObject, key: String): Long? =
-        (o[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()?.toLong()
+        JsonFields.fieldDoubleOrNull(o, key)?.toLong()
 
     private fun dbl(o: JsonObject, key: String): Double? =
-        (o[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()
+        JsonFields.fieldDoubleOrNull(o, key)
 
     private const val MILLIS_PER_SECOND = 1000.0
 }

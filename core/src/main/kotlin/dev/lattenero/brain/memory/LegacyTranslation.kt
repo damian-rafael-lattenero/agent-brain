@@ -5,6 +5,7 @@ import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.json.JsonFields
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -155,13 +156,13 @@ class LegacyTranslation(
         private val json = Json { ignoreUnknownKeys = true }
 
         fun parse(text: String, expectedMax: Int): Map<Int, String> {
-            val root = json.parseToJsonElement(text).jsonObject
-            val items = root["items"]?.jsonArray ?: throw IllegalArgumentException("missing 'items'")
+            val root = json.parseToJsonElement(text)
+            val items = JsonFields.fieldArrayOrNull(root, "items")
+                ?: throw IllegalArgumentException("missing 'items'")
             // mapNotNull: the per-item skips are lambda returns, not loop jumps.
             return items.mapNotNull { element ->
-                val o = element as? JsonObject ?: return@mapNotNull null
-                val n = o["n"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
-                val en = o["en"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val n = JsonFields.fieldIntOrNull(element, "n") ?: return@mapNotNull null
+                val en = JsonFields.fieldContentOrNull(element, "en") ?: return@mapNotNull null
                 if (n !in 1..expectedMax || en.isBlank()) return@mapNotNull null
                 n to en.trim()
             }.toMap()

@@ -238,12 +238,13 @@ private fun serve(): Int {
         withContext(Dispatchers.Default) {
             supervisorScope {
                 val busProcess = startProcess(brain.bus.process())
-                when (brain.bus.transport) {
-                    is BusTransport.Kafka -> log.info(
+                if (brain.bus.transport.kafkaConsumer != null) {
+                    log.info(
                         "bus consumer on {} topic {} group {}",
                         config.kafkaBootstrap, config.kafkaTopic, config.kafkaGroup,
                     )
-                    BusTransport.File -> log.info("bus tailer on {} every {} ms", config.busFile, config.busPollMs)
+                } else {
+                    log.info("bus tailer on {} every {} ms", config.busFile, config.busPollMs)
                 }
                 if (config.memoryWorker) {
                     startProcess(brain.memoryWorker.process(config.memoryPollMs.milliseconds))
@@ -434,7 +435,7 @@ private fun eval(args: List<String>): Int {
             val matrixSpec = args.optionValue("--matrix")
             if (matrixSpec == null) evalSuite(invocation) else evalMatrix(invocation, matrixSpec, "--strict" in args)
         },
-        onFailure = { e -> fail("eval: ${e.message ?: e::class.simpleName}") },
+        onFailure = { e -> fail("eval: ${e.message ?: e.toString()}") },
     )
 }
 

@@ -27,9 +27,9 @@ class MemoryEvalLegs(private val timeSource: TimeSource = TimeSource.Monotonic) 
     /** The seeded rows, in suite order (contradiction: old/new interleaved). */
     suspend fun seed(brain: Brain, suite: EvalSuite): List<Long> {
         val contents = when (suite.kind) {
-            EvalKind.MEMORY -> suite.cases.filterIsInstance<MemoryCase>()
+            EvalKind.MEMORY -> suite.cases.mapNotNull { it.memoryOrNull() }
                 .flatMap { case -> listOf(case.content) + case.context }
-            EvalKind.CONTRADICTION -> suite.cases.filterIsInstance<ContradictionCase>()
+            EvalKind.CONTRADICTION -> suite.cases.mapNotNull { it.contradictionOrNull() }
                 .flatMap { listOf(it.oldFact, it.newFact) }
             else -> emptyList()
         }
@@ -51,7 +51,7 @@ class MemoryEvalLegs(private val timeSource: TimeSource = TimeSource.Monotonic) 
 
     /** Memory recall: the expected memory ranks in the top k; `related` carries the needle when asked. */
     suspend fun memoryCases(brain: Brain, suite: EvalSuite): List<CaseResult> =
-        suite.cases.filterIsInstance<MemoryCase>().map { case ->
+        suite.cases.mapNotNull { it.memoryOrNull() }.map { case ->
             val mark = timeSource.markNow()
             val response = brain.memory.search(MemorySearchRequest(query = case.question, k = case.k))
             val durationMs = mark.elapsedNow().inWholeMilliseconds
@@ -88,15 +88,15 @@ class MemoryEvalLegs(private val timeSource: TimeSource = TimeSource.Monotonic) 
 
     /** The verdict word AND the state effect, one case per seeded pair. */
     suspend fun contradictionCases(brain: Brain, suite: EvalSuite, ids: List<Long>): List<CaseResult> =
-        suite.cases.filterIsInstance<ContradictionCase>().mapIndexed { index, case ->
+        suite.cases.mapNotNull { it.contradictionOrNull() }.mapIndexed { index, case ->
             val oldId = ids[index * 2]
             val newId = ids[index * 2 + 1]
             val mark = timeSource.markNow()
             val attempt = brain.verdictJudge.judge(case.oldFact, case.newFact)
             val durationMs = mark.elapsedNow().inWholeMilliseconds
-            val decided = attempt as? VerdictAttempt.Decided
+            val decided = attempt.decidedOrNull()
             if (decided == null) {
-                val reason = (attempt as? VerdictAttempt.Skipped)?.reason ?: "no answer"
+                val reason = attempt.skippedReasonOrNull().orEmpty().ifEmpty { "no answer" }
                 return@mapIndexed CaseResult(
                     id = case.id,
                     ok = false,

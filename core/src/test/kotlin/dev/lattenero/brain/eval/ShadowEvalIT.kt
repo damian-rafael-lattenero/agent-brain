@@ -135,6 +135,6 @@ class ShadowEvalIT {
         assertThatThrownBy { ShadowEval.ShadowVerdict.parse("""{"reason":"no score"}""") }
             .hasMessage("missing 'score'")
         assertThatThrownBy { ShadowEval.ShadowVerdict.parse("rambled") }
-            .hasMessageContaining("not a JsonObject")
+            .hasMessageContaining("not a JSON object")
     }
 }

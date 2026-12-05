@@ -1,5 +1,6 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.json.JsonFields
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -44,8 +45,7 @@ object HyDe {
     fun parse(raw: String, truncated: Boolean = false): String? {
         if (truncated) return null
         val passage = runCatching {
-            val parsed = json.parseToJsonElement(raw.trim()) as? JsonObject
-            (parsed?.get("passage") as? JsonPrimitive)?.content
+            JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "passage")
         }.getOrNull()?.replace(whitespace, " ")?.trim().orEmpty()
         return passage.takeIf { it.length in MIN_PASSAGE_CHARS..MAX_PASSAGE_CHARS }
     }

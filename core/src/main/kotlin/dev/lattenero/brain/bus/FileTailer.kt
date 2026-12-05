@@ -172,8 +172,8 @@ class FileTailer private constructor(
             heartbeatEvery = HEARTBEAT_EVERY,
             onRestart = { attempt, error, nextDelay ->
                 log.warn(
-                    "tailer failed (restart {} in {}): {}: {}",
-                    attempt, nextDelay, error::class.simpleName, error.message,
+                    "tailer failed (restart {} in {}): {}",
+                    attempt, nextDelay, error.toString(),
                 )
             },
         )
@@ -213,13 +213,13 @@ class FileTailer private constructor(
                 log.warn("oversized bus line skipped at offset ~{} ({} bytes)", offset, line.length)
                 return@forEach
             }
-            when (val parsed = BusEvents.parse(line)) {
-                is BusEvents.Parsed.Ok -> events += parsed.event
-                is BusEvents.Parsed.Bad -> {
+            BusEvents.parse(line).fold(
+                ok = { event -> events += event },
+                bad = { reason ->
                     bad += 1
-                    log.warn("malformed bus line skipped at offset ~{}: {}", offset, parsed.reason)
-                }
-            }
+                    log.warn("malformed bus line skipped at offset ~{}: {}", offset, reason)
+                },
+            )
         }
         return Chunk(events, (lastNewline + 1).toLong(), bad, shrank)
     }

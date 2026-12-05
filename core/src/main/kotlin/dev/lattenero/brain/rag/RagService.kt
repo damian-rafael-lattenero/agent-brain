@@ -112,7 +112,7 @@ class RagService(
     private val documentTexts: DocumentTextReader? = null,
     private val policy: RetrievalPolicy = RetrievalPolicy(),
 ) {
-    private val log = LoggerFactory.getLogger(RagService::class.java)
+    private val log = LoggerFactory.getLogger("agent-brain.rag")
 
     /**
      * One degradation shape for every OPTIONAL chat stage (expansion,

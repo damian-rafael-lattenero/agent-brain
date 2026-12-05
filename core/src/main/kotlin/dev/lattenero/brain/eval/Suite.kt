@@ -101,6 +101,13 @@ enum class EvalAxis {
 @Serializable
 sealed interface EvalCase {
     val id: String
+    val kind: EvalKind
+
+    fun recallOrNull(): RecallCase? = null
+    fun groundedOrNull(): GroundedCase? = null
+    fun extractionOrNull(): ExtractionCase? = null
+    fun contradictionOrNull(): ContradictionCase? = null
+    fun memoryOrNull(): MemoryCase? = null
 }
 
 @Serializable
@@ -115,6 +122,9 @@ data class RecallCase(
     /** Optional support facts: if the top hit contains any needle, it really answers the question. */
     val needles: List<String> = emptyList(),
 ) : EvalCase {
+    override val kind: EvalKind get() = EvalKind.RECALL
+    override fun recallOrNull(): RecallCase = this
+
     /** Canonical first, then the curated alternatives. */
     val expectedUris: List<String> get() = listOf(uri) + alternateUris
 }
@@ -130,6 +140,9 @@ data class GroundedCase(
     /** Other documents that validly support the same answer; any one citation counts. */
     val alternateUris: List<String> = emptyList(),
 ) : EvalCase {
+    override val kind: EvalKind get() = EvalKind.GROUNDED
+    override fun groundedOrNull(): GroundedCase = this
+
     val expectedUris: List<String> get() = listOf(uri) + alternateUris
 
     companion object {
@@ -146,7 +159,10 @@ data class ExtractionCase(
     val expect: ExtractionExpect,
     val title: String = "",
     val tools: List<String> = emptyList(),
-) : EvalCase
+) : EvalCase {
+    override val kind: EvalKind get() = EvalKind.EXTRACTION
+    override fun extractionOrNull(): ExtractionCase = this
+}
 
 /**
  * One reconcile pair: the two claims are seeded raw (no dedup) into the fresh
@@ -162,7 +178,10 @@ data class ContradictionCase(
     val newFact: String,
     /** same | supersede | distinct — the verdict a good judge must return. */
     val expectedVerdict: String,
-) : EvalCase
+) : EvalCase {
+    override val kind: EvalKind get() = EvalKind.CONTRADICTION
+    override fun contradictionOrNull(): ContradictionCase = this
+}
 
 /**
  * One memory-recall case: the content is seeded as a real memory, the question
@@ -187,6 +206,9 @@ data class MemoryCase(
     val expectAbsent: Boolean = false,
     val k: Int = DEFAULT_MEMORY_K,
 ) : EvalCase {
+    override val kind: EvalKind get() = EvalKind.MEMORY
+    override fun memoryOrNull(): MemoryCase = this
+
     companion object {
         const val DEFAULT_MEMORY_K = 5
     }
@@ -282,26 +304,17 @@ data class EvalSuite(
         val duplicates = cases.groupBy { it.id }.filterValues { it.size > 1 }.keys
         if (duplicates.isNotEmpty()) throw EvalSuiteException("$name: duplicate case ids ${duplicates.sorted()}")
         cases.forEach { requireCase(it) }
-        cases.filterIsInstance<GroundedCase>().forEach { requireGrounded(it) }
-        cases.filterIsInstance<RecallCase>().forEach { requireRecall(it) }
+        cases.mapNotNull { it.groundedOrNull() }.forEach { requireGrounded(it) }
+        cases.mapNotNull { it.recallOrNull() }.forEach { requireRecall(it) }
+        cases.mapNotNull { it.contradictionOrNull() }.forEach { requireContradiction(it) }
+        cases.mapNotNull { it.memoryOrNull() }.forEach { requireMemory(it) }
     }
 
     private fun requireCase(case: EvalCase) {
         if (case.id.isBlank()) throw EvalSuiteException("$name: a case has a blank id")
-        val matches = when (kind) {
-            EvalKind.RECALL -> case is RecallCase
-            EvalKind.GROUNDED -> case is GroundedCase
-            EvalKind.EXTRACTION -> case is ExtractionCase
-            EvalKind.CONTRADICTION -> case is ContradictionCase
-            EvalKind.MEMORY -> case is MemoryCase
-            EvalKind.USAGE -> false
-            EvalKind.SHADOW -> false
-        }
-        if (!matches) {
+        if (case.kind != kind) {
             throw EvalSuiteException("$name: case ${case.id} does not match the suite kind '${kind.label}'")
         }
-        cases.filterIsInstance<ContradictionCase>().forEach { requireContradiction(it) }
-        cases.filterIsInstance<MemoryCase>().forEach { requireMemory(it) }
     }
 
     private fun requireContradiction(case: ContradictionCase) {
@@ -392,7 +405,7 @@ object EvalSuites {
             Files.readString(file)
         } else {
             val resource = if (trimmed.endsWith(".json")) "$DIR/$trimmed" else "$DIR/$trimmed.json"
-            val loader = EvalSuites::class.java.classLoader
+            val loader = ClassLoader.getSystemClassLoader()
             loader.getResourceAsStream(resource)?.bufferedReader()?.use { it.readText() }
                 ?: throw EvalSuiteException(
                     "unknown suite '$spec': no $resource on the classpath " +

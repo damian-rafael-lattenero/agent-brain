@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class P3MemoryBB {
     private val launcher: String = System.getProperty("ab.dist") ?: fail("ab.dist not set: run through `./gradlew bbLocal`")
-    private val chatModel: String = Config.DEFAULTS.getValue("chat_model").toString()
+    private val chatModel: String = Config.TEXT_DEFAULTS.getValue("chat_model")
     private val json = Json { ignoreUnknownKeys = true }
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
     private val port = ServerSocket(0).use { it.localPort }

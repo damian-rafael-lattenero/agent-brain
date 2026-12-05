@@ -33,16 +33,13 @@ class ConfigLawsTest {
     @TempDir
     lateinit var tmp: Path
 
-    /** Every knob of the fold to the field it lands in: the two must cover DEFAULTS exactly. */
-    private val fields: Map<String, (Config) -> Any> = mapOf(
+    /** Every text knob and the field it lands in. */
+    private val textFields: Map<String, (Config) -> String> = mapOf(
         "pg_url" to { c -> c.pgUrl },
         "pg_user" to { c -> c.pgUser },
         "pg_password" to { c -> c.pgPassword },
         "http_host" to { c -> c.httpHost },
-        "http_port" to { c -> c.httpPort },
         "embed_provider" to { c -> c.embedProvider },
-        "embed_dim" to { c -> c.embedDim },
-        "embed_batch" to { c -> c.embedBatch },
         "ollama_base_url" to { c -> c.ollamaBaseUrl },
         "ollama_model" to { c -> c.ollamaModel },
         "glm_base_url" to { c -> c.glmBaseUrl },
@@ -53,62 +50,63 @@ class ConfigLawsTest {
         "chat_model" to { c -> c.chatModel },
         "chat_base_url" to { c -> c.chatBaseUrl },
         "glm_chat_model" to { c -> c.glmChatModel },
-        "chat_timeout_s" to { c -> c.chatTimeoutS },
         "judge_provider" to { c -> c.judgeProvider },
         "judge_base_url" to { c -> c.judgeBaseUrl },
         "judge_model" to { c -> c.judgeModel },
+        "bus_transport" to { c -> c.busTransport },
+        "kafka_bootstrap" to { c -> c.kafkaBootstrap },
+        "kafka_topic" to { c -> c.kafkaTopic },
+        "kafka_group" to { c -> c.kafkaGroup },
+    )
+
+    /** Every integer knob and the field it lands in. */
+    private val integerFields: Map<String, (Config) -> Int> = mapOf(
+        "http_port" to { c -> c.httpPort },
+        "embed_dim" to { c -> c.embedDim },
+        "embed_batch" to { c -> c.embedBatch },
+        "chat_timeout_s" to { c -> c.chatTimeoutS },
         "judge_timeout_s" to { c -> c.judgeTimeoutS },
-        "memory_worker" to { c -> c.memoryWorker },
         "memory_poll_ms" to { c -> c.memoryPollMs },
         "memory_half_life_days" to { c -> c.memoryHalfLifeDays },
         "extraction_concurrency" to { c -> c.extractionConcurrency },
         "http_timeout_s" to { c -> c.httpTimeoutS },
-        "bus_transport" to { c -> c.busTransport },
         "bus_poll_ms" to { c -> c.busPollMs },
         "index_doc_concurrency" to { c -> c.indexDocConcurrency },
-        "rag_context" to { c -> c.ragContext },
-        "rag_questions" to { c -> c.ragQuestions },
-        "rag_relaxed_lexical" to { c -> c.ragRelaxedLexical },
         "rag_retrieval_depth" to { c -> c.ragRetrievalDepth },
         "rag_context_concurrency" to { c -> c.ragContextConcurrency },
         "rag_context_per_minute" to { c -> c.ragContextPerMinute },
         "embed_concurrency" to { c -> c.embedConcurrency },
         "embed_breaker_failures" to { c -> c.embedBreakerFailures },
         "embed_breaker_reset_s" to { c -> c.embedBreakerResetS },
-        "kafka_bootstrap" to { c -> c.kafkaBootstrap },
-        "kafka_topic" to { c -> c.kafkaTopic },
-        "kafka_group" to { c -> c.kafkaGroup },
         "kafka_partitions" to { c -> c.kafkaPartitions },
     )
 
-    private val knobNames: List<String> = Config.DEFAULTS.keys.toList()
-
-    private val integerKnobs: Set<String> = setOf(
-        "http_port", "embed_dim", "embed_batch", "chat_timeout_s", "judge_timeout_s",
-        "memory_poll_ms", "memory_half_life_days", "extraction_concurrency", "http_timeout_s",
-        "bus_poll_ms", "index_doc_concurrency", "rag_retrieval_depth", "rag_context_concurrency",
-        "rag_context_per_minute", "embed_concurrency", "embed_breaker_failures",
-        "embed_breaker_reset_s", "kafka_partitions",
+    /** Every boolean knob and the field it lands in. */
+    private val booleanFields: Map<String, (Config) -> Boolean> = mapOf(
+        "memory_worker" to { c -> c.memoryWorker },
+        "rag_context" to { c -> c.ragContext },
+        "rag_questions" to { c -> c.ragQuestions },
+        "rag_relaxed_lexical" to { c -> c.ragRelaxedLexical },
     )
 
-    private val booleanKnobs: Set<String> = setOf(
-        "memory_worker", "rag_context", "rag_questions", "rag_relaxed_lexical",
-    )
+    private val knobNames: List<String> = Config.DEFAULT_KEYS.toList()
 
-    /** A generated knob value carrying its own three boundary projections. */
+    private val integerKnobs: Set<String> = Config.INT_DEFAULTS.keys
+
+    private val booleanKnobs: Set<String> = Config.BOOLEAN_DEFAULTS.keys
+
+    /** A generated knob value and its expected scalar projection. */
     private sealed interface Sample {
-        val value: Any
-
         fun envText(): String
 
         fun fileJson(name: String): String
 
         fun other(): Sample
+
+        fun expectedValue(): String
     }
 
     private data class TextSample(val text: String) : Sample {
-        override val value: Any get() = text
-
         override fun envText(): String = text
 
         override fun fileJson(name: String): String = buildJsonObject { put(name, text) }.toString()
@@ -116,26 +114,28 @@ class ConfigLawsTest {
         override fun other(): Sample = TextSample(
             if (text in Config.BUS_TRANSPORTS) Config.BUS_TRANSPORTS.first { it != text } else "$text-file",
         )
+
+        override fun expectedValue(): String = text
     }
 
     private data class IntegerSample(val number: Int) : Sample {
-        override val value: Any get() = number
-
         override fun envText(): String = " $number "
 
         override fun fileJson(name: String): String = buildJsonObject { put(name, number) }.toString()
 
         override fun other(): Sample = IntegerSample(number + 1)
+
+        override fun expectedValue(): String = number.toString()
     }
 
     private data class BooleanSample(val flag: Boolean) : Sample {
-        override val value: Any get() = flag
-
         override fun envText(): String = if (flag) "YES" else "no"
 
         override fun fileJson(name: String): String = buildJsonObject { put(name, flag) }.toString()
 
         override fun other(): Sample = BooleanSample(!flag)
+
+        override fun expectedValue(): String = flag.toString()
     }
 
     private fun load(env: Map<String, String>, file: String?): Config {
@@ -161,11 +161,21 @@ class ConfigLawsTest {
         .map { knobNames[it] }
         .flatMap { name -> typedValue(name).map { name to it } }
 
-    private fun knobOf(config: Config, name: String): Any = fields.getValue(name)(config)
+    private fun actualValue(config: Config, name: String): String =
+        integerFields[name]?.invoke(config)?.toString()
+            ?: booleanFields[name]?.invoke(config)?.toString()
+            ?: textFields.getValue(name)(config)
+
+    private fun defaultValue(name: String): String =
+        Config.INT_DEFAULTS[name]?.toString()
+            ?: Config.BOOLEAN_DEFAULTS[name]?.toString()
+            ?: Config.TEXT_DEFAULTS.getValue(name)
 
     @Test
     fun `the selectors cover the defaults exactly - a knob without a field would hide a broken law`() {
-        assertThat(fields.keys).isEqualTo(Config.DEFAULTS.keys)
+        assertThat(textFields.keys).isEqualTo(Config.TEXT_DEFAULTS.keys)
+        assertThat(integerFields.keys).isEqualTo(Config.INT_DEFAULTS.keys)
+        assertThat(booleanFields.keys).isEqualTo(Config.BOOLEAN_DEFAULTS.keys)
     }
 
     @Test
@@ -174,7 +184,7 @@ class ConfigLawsTest {
             checkAll(200, Arb.int(0, knobNames.size - 1)) { index ->
                 val name = knobNames[index]
                 val config = load(emptyMap(), file = null)
-                assertThat(knobOf(config, name)).withFailMessage(name).isEqualTo(Config.DEFAULTS.getValue(name))
+                assertThat(actualValue(config, name)).withFailMessage(name).isEqualTo(defaultValue(name))
             }
         }
     }
@@ -186,13 +196,13 @@ class ConfigLawsTest {
                 val envKey = Config.ENV_PREFIX + name.uppercase()
 
                 val fileOnly = load(emptyMap(), file = value.fileJson(name))
-                assertThat(knobOf(fileOnly, name)).withFailMessage("file only: $name").isEqualTo(value.value)
+                assertThat(actualValue(fileOnly, name)).withFailMessage("file only: $name").isEqualTo(value.expectedValue())
 
                 val envOnly = load(mapOf(envKey to value.envText()), file = null)
-                assertThat(knobOf(envOnly, name)).withFailMessage("env only: $name").isEqualTo(value.value)
+                assertThat(actualValue(envOnly, name)).withFailMessage("env only: $name").isEqualTo(value.expectedValue())
 
                 val both = load(mapOf(envKey to value.envText()), file = value.other().fileJson(name))
-                assertThat(knobOf(both, name)).withFailMessage("env over file: $name").isEqualTo(value.value)
+                assertThat(actualValue(both, name)).withFailMessage("env over file: $name").isEqualTo(value.expectedValue())
             }
         }
     }

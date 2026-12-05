@@ -83,17 +83,19 @@ object EvalAssertions {
      * expected content. [ParseOutcome.Invalid] is a failure with the parser's
      * reason (the same reason production quarantine records).
      */
-    fun extraction(expect: ExtractionExpect, outcome: ParseOutcome): ExtractionCheck = when (outcome) {
-        is ParseOutcome.Invalid -> ExtractionCheck(
-            ok = false,
-            facts = 0,
-            decisions = 0,
-            preferences = 0,
-            summary = "",
-            failure = "invalid extraction: ${outcome.reason}",
-        )
-        is ParseOutcome.Parsed -> {
-            val extraction = outcome.extraction
+    fun extraction(expect: ExtractionExpect, outcome: ParseOutcome): ExtractionCheck = outcome.fold(
+        invalid = {
+            ExtractionCheck(
+                ok = false,
+                facts = 0,
+                decisions = 0,
+                preferences = 0,
+                summary = "",
+                failure = "invalid extraction: ${it.reason}",
+            )
+        },
+        parsed = {
+            val extraction = it.extraction
             val failure = firstFailure(expect, extraction)
             ExtractionCheck(
                 ok = failure == null,
@@ -103,8 +105,8 @@ object EvalAssertions {
                 summary = extraction.summary,
                 failure = failure,
             )
-        }
-    }
+        },
+    )
 
     private fun firstFailure(expect: ExtractionExpect, extraction: Extraction): String? =
         failures(expect, extraction).firstOrNull()

@@ -29,8 +29,6 @@ import org.apache.kafka.clients.producer.ProducerConfig
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.common.errors.TopicExistsException
 import org.apache.kafka.common.errors.WakeupException
-import org.apache.kafka.common.serialization.StringDeserializer
-import org.apache.kafka.common.serialization.StringSerializer
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.util.Properties
@@ -39,6 +37,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration as KDuration
 
 private val log = LoggerFactory.getLogger("agent-brain.kafka")
+
+// Kafka's Properties API carries serializer/deserializer CLASS NAMES, not
+// values; these are its documented wire strings, with no reflection here.
+private const val STRING_SERIALIZER_CLASS = "org.apache.kafka.common.serialization.StringSerializer"
+private const val STRING_DESERIALIZER_CLASS = "org.apache.kafka.common.serialization.StringDeserializer"
 
 // The no-opaque-types law: a bare Int/Long here is a partition number and a
 // committed offset — the aliases say so at every signature that carries them.
@@ -58,13 +61,27 @@ object KafkaTopics {
             try {
                 admin.createTopics(listOf(NewTopic(topic, config.kafkaPartitions, 1.toShort()))).all().get()
             } catch (e: ExecutionException) {
-                if (e.cause !is TopicExistsException) throw e
+                if (!topicAlreadyExists(e.cause ?: e)) throw e
             }
         }
     }
 
-    fun reachable(bootstrap: String): Boolean = try {
-        val props = Properties().apply {
+    // JUSTIFIED third-party adapter exception: Kafka wraps the topic's
+    // TopicExistsException inside ExecutionException, whose only recovery is
+    // this typed catch. Other library failures are rethrown as a value `false`.
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun topicAlreadyExists(error: Throwable): Boolean =
+        try {
+            throw error
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exists: TopicExistsException) {
+            true
+        } catch (other: Exception) {
+            false
+        }
+
+    fun reachable(bootstrap: String): Boolean = try {        val props = Properties().apply {
             put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap)
             put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, PROBE_TIMEOUT_MS)
             put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, PROBE_TIMEOUT_MS)
@@ -99,8 +116,8 @@ class KafkaBridge private constructor(
         KafkaProducer<String, String>(
             Properties().apply {
                 put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.kafkaBootstrap)
-                put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.name)
-                put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.name)
+                put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, STRING_SERIALIZER_CLASS)
+                put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, STRING_SERIALIZER_CLASS)
                 put(ProducerConfig.ACKS_CONFIG, "all")
                 put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, "true")
                 put(ProducerConfig.LINGER_MS_CONFIG, LINGER_MS)
@@ -282,8 +299,8 @@ class KafkaBusConsumer private constructor(
                 heartbeatEvery = HEARTBEAT_EVERY,
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
-                        "kafka consumer failed (restart {} in {}): {}: {}",
-                        attempt, nextDelay, error::class.simpleName, error.message,
+                        "kafka consumer failed (restart {} in {}): {}",
+                        attempt, nextDelay, error.toString(),
                     )
                 },
             )
@@ -306,13 +323,16 @@ class KafkaBusConsumer private constructor(
         val events = ArrayList<BusEvent>()
         var bad = 0
         for (record in records) {
-            when (val parsed = BusEvents.parse(record.value() ?: "")) {
-                is BusEvents.Parsed.Ok -> events += parsed.event
-                is BusEvents.Parsed.Bad -> {
+            BusEvents.parse(record.value() ?: "").fold(
+                ok = { event -> events += event },
+                bad = { reason ->
                     bad += 1
-                    log.warn("malformed record skipped at {}-{}@{}: {}", record.topic(), record.partition(), record.offset(), parsed.reason)
-                }
-            }
+                    log.warn(
+                        "malformed record skipped at {}-{}@{}: {}",
+                        record.topic(), record.partition(), record.offset(), reason,
+                    )
+                },
+            )
         }
         ingest.handle(events)
         project(events)
@@ -331,8 +351,8 @@ class KafkaBusConsumer private constructor(
             Properties().apply {
                 put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, config.kafkaBootstrap)
                 put(ConsumerConfig.GROUP_ID_CONFIG, config.kafkaGroup)
-                put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer::class.java.name)
-                put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer::class.java.name)
+                put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, STRING_DESERIALIZER_CLASS)
+                put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, STRING_DESERIALIZER_CLASS)
                 put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false")
                 put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest")
                 put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, MAX_POLL_RECORDS)

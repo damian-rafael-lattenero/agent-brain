@@ -15,11 +15,15 @@ sealed interface BusTransport {
     /** The knob's wire value, for status reports and metrics. */
     val wire: String
 
+    /** The Kafka consumer when this transport is Kafka; absent for the file tailer. */
+    val kafkaConsumer: KafkaBusConsumer?
+
     data object File : BusTransport {
         override val wire: String get() = Config.BUS_TRANSPORT_FILE
+        override val kafkaConsumer: KafkaBusConsumer? get() = null
     }
 
-    class Kafka(val consumer: KafkaBusConsumer) : BusTransport {
+    class Kafka(override val kafkaConsumer: KafkaBusConsumer) : BusTransport {
         override val wire: String get() = Config.BUS_TRANSPORT_KAFKA
     }
 

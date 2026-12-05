@@ -67,7 +67,7 @@ abstract class BaseProvider : EmbeddingProvider {
     } catch (e: ProviderException) {
         ProviderHealth(name, model, dim, ok = false, detail = e.message ?: e.toString())
     } catch (e: Exception) {
-        ProviderHealth(name, model, dim, ok = false, detail = "${e::class.simpleName}: ${e.message}")
+        ProviderHealth(name, model, dim, ok = false, detail = e.toString())
     }
 
     companion object {

@@ -16,13 +16,13 @@ class MemoryWorkerTest {
     @Test
     fun `a provider failure under the cap defers with the attempt counted`() {
         val failure = MemoryWorker.classify(ProviderUnavailable("llm offline"), attemptsSoFar = 1, maxAttempts = 5)
-        assertThat(failure).isEqualTo(ExtractionFailure.ProviderDown(attempts = 2, reason = "ProviderUnavailable: llm offline"))
+        assertThat(failure).isEqualTo(ExtractionFailure.ProviderDown(attempts = 2, reason = "llm offline"))
     }
 
     @Test
     fun `the same failure at the cap gives up instead of deferring`() {
         val failure = MemoryWorker.classify(ProviderUnavailable("llm offline"), attemptsSoFar = 4, maxAttempts = 5)
-        assertThat(failure).isEqualTo(ExtractionFailure.GaveUp(attempts = 5, reason = "ProviderUnavailable: llm offline"))
+        assertThat(failure).isEqualTo(ExtractionFailure.GaveUp(attempts = 5, reason = "llm offline"))
     }
 
     @Test
@@ -34,7 +34,7 @@ class MemoryWorkerTest {
         assertThat(failure).isEqualTo(
             ExtractionFailure.ProviderDown(
                 attempts = 4,
-                reason = "CircuitBreakerOpenException: Circuit breaker is open",
+                reason = "Circuit breaker is open",
                 fromOpenBreaker = true,
             ),
         )
@@ -43,6 +43,6 @@ class MemoryWorkerTest {
     @Test
     fun `a real outage keeps counting - the cap still gives up eventually`() {
         val failure = MemoryWorker.classify(ProviderUnavailable("llm offline"), attemptsSoFar = 1, maxAttempts = 5)
-        assertThat(failure).isEqualTo(ExtractionFailure.ProviderDown(attempts = 2, reason = "ProviderUnavailable: llm offline"))
+        assertThat(failure).isEqualTo(ExtractionFailure.ProviderDown(attempts = 2, reason = "llm offline"))
     }
 }

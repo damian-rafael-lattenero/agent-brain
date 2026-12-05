@@ -4,16 +4,14 @@ import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.nio.file.Files
@@ -80,7 +78,7 @@ class ShadowEval(
         }
         val replies: List<ShadowRow> = rows.mapNotNull { row ->
             val reply = runCatching {
-                json.parseToJsonElement(row.payload_text).jsonObject["reply"]?.jsonPrimitive?.content
+                JsonFields.fieldContentOrNull(json.parseToJsonElement(row.payload_text), "reply")
             }.getOrNull() ?: return@mapNotNull null
             if (reply.length < minReplyLen) return@mapNotNull null
             ShadowRow(row.id, row.sid, row.turn, row.ts, reply)
@@ -136,9 +134,7 @@ class ShadowEval(
             brainDb.busEventsQueries.shadowPrompt(sid = sid, turn = turn).executeAsOneOrNull()
         }
         val prompt: String = promptRow.orEmpty().let { row ->
-            runCatching {
-                json.parseToJsonElement(row).jsonObject["prompt"]?.jsonPrimitive?.content
-            }.getOrNull()
+            runCatching { JsonFields.fieldContentOrNull(json.parseToJsonElement(row), "prompt") }.getOrNull()
         }.orEmpty()
         val user = renderTurn(prompt, reply)
         val mark = TimeSource.Monotonic.markNow()
@@ -192,12 +188,13 @@ class ShadowEval(
             private val json = Json { ignoreUnknownKeys = true }
 
             fun parse(text: String): ShadowVerdict {
-                val root = json.parseToJsonElement(text).jsonObject
-                val score = root["score"]?.jsonPrimitive?.intOrNull
+                val root = JsonValues.objectOrNull(json.parseToJsonElement(text))
+                    ?: throw IllegalArgumentException("verdict is not a JSON object")
+                val score = JsonValues.intOrNull(root["score"])
                     ?: throw IllegalArgumentException("missing 'score'")
                 // require: the caller grades this case FAILED on the message.
                 require(score in MIN_SCORE..MAX_SCORE) { "score $score outside $MIN_SCORE..$MAX_SCORE" }
-                val reason = (root["reason"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                val reason = JsonValues.contentOrNull(root["reason"]).orEmpty()
                 return ShadowVerdict(score, reason)
             }
         }

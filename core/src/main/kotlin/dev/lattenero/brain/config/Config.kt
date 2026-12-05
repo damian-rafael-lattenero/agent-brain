@@ -1,12 +1,11 @@
 package dev.lattenero.brain.config
 
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
@@ -15,6 +14,51 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 class ConfigException(message: String) : RuntimeException(message)
+
+/** Environment over JSON over declared default, one reader per declared type. */
+private class ConfigReader(
+    private val env: Map<String, String>,
+    private val file: JsonObject,
+) {
+    fun text(name: String): String =
+        env[envKey(name)]
+            ?: file[name]?.let {
+                JsonValues.stringOrNull(it)
+                    ?: invalid("$name expects a string in config.json, got $it")
+            }
+            ?: Config.TEXT_DEFAULTS[name]
+            ?: invalid("no text default for $name")
+
+    fun integer(name: String): Int =
+        env[envKey(name)]?.let { raw ->
+            raw.trim().toIntOrNull() ?: invalid("${envKey(name)} expects an integer, got '$raw'")
+        }
+            ?: file[name]?.let {
+                JsonValues.intOrNull(it)
+                    ?: invalid("$name expects an integer in config.json, got $it")
+            }
+            ?: Config.INT_DEFAULTS[name]
+            ?: invalid("no integer default for $name")
+
+    fun flag(name: String): Boolean =
+        env[envKey(name)]?.let { raw -> envFlag(name, raw) }
+            ?: file[name]?.let {
+                JsonValues.booleanOrNull(it)
+                    ?: invalid("$name expects true or false in config.json, got $it")
+            }
+            ?: Config.BOOLEAN_DEFAULTS[name]
+            ?: invalid("no boolean default for $name")
+
+    private fun envFlag(name: String, raw: String): Boolean = when (raw.trim().lowercase()) {
+        "1", "true", "yes", "on" -> true
+        "0", "false", "no", "off" -> false
+        else -> invalid("${envKey(name)} expects true or false, got '$raw'")
+    }
+
+    private fun envKey(name: String): String = Config.ENV_PREFIX + name.uppercase()
+
+    private fun invalid(message: String): Nothing = throw ConfigException(message)
+}
 
 /**
  * THE single source of agent-brain paths and knobs (ADR-002).
@@ -155,59 +199,66 @@ data class Config(
         const val BUS_TRANSPORT_KAFKA = "kafka"
         val BUS_TRANSPORTS: Set<String> = setOf(BUS_TRANSPORT_FILE, BUS_TRANSPORT_KAFKA)
 
-        val DEFAULTS: Map<String, Any> = linkedMapOf(
+        val TEXT_DEFAULTS: Map<String, String> = linkedMapOf(
             "pg_url" to "jdbc:postgresql://127.0.0.1:5433/agent_brain",
             "pg_user" to "brain",
             "pg_password" to "brain",
             "http_host" to "127.0.0.1",
-            "http_port" to 8765,
             "embed_provider" to "ollama",
-            "embed_dim" to 768,
-            "embed_batch" to 32,
             "ollama_base_url" to "http://127.0.0.1:11434",
             "ollama_model" to "nomic-embed-text",
             "glm_base_url" to "https://api.z.ai/api/paas/v4",
             "glm_model" to "embedding-3",
             "opencode_base_url" to "https://opencode.ai/inference/go/openai/v1",
             "opencode_model" to "qwen3-embedding-8b",
-    "chat_provider" to "ollama", // ollama | glm | openai | fake
-    "chat_model" to "qwen2.5:1.5b",
-    "chat_base_url" to "", // openai shape: the OpenAI-compatible endpoint (blank = unused by ollama/glm)
-    "glm_chat_model" to "glm-5.3-flash",
-    // 240: a capped giant-chunk generation measures 90-130 s on qwen2.5:1.5b —
-    // 120 left zero headroom and opened the breaker on every replay round.
-    "chat_timeout_s" to 240,
-    "judge_provider" to "", // blank = same chat as the extractor; ollama | glm | openai | fake
-    "judge_base_url" to "", // blank = the provider's own default
-    "judge_model" to "",
-    "judge_timeout_s" to 120,
-    "memory_worker" to true,
-    "memory_poll_ms" to 2000,
-    "memory_half_life_days" to 30,
-    // turns extracted at a time; the chat runner is ONE ollama process (16/11:
-    // unbounded batch concurrency just queued behind itself into timeouts)
-    "extraction_concurrency" to 1,
-            "http_timeout_s" to 60,
+            "chat_provider" to "ollama", // ollama | glm | openai | fake
+            "chat_model" to "qwen2.5:1.5b",
+            "chat_base_url" to "", // openai shape: blank = unused by ollama/glm
+            "glm_chat_model" to "glm-5.3-flash",
+            "judge_provider" to "", // blank = same chat as the extractor
+            "judge_base_url" to "", // blank = the provider's own default
+            "judge_model" to "",
             "bus_transport" to "file",
-    "bus_poll_ms" to 500,
-    "index_doc_concurrency" to 2,
-    "rag_context" to false,
-    "rag_questions" to false,
-    "rag_relaxed_lexical" to false,
-    "rag_retrieval_depth" to 0,
-    // one in-flight call by default: the old local runner had a single slot;
-    // a remote judge provider raises this in config.json
-    "rag_context_concurrency" to 1,
-    // 0 = unbounded; the remote provider's measured per-minute admission cap
-    "rag_context_per_minute" to 0,
-    "embed_concurrency" to 2,
-    "embed_breaker_failures" to 5,
-    "embed_breaker_reset_s" to 30,
             "kafka_bootstrap" to "127.0.0.1:19092",
             "kafka_topic" to "agent-brain.bus",
-    "kafka_group" to "agent-brain",
-    "kafka_partitions" to 3,
+            "kafka_group" to "agent-brain",
         )
+
+        val INT_DEFAULTS: Map<String, Int> = linkedMapOf(
+            "http_port" to 8765,
+            "embed_dim" to 768,
+            "embed_batch" to 32,
+            // 240: a capped giant-chunk generation measures 90-130 s —
+            // 120 left zero headroom and opened the breaker on every replay.
+            "chat_timeout_s" to 240,
+            "judge_timeout_s" to 120,
+            "memory_poll_ms" to 2000,
+            "memory_half_life_days" to 30,
+            // turns extracted at a time; the chat runner is ONE ollama process.
+            "extraction_concurrency" to 1,
+            "http_timeout_s" to 60,
+            "bus_poll_ms" to 500,
+            "index_doc_concurrency" to 2,
+            "rag_retrieval_depth" to 0,
+            // one in-flight call: a remote judge provider raises this in config.json.
+            "rag_context_concurrency" to 1,
+            // 0 = unbounded; the remote provider's measured per-minute admission cap.
+            "rag_context_per_minute" to 0,
+            "embed_concurrency" to 2,
+            "embed_breaker_failures" to 5,
+            "embed_breaker_reset_s" to 30,
+            "kafka_partitions" to 3,
+        )
+
+        val BOOLEAN_DEFAULTS: Map<String, Boolean> = linkedMapOf(
+            "memory_worker" to true,
+            "rag_context" to false,
+            "rag_questions" to false,
+            "rag_relaxed_lexical" to false,
+        )
+
+        val DEFAULT_KEYS: Set<String> =
+            TEXT_DEFAULTS.keys + INT_DEFAULTS.keys + BOOLEAN_DEFAULTS.keys
 
         fun load(
             env: Map<String, String> = System.getenv(),
@@ -217,9 +268,19 @@ data class Config(
             val configPath = env["AB_CONFIG"]?.let(Paths::get) ?: base.resolve("config.json")
             val fileCfg = readFile(configPath)
             requireKnownKeys(configPath, fileCfg)
-            fun str(name: String) = resolve(name, env, fileCfg) as String
-            fun int(name: String) = resolve(name, env, fileCfg) as Int
-            fun bool(name: String) = resolve(name, env, fileCfg) as Boolean
+            return configFrom(base, configPath, env, fileCfg)
+        }
+
+        private fun configFrom(
+            base: Path,
+            configPath: Path,
+            env: Map<String, String>,
+            fileCfg: JsonObject,
+        ): Config {
+            val reader = ConfigReader(env, fileCfg)
+            val str: (String) -> String = reader::text
+            val int: (String) -> Int = reader::integer
+            val bool: (String) -> Boolean = reader::flag
             fun secret(name: String): String = env[name]?.trim().takeUnless { it.isNullOrEmpty() }.orEmpty()
             val judgeKey: String = secret("JUDGE_API_KEY").ifBlank { judgeKeyFile(base) }
             return Config(
@@ -275,12 +336,12 @@ data class Config(
         }
 
         /** An unknown config key is a typo, not a silent default: fail loudly naming the allowed set. */
-        private fun requireKnownKeys(configPath: Path, fileCfg: Map<String, JsonPrimitive>) {
-            val unknown = (fileCfg.keys - DEFAULTS.keys).sorted()
+        private fun requireKnownKeys(configPath: Path, fileCfg: JsonObject) {
+            val unknown = (fileCfg.keys - DEFAULT_KEYS).sorted()
             if (unknown.isEmpty()) return
             throw ConfigException(
                 "unknown keys in $configPath: ${unknown.joinToString()} " +
-                    "(known: ${DEFAULTS.keys.sorted().joinToString()})",
+                    "(known: ${DEFAULT_KEYS.sorted().joinToString()})",
             )
         }
 
@@ -288,32 +349,12 @@ data class Config(
         private fun opencodeKey(env: Map<String, String>): String =
             (env["OPENCODE_API_KEY"] ?: env["GLM_API_KEY"] ?: env["ZAI_API_KEY"]).orEmpty()
 
-        internal fun resolve(name: String, env: Map<String, String>, fileCfg: Map<String, JsonPrimitive>): Any {
-            val default = DEFAULTS.getValue(name)
-            env[ENV_PREFIX + name.uppercase()]?.let { return coerceEnv(name, default, it) }
-            fileCfg[name]?.let { return coerceJson(name, default, it) }
-            return default
-        }
-
         /** `bus_transport` selects a real transport; anything else fails loudly naming the key and the valid values. */
         private fun validTransport(value: String): String {
             if (value !in BUS_TRANSPORTS) {
                 throw ConfigException("bus_transport must be ${BUS_TRANSPORTS.joinToString(" | ")}, got '$value'")
             }
             return value
-        }
-
-        private fun coerceEnv(name: String, default: Any, raw: String): Any = when (default) {
-            is Boolean -> raw.trim().lowercase() in setOf("1", "true", "yes", "on")
-            is Int -> raw.trim().toIntOrNull()
-                ?: throw ConfigException("$ENV_PREFIX${name.uppercase()} expects an integer, got '$raw'")
-            else -> raw
-        }
-
-        private fun coerceJson(name: String, default: Any, value: JsonPrimitive): Any = when (default) {
-            is Boolean -> value.booleanOrNull ?: throw ConfigException("$name expects true or false in config.json, got $value")
-            is Int -> value.intOrNull ?: throw ConfigException("$name expects an integer in config.json, got $value")
-            else -> if (value.isString) value.content else throw ConfigException("$name expects a string in config.json, got $value")
         }
 
         /**
@@ -326,22 +367,23 @@ data class Config(
             return if (Files.exists(keyFile)) Files.readString(keyFile).trim() else ""
         }
 
-        private fun readFile(path: Path): Map<String, JsonPrimitive> {
-            if (!Files.exists(path)) return emptyMap()
-            val text = try {
-                Files.readString(path)
-            } catch (e: IOException) {
-                throw ConfigException("config unreadable: $path (${e.message})")
-            }
-            val element = try {
-                Json.parseToJsonElement(text)
-            } catch (e: SerializationException) {
-                throw ConfigException("config is not valid JSON: $path (${e.message})")
-            }
-            val obj = element as? JsonObject ?: throw ConfigException("config must be a JSON object: $path")
-            return obj.mapValues { (key, value) ->
-                value as? JsonPrimitive ?: throw ConfigException("$key must be a scalar value in $path")
-            }
+        private fun readFile(path: Path): JsonObject {
+            if (!Files.exists(path)) return JsonObject(emptyMap())
+            val element = parseJson(readText(path), path)
+            return JsonValues.objectOrNull(element)
+                ?: throw ConfigException("config must be a JSON object: $path")
+        }
+
+        private fun readText(path: Path): String = try {
+            Files.readString(path)
+        } catch (e: IOException) {
+            throw ConfigException("config unreadable: $path (${e.message})")
+        }
+
+        private fun parseJson(text: String, path: Path): JsonElement = try {
+            Json.parseToJsonElement(text)
+        } catch (e: SerializationException) {
+            throw ConfigException("config is not valid JSON: $path (${e.message})")
         }
     }
 }

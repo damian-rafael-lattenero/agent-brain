@@ -97,6 +97,7 @@ class RagQueryLogger(private val db: Database) {
                         at = at,
                     )
                 } else {
+                    val answerLog = answer.log()
                     brainDb.ragQueryLogQueries.insertRagAnswerLog(
                         query = entry.query,
                         chunkIds = chunkIds,
@@ -106,15 +107,15 @@ class RagQueryLogger(private val db: Database) {
                         graded = !entersQueue,
                         verdicts = verdicts,
                         at = at,
-                        answerStatus = answer.status.wire,
-                        answerText = (answer as? AnswerEvidence.Served)?.answer,
+                        answerStatus = answerLog.status.wire,
+                        answerText = answerLog.text,
                         answerCitations = json.encodeToString(
                             ListSerializer(Citation.serializer()),
-                            (answer as? AnswerEvidence.Grounded)?.citations.orEmpty(),
+                            answerLog.citations,
                         ),
                         embedModel = answer.embedModel,
                         chatModel = answer.chatModel,
-                        answerFailure = (answer as? AnswerEvidence.InvalidModelOutput)?.failure,
+                        answerFailure = answerLog.failure,
                     )
                 }
             }

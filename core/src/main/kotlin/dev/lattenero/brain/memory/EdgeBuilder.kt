@@ -8,11 +8,16 @@ import kotlinx.coroutines.CancellationException
  * caller logs it and the memory write stands regardless.
  */
 sealed interface EdgeOutcome {
+    fun <R> fold(built: (Built) -> R, failed: (Failed) -> R): R
+
     data class Built(val related: Int, val cooccur: Int, val temporal: Int) : EdgeOutcome {
         val total: Int get() = related + cooccur + temporal
+        override fun <R> fold(built: (Built) -> R, failed: (Failed) -> R): R = built(this)
     }
 
-    data class Failed(val reason: String) : EdgeOutcome
+    data class Failed(val reason: String) : EdgeOutcome {
+        override fun <R> fold(built: (Built) -> R, failed: (Failed) -> R): R = failed(this)
+    }
 }
 
 /**
@@ -82,6 +87,6 @@ class EdgeBuilder(private val graph: MemoryGraphStore, private val halfLifeDays:
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
-        EdgeOutcome.Failed("${e::class.simpleName}: ${e.message}")
+        EdgeOutcome.Failed(e.message ?: e.toString())
     }
 }

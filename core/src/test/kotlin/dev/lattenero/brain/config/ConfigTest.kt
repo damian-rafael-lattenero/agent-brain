@@ -21,7 +21,7 @@ class ConfigTest {
     @Test
     fun `defaults apply when neither env nor file says otherwise`() {
         val config = load()
-        assertThat(config.pgUrl).isEqualTo(Config.DEFAULTS["pg_url"])
+        assertThat(config.pgUrl).isEqualTo(Config.TEXT_DEFAULTS.getValue("pg_url"))
         assertThat(config.httpPort).isEqualTo(8765)
         assertThat(config.embedProvider).isEqualTo("ollama")
         assertThat(config.embedDim).isEqualTo(768)
@@ -70,7 +70,8 @@ class ConfigTest {
         assertThatThrownBy { load(file = "[1, 2]") }
             .hasMessageContaining("JSON object")
         assertThatThrownBy { load(file = """{"pg_url": {"nested": true}}""") }
-            .hasMessageContaining("scalar")
+            .hasMessageContaining("pg_url")
+            .hasMessageContaining("string")
     }
 
     @Test

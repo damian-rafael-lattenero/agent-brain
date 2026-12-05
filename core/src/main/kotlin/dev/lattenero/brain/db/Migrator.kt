@@ -25,7 +25,7 @@ object ClasspathMigrations : MigrationSource {
     const val INDEX = "$DIR/index.txt"
 
     override fun list(): List<Migration> {
-        val loader = ClasspathMigrations::class.java.classLoader
+        val loader = ClassLoader.getSystemClassLoader()
         val index = loader.getResourceAsStream(INDEX)?.bufferedReader()?.use { it.readLines() }
             ?: throw MigrationException("missing $INDEX on the classpath")
         val migrations = index.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { name ->

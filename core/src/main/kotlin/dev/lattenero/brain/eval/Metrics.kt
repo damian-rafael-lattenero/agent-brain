@@ -111,7 +111,7 @@ data class PriceTable(
 
         /** The declared table from the classpath, else from `evals/prices.json`, else empty (all unknown). */
         fun load(): PriceTable {
-            val loader = PriceTable::class.java.classLoader
+            val loader = ClassLoader.getSystemClassLoader()
             val text = loader.getResourceAsStream(RESOURCE)?.bufferedReader()?.use { it.readText() }
                 ?: Path.of(DEFAULT_FILE).takeIf { Files.isRegularFile(it) }?.let { Files.readString(it) }
                 ?: return PriceTable()

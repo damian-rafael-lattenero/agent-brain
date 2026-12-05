@@ -120,7 +120,7 @@ class Readiness(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        DbCheck(ok = false, expectedEmbedDim = config.embedDim, detail = "${e::class.simpleName}: ${e.message}")
+        DbCheck(ok = false, expectedEmbedDim = config.embedDim, detail = e.toString())
     }
 }
 
@@ -157,17 +157,32 @@ internal suspend fun <T> receiveBodyOrBadRequest(
 private suspend inline fun <reified T> ApplicationCall.receiveBodyOrBadRequest(hint: String): T? =
     receiveBodyOrBadRequest(hint, { receive<T>() }, { respond(HttpStatusCode.BadRequest, ErrorResponse(it)) })
 
-/**
- * The same law for the handler body (was: five copies in the routes below):
- * run [block], answering [failureType] as a 400 carrying the exception's
- * message (or [hint] when it has none). Cancellation is not a bad request:
- * the CE arm rethrows first, so a cancelled route unwinds and a disconnected
- * client never reads a misleading 400, and any other exception is a bug that
- * propagates to the envelope, not a 400. [badRequest] is the effect edge, so
- * the law is provable without an HTTP engine.
- */
-internal suspend fun runOrBadRequest(
-    failureType: Class<out Throwable>,
+private suspend fun ApplicationCall.respondBadRequest(hint: String, reason: String?) {
+    respond(HttpStatusCode.BadRequest, ErrorResponse(reason ?: hint))
+}
+
+/** Typed route catches replace a generic exception-class check; cancellation always propagates. */
+private suspend fun ApplicationCall.runRagOrBadRequest(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RagQueryException) {
+        respondBadRequest("bad query", e.message)
+    }
+}
+
+private suspend fun ApplicationCall.runMemoryOrBadRequest(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: MemoryRequestException) {
+        respondBadRequest("bad request", e.message)
+    }
+}
+
+internal suspend fun runIllegalArgumentOrBadRequest(
     hint: String,
     badRequest: suspend (String) -> Unit,
     block: suspend () -> Unit,
@@ -176,21 +191,12 @@ internal suspend fun runOrBadRequest(
         block()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
-        if (failureType.isInstance(e)) badRequest(e.message ?: hint) else throw e
+    } catch (e: IllegalArgumentException) {
+        badRequest(e.message ?: hint)
     }
 
-/** The same law at the routes, one line per endpoint: run the handler, or answer the 400. */
-private suspend fun ApplicationCall.runOrBadRequest(
-    failureType: Class<out Throwable>,
-    hint: String = "bad request",
-    block: suspend () -> Unit,
-): Unit = runOrBadRequest(
-    failureType,
-    hint,
-    { respond(HttpStatusCode.BadRequest, ErrorResponse(it)) },
-    block,
-)
+private suspend fun ApplicationCall.runIllegalArgumentOrBadRequest(hint: String, block: suspend () -> Unit): Unit =
+    runIllegalArgumentOrBadRequest(hint, { respondBadRequest(hint, it) }, block)
 
 fun Application.brainModule(
     config: Config,
@@ -240,7 +246,7 @@ fun Application.brainModule(
                 val request =
                     call.receiveBodyOrBadRequest<QueryRequest>("body must be {\"query\": string, \"k\"?: int}")
                         ?: return@post
-                call.runOrBadRequest(RagQueryException::class.java, "bad query") {
+                call.runRagOrBadRequest {
                     val retrievalMark = TimeSource.Monotonic.markNow()
                     val response = rag.query(request)
                     // The application-specific eval's raw material: what a real
@@ -267,7 +273,7 @@ fun Application.brainModule(
                 val request = call.receiveBodyOrBadRequest<AnswerRequest>(
                     "body must be {\"query\": string, \"k\"?: int}",
                 ) ?: return@post
-                call.runOrBadRequest(RagQueryException::class.java, "bad query") {
+                call.runRagOrBadRequest {
                     val answerMark = TimeSource.Monotonic.markNow()
                     val attempt = answer.answer(request)
                     ragQueryLogger?.log(
@@ -275,13 +281,17 @@ fun Application.brainModule(
                         answerMark.elapsedNow().inWholeMilliseconds,
                         QuerySource.parse(call.request.headers["X-Brain-Source"]),
                     )
-                    when (attempt) {
-                        is AnswerAttempt.Served -> call.respond(attempt.response())
-                        is AnswerAttempt.Failed -> call.respond(
-                            HttpStatusCode.BadGateway,
-                            ErrorResponse(attempt.evidence.failure),
-                        )
-                    }
+                    attempt.fold(
+                        served = { result -> suspend { call.respond(result.response()) } },
+                        failed = { result ->
+                            suspend {
+                                call.respond(
+                                    HttpStatusCode.BadGateway,
+                                    ErrorResponse(result.evidence.failure),
+                                )
+                            }
+                        },
+                    ).invoke()
                 }
             }
         }
@@ -290,7 +300,7 @@ fun Application.brainModule(
                 val request =
                     call.receiveBodyOrBadRequest<MemorySearchRequest>("body must be {\"query\": string, \"k\"?: int}")
                         ?: return@post
-                call.runOrBadRequest(MemoryRequestException::class.java) {
+                call.runMemoryOrBadRequest {
                     call.respond(memory.search(request))
                 }
             }
@@ -299,13 +309,13 @@ fun Application.brainModule(
                     call.receiveBodyOrBadRequest<MemorySaveRequest>(
                         "body must be {\"kind\": string, \"content\": string}",
                     ) ?: return@post
-                call.runOrBadRequest(MemoryRequestException::class.java) {
+                call.runMemoryOrBadRequest {
                     call.respond(HttpStatusCode.Created, memory.save(request))
                 }
             }
             get("/memory/recent") {
                 val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: MemoryService.DEFAULT_K
-                call.runOrBadRequest(MemoryRequestException::class.java) {
+                call.runMemoryOrBadRequest {
                     val kind = call.request.queryParameters["kind"]?.let(MemoryKind::parse)
                     call.respond(memory.recent(limit, kind))
                 }
@@ -323,7 +333,7 @@ fun Application.brainModule(
                         ?: return@post
                 val globs = request.globs.ifEmpty { readCorpusFile(config) }
                 if (globs.isEmpty()) return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("no globs given and ${config.corpusFile} is empty or missing"))
-                call.runOrBadRequest(IllegalArgumentException::class.java, "bad globs") {
+                call.runIllegalArgumentOrBadRequest("bad globs") {
                     call.respond(indexer.indexGlobs(globs))
                 }
             }
@@ -345,7 +355,7 @@ fun Application.brainModule(
                     "body must be a StoredRun: suite, model, provider, passed, " +
                         "total, gate, ok, kind, axis",
                 ) ?: return@post
-                call.runOrBadRequest(IllegalArgumentException::class.java, "bad metric run") {
+                call.runIllegalArgumentOrBadRequest("bad metric run") {
                     call.respond(HttpStatusCode.Created, evalLedger.recordMetric(run))
                 }
             }

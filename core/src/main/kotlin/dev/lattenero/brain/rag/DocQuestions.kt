@@ -3,6 +3,8 @@ package dev.lattenero.brain.rag
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
+import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kap.CircuitBreaker
 import kap.Kap
 import kap.KapTracer
@@ -74,11 +76,11 @@ object DocQuestionsPrompts {
             null
         } else {
             runCatching {
-                ((json.parseToJsonElement(raw.trim()) as? JsonObject)?.get("questions") as? JsonArray)
+                JsonFields.fieldArrayOrNull(json.parseToJsonElement(raw.trim()), "questions")
             }.getOrNull()
         }
         val questions = array.orEmpty()
-            .mapNotNull { element -> (element as? JsonPrimitive)?.takeIf { it.isString }?.content }
+            .mapNotNull(JsonValues::stringOrNull)
             .map { it.replace(whitespace, " ").trim() }
             .filter { it.length in MIN_QUESTION_CHARS..MAX_QUESTION_CHARS }
             .distinctBy { it.lowercase() }
@@ -132,11 +134,10 @@ class DocQuestionsGenerator(
         }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
                 log.warn(
-                    "questions retry {} in {} after {}: {}",
+                    "questions retry {} in {}: {}",
                     attempt,
                     delay,
-                    error::class.simpleName,
-                    error.message,
+                    error.toString(),
                 )
             }
             .traced(PHASE_QUESTIONS, tracer)

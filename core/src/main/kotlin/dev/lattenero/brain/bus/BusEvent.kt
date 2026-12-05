@@ -61,8 +61,15 @@ object BusEvents {
     private val json = Json { ignoreUnknownKeys = true }
 
     sealed interface Parsed {
-        data class Ok(val event: BusEvent) : Parsed
-        data class Bad(val reason: String) : Parsed
+        fun <R> fold(ok: (BusEvent) -> R, bad: (String) -> R): R
+
+        data class Ok(val event: BusEvent) : Parsed {
+            override fun <R> fold(ok: (BusEvent) -> R, bad: (String) -> R): R = ok(event)
+        }
+
+        data class Bad(val reason: String) : Parsed {
+            override fun <R> fold(ok: (BusEvent) -> R, bad: (String) -> R): R = bad(reason)
+        }
     }
 
     /** A malformed line is reported, never thrown: the bus is append-only and one bad line must not stop the tail. */

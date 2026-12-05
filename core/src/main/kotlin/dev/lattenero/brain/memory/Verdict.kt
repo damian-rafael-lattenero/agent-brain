@@ -1,6 +1,7 @@
 package dev.lattenero.brain.memory
 
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.json.JsonFields
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -46,8 +47,18 @@ sealed interface Verdict {
  * never a state change and never a retry storm.
  */
 sealed interface VerdictAttempt {
-    data class Decided(val verdict: Verdict, val rationale: String) : VerdictAttempt
-    data class Skipped(val reason: String) : VerdictAttempt
+    fun <R> fold(decided: (Decided) -> R, skipped: (Skipped) -> R): R
+
+    fun decidedOrNull(): Decided? = fold({ it }, { null })
+    fun skippedReasonOrNull(): String? = fold({ null }, { it.reason })
+
+    data class Decided(val verdict: Verdict, val rationale: String) : VerdictAttempt {
+        override fun <R> fold(decided: (Decided) -> R, skipped: (Skipped) -> R): R = decided(this)
+    }
+
+    data class Skipped(val reason: String) : VerdictAttempt {
+        override fun <R> fold(decided: (Decided) -> R, skipped: (Skipped) -> R): R = skipped(this)
+    }
 }
 
 /**
@@ -77,9 +88,7 @@ object VerdictParser {
      * to [Verdict.Distinct].
      */
     fun parseElement(element: JsonElement?): Verdict {
-        val wire = (element as? JsonObject)
-            ?.get("verdict")?.let { it as? JsonPrimitive }
-            ?.takeIf { it.isString }?.content?.trim()?.lowercase()
+        val wire = JsonFields.fieldStringOrNull(element, "verdict")?.trim()?.lowercase()
         return when (wire) {
             SAME -> Verdict.Same
             SUPERSEDE -> Verdict.Supersede
@@ -108,31 +117,25 @@ object VerdictParser {
  */
 class VerdictJudge(private val chat: ChatProvider, private val timeout: Duration) {
     /** ONE verdict call per pair. Never throws (structured-concurrency cancellation excepted). */
-    suspend fun judge(old: String, new: String): VerdictAttempt = runCatching {
-        withTimeout(timeout) {
-            val result = chat.completeJson(SYSTEM_PROMPT, userMessage(old, new), SCHEMA)
-            val element = VerdictParser.element(result.text)
-            VerdictAttempt.Decided(VerdictParser.parseElement(element), rationale(element))
-        }
-    }.fold(
-        onSuccess = { it },
-        onFailure = { error ->
-            when {
-                // A timeout is a skip like any provider failure (the provider hung);
-                // a cancellation is NOT ours to swallow — structured concurrency owns it.
-                error is TimeoutCancellationException -> VerdictAttempt.Skipped("verdict call timed out after $timeout")
-                error is CancellationException -> throw error
-                else -> VerdictAttempt.Skipped("${error::class.simpleName}: ${error.message}")
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // every provider failure is the skipped bin
+    suspend fun judge(old: String, new: String): VerdictAttempt =
+        try {
+            withTimeout(timeout) {
+                val result = chat.completeJson(SYSTEM_PROMPT, userMessage(old, new), SCHEMA)
+                val element = VerdictParser.element(result.text)
+                VerdictAttempt.Decided(VerdictParser.parseElement(element), rationale(element))
             }
-        },
-    )
+        } catch (e: TimeoutCancellationException) {
+            VerdictAttempt.Skipped("verdict call timed out after $timeout")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VerdictAttempt.Skipped(e.message ?: e.toString())
+        }
 
     /** Best-effort rationale for the report; an absent or non-string field degrades to empty. */
-    private fun rationale(element: JsonElement?): String = (element as? JsonObject)
-        ?.get("rationale")?.let { it as? JsonPrimitive }
-        ?.takeIf { it.isString }?.content?.trim()
-        .orEmpty()
-        .take(MAX_RATIONALE_CHARS)
+    private fun rationale(element: JsonElement?): String =
+        JsonFields.fieldStringOrNull(element, "rationale").orEmpty().take(MAX_RATIONALE_CHARS)
 
     companion object {
         const val MAX_RATIONALE_CHARS = 300

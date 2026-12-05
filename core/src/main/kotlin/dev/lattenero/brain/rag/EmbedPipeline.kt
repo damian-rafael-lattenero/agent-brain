@@ -61,6 +61,9 @@ class CountingTracer : KapTracer {
 
     override fun onEvent(event: TraceEvent) {
         val phase = phases.computeIfAbsent(event.name) { Phase() }
+        // JUSTIFIED third-party boundary exception: kap's TraceEvent (external
+        // dependency) has no fold and no attempt/duration projection. This is the
+        // only place that inspects it; no domain value is cast or type-tested.
         when (event) {
             is TraceEvent.Started -> Unit
             is TraceEvent.Succeeded -> phase.record(succeeded = true, duration = event.duration)
@@ -109,7 +112,7 @@ class EmbedPipeline(
     fun embedBatch(batch: List<String>): Kap<List<FloatArray>> =
         Kap { provider.embed(batch) }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
-                log.warn("embed batch retry {} in {} after {}: {}", attempt, delay, error::class.simpleName, error.message)
+                log.warn("embed batch retry {} in {} after {}: {}", attempt, delay, error.toString())
             }
             .traced(PHASE_EMBED, tracer)
 

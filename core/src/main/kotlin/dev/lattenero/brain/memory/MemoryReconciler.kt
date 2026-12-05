@@ -98,18 +98,25 @@ class MemoryReconciler(private val store: MemoryStore, private val judge: Verdic
             return null
         }
         val (old, new) = MemoryReconcile.order(candidate, newRow)
-        return when (val attempt = judge.judge(old.content, new.content)) {
-            is VerdictAttempt.Skipped -> {
-                store.bumpReconcileAttempt(newId)
-                log.info("verdict skipped for pair ({}, {}): {}", old.id, new.id, attempt.reason)
-                ReconciledPair.skipped(old, new, candidate.cosine)
-            }
-            is VerdictAttempt.Decided -> {
-                val pair = apply(old, new, attempt, candidate.cosine)
-                store.markReconciled(newId)
-                pair
-            }
+        return reconcilePair(newId, old, new, candidate)
+    }
+
+    private suspend fun reconcilePair(
+        newId: Long,
+        old: MemoryStore.NeighborRow,
+        new: MemoryStore.NeighborRow,
+        candidate: MemoryStore.NeighborRow,
+    ): ReconciledPair {
+        val attempt = judge.judge(old.content, new.content)
+        val decided = attempt.decidedOrNull()
+        if (decided == null) {
+            store.bumpReconcileAttempt(newId)
+            log.info("verdict skipped for pair ({}, {}): {}", old.id, new.id, attempt.skippedReasonOrNull())
+            return ReconciledPair.skipped(old, new, candidate.cosine)
         }
+        val pair = apply(old, new, decided, candidate.cosine)
+        store.markReconciled(newId)
+        return pair
     }
 
     companion object {

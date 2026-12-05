@@ -109,8 +109,15 @@ class RagStore(private val db: Database) {
     data class SearchCandidates(val chunks: List<Hit>, val documents: List<Hit>)
 
     sealed interface Upsert {
-        data class Unchanged(val docId: Long) : Upsert
-        data class Changed(val docId: Long, val inserted: Boolean) : Upsert
+        fun <R> fold(unchanged: (Unchanged) -> R, changed: (Changed) -> R): R
+
+        data class Unchanged(val docId: Long) : Upsert {
+            override fun <R> fold(unchanged: (Unchanged) -> R, changed: (Changed) -> R): R = unchanged(this)
+        }
+
+        data class Changed(val docId: Long, val inserted: Boolean) : Upsert {
+            override fun <R> fold(unchanged: (Unchanged) -> R, changed: (Changed) -> R): R = changed(this)
+        }
     }
 
     /** Inserts or updates by uri; unchanged content (same sha) is left alone and reported as such. */

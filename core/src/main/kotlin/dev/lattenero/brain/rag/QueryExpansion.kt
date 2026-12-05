@@ -1,5 +1,6 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.json.JsonFields
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -134,8 +135,7 @@ object QueryExpansion {
      */
     fun parse(raw: String, original: String): String? {
         val restated = runCatching {
-            val parsed = json.parseToJsonElement(raw.trim()) as? JsonObject
-            (parsed?.get("query") as? JsonPrimitive)?.content
+            JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "query")
         }.getOrNull()?.trim().orEmpty()
         if (restated.isEmpty()) return null
         return restated.takeUnless { normalize(it) == normalize(original) }

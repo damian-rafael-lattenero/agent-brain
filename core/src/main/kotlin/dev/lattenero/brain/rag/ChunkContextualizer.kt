@@ -3,6 +3,7 @@ package dev.lattenero.brain.rag
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
+import dev.lattenero.brain.json.JsonFields
 import kap.CircuitBreaker
 import kap.Kap
 import kap.KapTracer
@@ -94,8 +95,7 @@ object ContextPrompts {
             null
         } else {
             runCatching {
-                val parsed = json.parseToJsonElement(raw.trim()) as? JsonObject
-                (parsed?.get("context") as? JsonPrimitive)?.content
+                JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "context")
             }.getOrNull()?.replace(whitespace, " ")?.trim().orEmpty().takeIf { it.length >= MIN_CONTEXT_CHARS }
         }
         return normalized?.let(::atSentenceBoundary)
@@ -156,7 +156,7 @@ class ChunkContextualizer(
             }
         }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
-                log.warn("context retry {} in {} after {}: {}", attempt, delay, error::class.simpleName, error.message)
+                log.warn("context retry {} in {} after {}: {}", attempt, delay, error.toString())
             }
             .traced(PHASE_CONTEXT, tracer)
             .map { answer ->

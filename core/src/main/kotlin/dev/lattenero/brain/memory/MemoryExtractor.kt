@@ -6,6 +6,7 @@ import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
+import dev.lattenero.brain.json.JsonValues
 import kap.CircuitBreaker
 import kap.Kap
 import kap.KapTracer
@@ -78,8 +79,15 @@ class ExtractionInvalid(val reason: String, val raw: String) : RuntimeException(
  * demands one.
  */
 sealed interface ParseOutcome {
-    data class Parsed(val extraction: Extraction) : ParseOutcome
-    data class Invalid(val reason: String, val raw: String) : ParseOutcome
+    fun <R> fold(parsed: (Parsed) -> R, invalid: (Invalid) -> R): R
+
+    data class Parsed(val extraction: Extraction) : ParseOutcome {
+        override fun <R> fold(parsed: (Parsed) -> R, invalid: (Invalid) -> R): R = parsed(this)
+    }
+
+    data class Invalid(val reason: String, val raw: String) : ParseOutcome {
+        override fun <R> fold(parsed: (Parsed) -> R, invalid: (Invalid) -> R): R = invalid(this)
+    }
 }
 
 /**
@@ -128,7 +136,7 @@ class MemoryExtractor(
     private fun single(chunk: String): Kap<Extraction> =
         Kap { chat.completeJson(SYSTEM_PROMPT, chunk, SCHEMA) }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
-                log.warn("extraction retry {} in {} after {}: {}", attempt, delay, error::class.simpleName, error.message)
+                log.warn("extraction retry {} in {}: {}", attempt, delay, error.toString())
             }
             .traced(PHASE_EXTRACT, tracer)
             .map { parse(it) }
@@ -180,21 +188,22 @@ class MemoryExtractor(
             key: String,
             raw: String,
         ): Either<ParseOutcome.Invalid, List<String>> = either {
-            when (val array = obj[key]) {
-                null -> emptyList()
-                is JsonArray -> array
-                    .map { item ->
-                        val prim = item as? JsonPrimitive
-                            ?: raise(ParseOutcome.Invalid("$key contains a non-string", raw))
-                        if (!prim.isString) raise(ParseOutcome.Invalid("$key contains a non-string", raw))
-                        prim.content.trim()
-                    }
-                    .filter { it.length >= MIN_ITEM_CHARS }
-                    .map { it.take(MAX_ITEM_CHARS) }
-                    .distinct()
-                    .take(MAX_ITEMS_PER_KIND)
-                else -> raise(ParseOutcome.Invalid("$key is not an array", raw))
+            val value = obj[key]
+            val array = if (value == null) {
+                emptyList()
+            } else {
+                JsonValues.arrayOrNull(value) ?: raise(ParseOutcome.Invalid("$key is not an array", raw))
             }
+            array
+                .map { item ->
+                    val text = JsonValues.stringOrNull(item)
+                        ?: raise(ParseOutcome.Invalid("$key contains a non-string", raw))
+                    text.trim()
+                }
+                .filter { it.length >= MIN_ITEM_CHARS }
+                .map { it.take(MAX_ITEM_CHARS) }
+                .distinct()
+                .take(MAX_ITEMS_PER_KIND)
         }
 
         fun parseBins(raw: String): ParseOutcome {
@@ -204,13 +213,15 @@ class MemoryExtractor(
                 } catch (e: SerializationException) {
                     raise(ParseOutcome.Invalid("not JSON: ${e.message?.lineSequence()?.firstOrNull()}", raw))
                 }
-                val obj = element as? JsonObject ?: raise(ParseOutcome.Invalid("not a JSON object", raw))
-                val summaryText = when (val summaryElement = obj["summary"]) {
-                    null -> ""
-                    is JsonPrimitive ->
-                        if (summaryElement.isString) summaryElement.content.trim().take(MAX_SUMMARY_CHARS)
-                        else raise(ParseOutcome.Invalid("summary is not a string", raw))
-                    else -> raise(ParseOutcome.Invalid("summary is not a string", raw))
+                val obj = JsonValues.objectOrNull(element)
+                    ?: raise(ParseOutcome.Invalid("not a JSON object", raw))
+                val summaryElement = obj["summary"]
+                val summaryText = if (summaryElement == null) {
+                    ""
+                } else {
+                    JsonValues.stringOrNull(summaryElement)
+                        ?.trim()?.take(MAX_SUMMARY_CHARS)
+                        ?: raise(ParseOutcome.Invalid("summary is not a string", raw))
                 }
                 val parsed = Extraction(
                     kind(obj, "facts", raw).bind(),
@@ -233,10 +244,7 @@ class MemoryExtractor(
                 }
                 ParseOutcome.Parsed(parsed)
             }
-            return when (extraction) {
-                is Either.Left -> extraction.value
-                is Either.Right -> extraction.value
-            }
+            return extraction.fold({ it }, { it })
         }
 
         /** Lowercase, punctuation and whitespace folded: the echo comparison surface. */
@@ -259,20 +267,24 @@ class MemoryExtractor(
         ).map(::normalize).toSet()
 
         /** The attempt channel's face of [parseBins]: the Invalid bin becomes [ExtractionInvalid]. */
-        fun parse(result: ChatResult): Extraction = when (val outcome = parseBins(result.text)) {
-            is ParseOutcome.Parsed -> outcome.extraction.copy(
-                promptTokens = result.promptTokens,
-                completionTokens = result.completionTokens,
-            )
+        fun parse(result: ChatResult): Extraction = parseBins(result.text).fold(
+            parsed = {
+                it.extraction.copy(
+                    promptTokens = result.promptTokens,
+                    completionTokens = result.completionTokens,
+                )
+            },
             // The provider said it stopped at the output cap (done_reason:
             // length). A cut generation is not a model that answered badly —
             // quarantining it as "not JSON" hides the real cause (the 16/11
             // audit: 13 turns in two days, every raw ending mid-word).
-            is ParseOutcome.Invalid -> throw ExtractionInvalid(
-                if (result.truncated) "truncated: the output cap cut the JSON before it closed" else outcome.reason,
-                outcome.raw,
-            )
-        }
+            invalid = {
+                throw ExtractionInvalid(
+                    if (result.truncated) "truncated: the output cap cut the JSON before it closed" else it.reason,
+                    it.raw,
+                )
+            },
+        )
 
         /** Split a rendered transcript at the line boundary nearest the middle;
          *  a candidate boundary is valid only when BOTH halves carry real

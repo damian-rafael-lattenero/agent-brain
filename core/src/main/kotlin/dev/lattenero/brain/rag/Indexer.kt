@@ -17,16 +17,18 @@ private val log = LoggerFactory.getLogger("agent-brain.index")
 
 /** One observable event per finished document; the index CLI's stdout follows these lines live. */
 private fun logOutcome(outcome: Indexer.Outcome) {
-    when (outcome) {
-        is Indexer.Outcome.Unchanged -> log.debug("index-unchanged uri={}", outcome.uri)
-        is Indexer.Outcome.Indexed -> log.info(
-            "index-complete uri={} chunks={} context={}",
-            outcome.uri,
-            outcome.chunks,
-            outcome.contextOrigin?.wire ?: "none",
-        )
-        is Indexer.Outcome.Empty -> log.warn("index-empty uri={}", outcome.uri)
-    }
+    outcome.fold(
+        unchanged = { log.debug("index-unchanged uri={}", it.uri) },
+        indexed = {
+            log.info(
+                "index-complete uri={} chunks={} context={}",
+                it.uri,
+                it.chunks,
+                it.contextOrigin?.wire ?: "none",
+            )
+        },
+        empty = { log.warn("index-empty uri={}", it.uri) },
+    )
 }
 
 @Serializable
@@ -89,8 +91,13 @@ class Indexer(
 
     sealed interface Outcome {
         val uri: String
+        fun <R> fold(unchanged: (Unchanged) -> R, indexed: (Indexed) -> R, empty: (Empty) -> R): R
 
-        data class Unchanged(override val uri: String) : Outcome
+        data class Unchanged(override val uri: String) : Outcome {
+            override fun <R> fold(unchanged: (Unchanged) -> R, indexed: (Indexed) -> R, empty: (Empty) -> R): R =
+                unchanged(this)
+        }
+
         data class Indexed(
             override val uri: String,
             val chunks: Int,
@@ -99,10 +106,16 @@ class Indexer(
             val contextReused: Boolean = false,
             val questions: Int = 0,
             val questionsReused: Boolean = false,
-        ) : Outcome
+        ) : Outcome {
+            override fun <R> fold(unchanged: (Unchanged) -> R, indexed: (Indexed) -> R, empty: (Empty) -> R): R =
+                indexed(this)
+        }
 
         /** A document that chunks to nothing (title-only or empty): the upsert is rolled back, never stored. */
-        data class Empty(override val uri: String) : Outcome
+        data class Empty(override val uri: String) : Outcome {
+            override fun <R> fold(unchanged: (Unchanged) -> R, indexed: (Indexed) -> R, empty: (Empty) -> R): R =
+                empty(this)
+        }
     }
 
     /** A context that either came from the durable cache or was computed in this run. */
@@ -125,23 +138,25 @@ class Indexer(
         Kap { store.upsertDocument(doc.source, doc.uri, doc.title, doc.content, doc.sha) }
             .traced(PHASE_UPSERT, tracer)
             .andThen { upsert ->
-                when (upsert) {
-                    is RagStore.Upsert.Unchanged ->
+                upsert.fold(
+                    unchanged = {
                         if (force) {
-                            cachedQuestionsFor(doc, upsert.docId).andThen { cached ->
-                                indexChunks(doc, upsert.docId, reuseContext = true, cachedQuestions = cached)
+                            cachedQuestionsFor(doc, it.docId).andThen { cached ->
+                                indexChunks(doc, it.docId, reuseContext = true, cachedQuestions = cached)
                             }
                         } else {
                             Kap.of(Outcome.Unchanged(doc.uri))
                         }
-                    is RagStore.Upsert.Changed ->
-                        cachedQuestionsFor(doc, upsert.docId).andThen { cached ->
-                            indexChunks(doc, upsert.docId, reuseContext = false, cachedQuestions = cached)
+                    },
+                    changed = {
+                        cachedQuestionsFor(doc, it.docId).andThen { cached ->
+                            indexChunks(doc, it.docId, reuseContext = false, cachedQuestions = cached)
                         }
-                }
+                    },
+                )
             }
             .recoverWith { error ->
-                log.warn("index-failed uri={} reason={}", doc.uri, error.message ?: error::class.simpleName)
+                log.warn("index-failed uri={} reason={}", doc.uri, error.message ?: error.toString())
                 Kap.failed(error)
             }
             .peek { outcome -> logOutcome(outcome) }
@@ -231,31 +246,31 @@ class Indexer(
         val questionsGenerated: Int = 0,
         val questionsReused: Int = 0,
     ) {
-        fun with(outcome: Outcome): Tally = when (outcome) {
-            is Outcome.Unchanged -> copy(unchanged = unchanged + 1)
-            is Outcome.Empty -> copy(skipped = skipped + "${outcome.uri}: no chunks (title-only or empty)")
-            is Outcome.Indexed -> {
+        fun with(outcome: Outcome): Tally = outcome.fold(
+            unchanged = { copy(unchanged = unchanged + 1) },
+            indexed = {
                 val embedded = copy(
                     indexed = indexed + 1,
-                    chunks = chunks + outcome.chunks,
-                    embedCalls = embedCalls + outcome.batches,
-                    contextsReused = contextsReused + if (outcome.contextReused) 1 else 0,
-                    questionsIncluded = questionsIncluded + if (outcome.questions > 0) 1 else 0,
+                    chunks = chunks + it.chunks,
+                    embedCalls = embedCalls + it.batches,
+                    contextsReused = contextsReused + if (it.contextReused) 1 else 0,
+                    questionsIncluded = questionsIncluded + if (it.questions > 0) 1 else 0,
                     questionsGenerated = questionsGenerated +
-                        if (outcome.questions > 0 && !outcome.questionsReused) 1 else 0,
-                    questionsReused = questionsReused + if (outcome.questionsReused) 1 else 0,
+                        if (it.questions > 0 && !it.questionsReused) 1 else 0,
+                    questionsReused = questionsReused + if (it.questionsReused) 1 else 0,
                 )
-                when (outcome.contextOrigin) {
+                when (it.contextOrigin) {
                     ContextOrigin.GENERATED -> embedded.copy(
-                        contextsGenerated = contextsGenerated + if (outcome.contextReused) 0 else 1,
+                        contextsGenerated = contextsGenerated + if (it.contextReused) 0 else 1,
                     )
                     ContextOrigin.FALLBACK -> embedded.copy(
-                        contextFallbacks = contextFallbacks + if (outcome.contextReused) 0 else 1,
+                        contextFallbacks = contextFallbacks + if (it.contextReused) 0 else 1,
                     )
                     null -> embedded
                 }
-            }
-        }
+            },
+            empty = { copy(skipped = skipped + "${it.uri}: no chunks (title-only or empty)") },
+        )
     }
 
     /** Indexes the documents; `pruneKept` maps a source glob to the uris that still exist under it. */
@@ -275,12 +290,9 @@ class Indexer(
             result.fold(
                 onSuccess = { counts.with(it) },
                 onFailure = { error ->
-                    log.warn("index failed for {}: {}: {}", doc.uri, error::class.simpleName, error.message)
+                    log.warn("index failed for {}: {}", doc.uri, error.toString())
                     counts.copy(
-                        failed = counts.failed + IndexFailure(
-                            doc.uri,
-                            "${error::class.simpleName}: ${error.message}",
-                        ),
+                        failed = counts.failed + IndexFailure(doc.uri, error.toString()),
                     )
                 },
             )

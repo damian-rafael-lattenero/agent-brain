@@ -129,7 +129,7 @@ class LegacyTranslationIT {
 
         org.assertj.core.api.Assertions.assertThatThrownBy {
             LegacyTranslation.TranslationBatch.parse("rambled", 2)
-        }.hasMessageContaining("not a JsonObject")
+        }.hasMessageContaining("items")
         org.assertj.core.api.Assertions.assertThatThrownBy {
             LegacyTranslation.TranslationBatch.parse("""{"other":[]}""", 2)
         }.hasMessage("missing 'items'")

@@ -1,5 +1,7 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -54,10 +56,10 @@ object MultiHop {
 
     /** The sub-queries, or null when decomposition adds nothing. Never throws. */
     fun parse(text: String, original: String): List<String>? = runCatching {
-        val root = json.parseToJsonElement(text).jsonObject
-        val queries = root["queries"]?.jsonArray
+        val root = json.parseToJsonElement(text)
+        val queries = JsonFields.fieldArrayOrNull(root, "queries")
             ?: throw IllegalArgumentException("missing 'queries'")
-        val cleaned = queries.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        val cleaned = queries.mapNotNull(JsonValues::contentOrNull)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .filterNot { it.equals(original.trim(), ignoreCase = true) }

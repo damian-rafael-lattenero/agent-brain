@@ -13,6 +13,7 @@ import kap.evalGraph
 import kap.process
 import kap.repeat
 import kap.traverseSettled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
@@ -28,14 +29,34 @@ private val log = LoggerFactory.getLogger("agent-brain.memory")
  * and a correction is the owner's words, never dropped.
  */
 sealed interface CorrectionOutcome {
+    fun <R> fold(proposed: (Proposed) -> R, degraded: (Degraded) -> R, deferred: (Deferred) -> R): R
+
     /** The extractor yielded a rule sentence; the row flipped to proposed. */
-    data class Proposed(val id: String, val candidate: String) : CorrectionOutcome
+    data class Proposed(val id: String, val candidate: String) : CorrectionOutcome {
+        override fun <R> fold(
+            proposed: (Proposed) -> R,
+            degraded: (Degraded) -> R,
+            deferred: (Deferred) -> R,
+        ): R = proposed(this)
+    }
 
     /** The judge answered but not with a usable rule: the row keeps its evidence stamp and STAYS pending. */
-    data class Degraded(val id: String, val reason: String) : CorrectionOutcome
+    data class Degraded(val id: String, val reason: String) : CorrectionOutcome {
+        override fun <R> fold(
+            proposed: (Proposed) -> R,
+            degraded: (Degraded) -> R,
+            deferred: (Deferred) -> R,
+        ): R = degraded(this)
+    }
 
     /** The provider (chat) could not answer: the row is untouched and STAYS pending; the next cycle retries. */
-    data class Deferred(val id: String, val reason: String) : CorrectionOutcome
+    data class Deferred(val id: String, val reason: String) : CorrectionOutcome {
+        override fun <R> fold(
+            proposed: (Proposed) -> R,
+            degraded: (Degraded) -> R,
+            deferred: (Deferred) -> R,
+        ): R = deferred(this)
+    }
 }
 
 /** One pass's facts as one value: what the cycle scanned and where every row landed. */
@@ -123,19 +144,24 @@ class CorrectionWorker(
     }
 
     /** The provider failed: the row is untouched (stays pending), one honest line. */
-    private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome {
-        // An open breaker is the provider's self-healing state (16/11 law):
-        // it reads as any other outage here — the row stays pending for free.
-        if (error is CircuitBreakerOpenException) {
+    @Suppress("TooGenericExceptionCaught") // every provider failure becomes the deferred bin
+    private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome =
+        try {
+            throw error
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (open: CircuitBreakerOpenException) {
+            // An open breaker is the provider's self-healing state (16/11 law):
+            // it reads as any other outage here — the row stays pending for free.
             log.warn("correction extraction deferred for {} (breaker open, stays pending)", row.id)
-        } else {
+            CorrectionOutcome.Deferred(row.id, open.message ?: open.toString())
+        } catch (other: Exception) {
             log.warn(
-                "correction extraction deferred for {} (stays pending): {}: {}",
-                row.id, error::class.simpleName, error.message,
+                "correction extraction deferred for {} (stays pending): {}",
+                row.id, other.message ?: other.toString(),
             )
+            CorrectionOutcome.Deferred(row.id, other.message ?: other.toString())
         }
-        return CorrectionOutcome.Deferred(row.id, "${error::class.simpleName}: ${error.message}")
-    }
 
     /** The judge answered without a usable rule: the evidence stamp lands, the row stays pending. */
     private suspend fun degraded(row: CorrectionRow, invalid: ExtractionInvalid): CorrectionOutcome {
@@ -159,8 +185,8 @@ class CorrectionWorker(
                 heartbeatEvery = HEARTBEAT_EVERY,
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
-                        "correction worker failed (restart {} in {}): {}: {}",
-                        attempt, nextDelay, error::class.simpleName, error.message,
+                        "correction worker failed (restart {} in {}): {}",
+                        attempt, nextDelay, error.toString(),
                     )
                 },
             )
@@ -190,8 +216,8 @@ class CorrectionWorker(
 }
 
 /** The outcomes, counted: proposed rows alone; the degraded bins by name. */
-private fun CorrectionReport.completed(outcome: CorrectionOutcome): CorrectionReport = when (outcome) {
-    is CorrectionOutcome.Proposed -> copy(proposed = proposed + 1)
-    is CorrectionOutcome.Degraded -> copy(degraded = degraded + 1)
-    is CorrectionOutcome.Deferred -> copy(deferred = deferred + 1)
-}
+private fun CorrectionReport.completed(outcome: CorrectionOutcome): CorrectionReport = outcome.fold(
+    proposed = { copy(proposed = proposed + 1) },
+    degraded = { copy(degraded = degraded + 1) },
+    deferred = { copy(deferred = deferred + 1) },
+)

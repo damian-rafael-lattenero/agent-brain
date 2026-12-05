@@ -5,6 +5,7 @@ import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
+import dev.lattenero.brain.json.JsonValues
 import kap.CircuitBreaker
 import kap.Kap
 import kap.KapTracer
@@ -61,8 +62,8 @@ class CorrectionExtractor(
         return Kap { chat.completeJson(SYSTEM_PROMPT, render(text), SCHEMA) }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
                 log.warn(
-                    "correction extraction retry {} in {} after {}: {}",
-                    attempt, delay, error::class.simpleName, error.message,
+                    "correction extraction retry {} in {}: {}",
+                    attempt, delay, error.toString(),
                 )
             }
             .traced(PHASE_EXTRACT, tracer)
@@ -99,13 +100,15 @@ class CorrectionExtractor(
 
         /** The first non-blank STRING inside a JSON answer: the expected "rule"
          *  key first, then any string in the object or array. */
-        private fun ruleInside(element: JsonElement): String? = when (element) {
-            is JsonPrimitive -> if (element.isString) element.content.trim().takeIf { it.isNotEmpty() } else null
-            is JsonObject -> element["rule"]?.let(::ruleInside)
-                ?: element["sentence"]?.let(::ruleInside)
-                ?: element.values.firstNotNullOfOrNull(::ruleInside)
-            is JsonArray -> element.firstNotNullOfOrNull(::ruleInside)
-        }
+        private fun ruleInside(element: JsonElement): String? =
+            JsonValues.stringOrNull(element)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: JsonValues.objectOrNull(element)?.let(::ruleInsideObject)
+                ?: JsonValues.arrayOrNull(element)?.firstNotNullOfOrNull(::ruleInside)
+
+        private fun ruleInsideObject(obj: JsonObject): String? =
+            obj["rule"]?.let(::ruleInside)
+                ?: obj["sentence"]?.let(::ruleInside)
+                ?: obj.values.firstNotNullOfOrNull(::ruleInside)
 
         /** The one-sentence face of a prose answer: text up to and including the first sentence terminator. */
         private fun firstSentence(text: String): String {

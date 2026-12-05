@@ -46,14 +46,14 @@ class BusPipeline private constructor(
      * tailer's process drains its [FileTailer.stream] (the body never
      * completes); the Kafka consumer keeps its own cycle value.
      */
-    fun process(): Process<*> =
-        when (val t = transport) {
-            is BusTransport.Kafka -> {
-                KafkaTopics.ensure(config)
-                t.consumer.process()
-            }
-            BusTransport.File -> tailer.process(config.busPollMs.milliseconds, handler = { handle(it) })
+    fun process(): Process<*> {
+        val kafka = transport.kafkaConsumer
+        if (kafka != null) {
+            KafkaTopics.ensure(config)
+            return kafka.process()
         }
+        return tailer.process(config.busPollMs.milliseconds, handler = { handle(it) })
+    }
 
     /** Runs the loop for the caller's lifetime (CLI `ingest`); cancellation stops it. */
     suspend fun run() {
@@ -72,20 +72,18 @@ class BusPipeline private constructor(
      * Single-shot: no other handle may run on this ingest while the drain's
      * two reads bracket the loop.
      */
-    suspend fun drain(): Int =
-        when (val t = transport) {
-            is BusTransport.Kafka -> {
-                KafkaTopics.ensure(config)
-                t.consumer.drain()
-            }
-            BusTransport.File -> {
-                val before = ingest.stats.snapshot().seen
-                Kap { tailer.poll { handle(it) } }
-                    .repeatUntil { tailer.offset >= fileBytes() }
-                    .evalGraph()
-                (ingest.stats.snapshot().seen - before).toInt()
-            }
+    suspend fun drain(): Int {
+        val kafka = transport.kafkaConsumer
+        if (kafka != null) {
+            KafkaTopics.ensure(config)
+            return kafka.drain()
         }
+        val before = ingest.stats.snapshot().seen
+        Kap { tailer.poll { handle(it) } }
+            .repeatUntil { tailer.offset >= fileBytes() }
+            .evalGraph()
+        return (ingest.stats.snapshot().seen - before).toInt()
+    }
 
     private fun fileBytes(): Long = if (Files.exists(config.busFile)) Files.size(config.busFile) else 0
 
@@ -109,7 +107,7 @@ class BusPipeline private constructor(
         val bytes = probe.fileBytes
         val tail = tailer.stats.snapshot()
         val accepted = ingest.stats.snapshot()
-        val consumed = (transport as? BusTransport.Kafka)?.consumer?.stats?.snapshot()
+        val consumed = transport.kafkaConsumer?.stats?.snapshot()
         return BusStatus(
             transport = transport.wire,
             file = config.busFile.toString(),

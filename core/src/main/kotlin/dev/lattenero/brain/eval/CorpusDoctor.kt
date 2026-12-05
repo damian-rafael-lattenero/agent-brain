@@ -4,6 +4,7 @@ import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.FailedGraded
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.OffsetDateTime
@@ -224,18 +224,15 @@ class CorpusDoctor(private val db: Database, private val judge: ChatProvider) {
             private val json = Json { ignoreUnknownKeys = true }
 
             fun parse(text: String): DoctorVerdict = runCatching {
-                val root = json.parseToJsonElement(text).jsonObject
+                val root = JsonValues.objectOrNull(json.parseToJsonElement(text))
+                    ?: throw IllegalArgumentException("verdict is not a JSON object")
                 // Non-string fields are NOISE, dropped (the UsageVerdict
                 // out-of-range precedent): the cause that DID parse keeps
                 // its signal, the junk field degrades to empty.
                 DoctorVerdict(
-                    cause = DoctorCause.parse(
-                        (root["cause"] as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content,
-                    ),
-                    targetUri = (root["target_uri"] as? JsonPrimitive)
-                        ?.takeIf(JsonPrimitive::isString)?.content?.trim().orEmpty(),
-                    proposal = (root["proposal"] as? JsonPrimitive)
-                        ?.takeIf(JsonPrimitive::isString)?.content?.trim().orEmpty(),
+                    cause = DoctorCause.parse(JsonValues.stringOrNull(root["cause"])),
+                    targetUri = JsonValues.stringOrNull(root["target_uri"])?.trim().orEmpty(),
+                    proposal = JsonValues.stringOrNull(root["proposal"])?.trim().orEmpty(),
                 )
             }.getOrElse { DoctorVerdict(DoctorCause.UNCLASSIFIED, "", "") }
         }

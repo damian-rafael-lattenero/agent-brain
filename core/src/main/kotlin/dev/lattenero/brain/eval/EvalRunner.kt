@@ -273,7 +273,7 @@ class EvalRunner(
     }
 
     private suspend fun extractionReport(brain: Brain, startedAt: Instant, mark: TimeMark): EvalReport {
-        val extractionCases = suite.cases.filterIsInstance<ExtractionCase>()
+        val extractionCases = suite.cases.mapNotNull { it.extractionOrNull() }
         val cases = extractionCases.map { extractionCase(brain, it) }
         val identity = ModelIdentity(
             model = brain.chat.model,
@@ -286,7 +286,7 @@ class EvalRunner(
 
     /** Canonical rank@5 at production depth, then the same query at candidate depth 50 for reach. */
     private suspend fun recallCases(brain: Brain): List<CaseResult> =
-        suite.cases.filterIsInstance<RecallCase>().map { case ->
+        suite.cases.mapNotNull { it.recallOrNull() }.map { case ->
             val mark = options.timeSource.markNow()
             val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
             val request = QueryRequest(
@@ -319,7 +319,7 @@ class EvalRunner(
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
     private suspend fun groundedCases(brain: Brain): List<CaseResult> =
-        suite.cases.filterIsInstance<GroundedCase>().map { case ->
+        suite.cases.mapNotNull { it.groundedOrNull() }.map { case ->
         val mark = options.timeSource.markNow()
         val hits = brain.rag.query(QueryRequest(case.question, k = case.k)).hits
         val user = renderContext(case.question, hits)
@@ -468,7 +468,7 @@ class EvalRunner(
         internal fun evalCorpus(): Resource<Path> = Resource(
             acquire = {
                 val dir = Files.createTempDirectory("agent-brain-eval-corpus")
-                val loader = EvalRunner::class.java.classLoader
+                val loader = ClassLoader.getSystemClassLoader()
                 loader.getResourceAsStream("eval/corpus/index.txt")?.bufferedReader()?.use { reader ->
                     reader.readLines().filter { it.endsWith(".md") }.forEach { name ->
                         val content = loader.getResourceAsStream("eval/corpus/$name")
