@@ -4,6 +4,7 @@ import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
+import dev.lattenero.brain.rag.AnswerEvidence
 import dev.lattenero.brain.rag.RetrievalTrace
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -90,6 +91,36 @@ class EvalReviewStoreIT {
             .isEqualTo(ReviewDecisionOutcome.Applied)
         val pending = store.pending(EvalReviewStore.MAX_LIMIT).filter { it.runId == report.runId }
         assertThat(pending).isEmpty()
+    }
+
+    @Test
+    fun `usage review keeps judged and answer failures but excludes judge outages`() = runBlocking<Unit> {
+        val store = EvalReviewStore(db)
+        val report = report(
+            runId = "55555555-5555-5555-5555-555555555555",
+            kind = EvalKind.USAGE,
+            cases = listOf(
+                failed("judge-outage").copy(trace = null, failure = "judge call failed"),
+                failed("judged-miss").copy(trace = null, verdictText = """{"relevant":[]}"""),
+                failed("abstain-pass").copy(
+                    ok = true,
+                    trace = null,
+                    answerEvidence = AnswerEvidence.InsufficientEvidence("embed", "chat", "unknown"),
+                    verdictText = """{"relevant":[1]}""",
+                ),
+                failed("invalid-pass").copy(
+                    ok = true,
+                    trace = null,
+                    answerEvidence = AnswerEvidence.InvalidModelOutput("embed", "chat", "bad JSON"),
+                    verdictText = """{"relevant":[1]}""",
+                ),
+                CaseResult(id = "pass", ok = true, durationMs = 1, verdictText = """{"relevant":[1]}"""),
+            ),
+        )
+
+        assertThat(store.enqueue(report)).isEqualTo(3)
+        assertThat(store.pending(EvalReviewStore.MAX_LIMIT).filter { it.runId == report.runId }.map { it.caseId })
+            .containsExactly("abstain-pass", "invalid-pass", "judged-miss")
     }
 
     @Test

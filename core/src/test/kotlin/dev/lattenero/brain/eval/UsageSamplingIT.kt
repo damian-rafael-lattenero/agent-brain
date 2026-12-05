@@ -7,6 +7,7 @@ import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.db.sq.BrainDb
+import dev.lattenero.brain.rag.AnswerEvidence
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -19,10 +20,10 @@ import java.time.OffsetDateTime
 /**
  * The honest usage log's sampling laws, on real Postgres: a probe or eval row
  * never enters the grading queue (it inserts pre-graded at the boundary), and
- * one question grades ONCE — the sampler returns the oldest row per distinct
- * question, and the younger duplicates leave the queue with the duplicate
- * marker (the measured 29–30/11 defect: one probe literal was 10–11 of the 20
- * nightly-graded cases, two nights running).
+ * one question + answer status lane grades ONCE — the sampler returns the
+ * oldest row per lane, and younger duplicates leave with the duplicate marker.
+ * A different answer status is fresh evidence, not a duplicate. The original
+ * defect was one probe literal eating 10–11 of 20 nightly cases, two nights running.
  */
 @Tag("integration")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -75,8 +76,62 @@ class UsageSamplingIT {
             source = source,
             graded = graded,
             verdicts = verdicts,
-            at = OffsetDateTime.now(),
+            at = at,
         )
+    }
+
+    private suspend fun logAnswer(
+        query: String,
+        status: String,
+        answer: String?,
+        at: OffsetDateTime,
+        failure: String? = null,
+    ) {
+        brainDb.ragQueryLogQueries.insertRagAnswerLog(
+            query = query,
+            chunkIds = "[1]",
+            topUris = "[\"docs/usage-dupes.md\"]",
+            latencyMs = 10,
+            source = "agent",
+            graded = false,
+            verdicts = null,
+            at = at,
+            answerStatus = status,
+            answerText = answer,
+            answerCitations = "[]",
+            embedModel = "nomic-test",
+            chatModel = "answer-test",
+            answerFailure = failure,
+        )
+    }
+
+    @Test
+    fun `an answer status gets its own dedupe lane`() {
+        runBlocking {
+            val query = "the repeated production answer"
+            val at = OffsetDateTime.now()
+            logAnswer(query, "grounded", "oldest grounded", at.minusSeconds(60))
+            logAnswer(query, "insufficient_evidence", "unknown", at.minusSeconds(40))
+            logAnswer(query, "invalid_model_output", null, at.minusSeconds(20), failure = "bad JSON")
+            logAnswer(query, "grounded", "younger duplicate", at)
+            val judgeCalls = judge.calls.size
+
+            val report = requireNotNull(usageEval.grade(sampleSize = 10))
+
+            assertThat(report.total).isEqualTo(3)
+            assertThat(judge.calls).hasSize(judgeCalls + 3)
+            assertThat(report.cases.map { it.answerEvidence?.status?.wire }).containsExactlyInAnyOrder(
+                "grounded", "insufficient_evidence", "invalid_model_output",
+            )
+            val grounded = report.cases.single { it.answerEvidence?.status?.wire == "grounded" }
+                .answerEvidence as AnswerEvidence.Grounded
+            assertThat(grounded.answer).isEqualTo("oldest grounded")
+            val review = EvalReviewStore(db).pending(EvalReviewStore.MAX_LIMIT).filter { it.runId == report.runId }
+            assertThat(review.map { it.caseResult.answerEvidence?.status?.wire }).containsExactlyInAnyOrder(
+                "insufficient_evidence", "invalid_model_output",
+            )
+            assertThat(usageEval.ungradedCount()).isEqualTo(0)
+        }
     }
 
     @Test

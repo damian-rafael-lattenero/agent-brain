@@ -3,6 +3,7 @@ package dev.lattenero.brain.eval
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.BrainDb
 import dev.lattenero.brain.db.sq.Eval_reviews
+import dev.lattenero.brain.rag.AnswerEvidence
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -52,22 +53,28 @@ class EvalReviewStore(private val db: Database) {
 
     suspend fun enqueue(report: EvalReport): Int = db.withDriver { enqueueWithin(it, report) }
 
-    /** Runs inside the ledger's transaction; only failed traced retrieval cases become review items. */
-    internal fun enqueueWithin(brainDb: BrainDb, report: EvalReport): Int {
-        if (report.kind != EvalKind.RECALL && report.kind != EvalKind.GROUNDED) return 0
-        return report.cases
-            .filter { !it.ok && it.trace != null }
-            .sumOf { case ->
-                brainDb.evalReviewsQueries.insertReview(
-                    runId = UUID.fromString(report.runId),
-                    caseId = case.id,
-                    suite = report.suite,
-                    kind = report.kind.label,
-                    model = report.model,
-                    caseResult = json.encodeToString(CaseResult.serializer(), case),
-                    createdAt = OffsetDateTime.parse(report.startedAt),
-                ).value.toInt()
-            }
+    /** Runs inside the ledger's transaction; only reviewable failures become items. */
+    internal fun enqueueWithin(brainDb: BrainDb, report: EvalReport): Int = report.cases
+        .filter { case -> needsReview(report.kind, case) }
+        .sumOf { case ->
+            brainDb.evalReviewsQueries.insertReview(
+                runId = UUID.fromString(report.runId),
+                caseId = case.id,
+                suite = report.suite,
+                kind = report.kind.label,
+                model = report.model,
+                caseResult = json.encodeToString(CaseResult.serializer(), case),
+                createdAt = OffsetDateTime.parse(report.startedAt),
+            ).value.toInt()
+        }
+
+    private fun needsReview(kind: EvalKind, case: CaseResult): Boolean = when (kind) {
+        EvalKind.RECALL, EvalKind.GROUNDED -> !case.ok && case.trace != null
+        EvalKind.USAGE ->
+            case.answerEvidence is AnswerEvidence.InsufficientEvidence ||
+                case.answerEvidence is AnswerEvidence.InvalidModelOutput ||
+                (!case.ok && case.verdictText != null)
+        else -> false
     }
 
     suspend fun pending(limit: Int): List<EvalReviewItem> {

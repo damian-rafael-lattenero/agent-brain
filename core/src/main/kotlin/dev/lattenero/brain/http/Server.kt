@@ -15,7 +15,7 @@ import dev.lattenero.brain.memory.MemoryRequestException
 import dev.lattenero.brain.memory.MemorySaveRequest
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemoryService
-import dev.lattenero.brain.rag.AnswerException
+import dev.lattenero.brain.rag.AnswerAttempt
 import dev.lattenero.brain.rag.AnswerRequest
 import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.IndexRequest
@@ -268,12 +268,18 @@ fun Application.brainModule(
                     "body must be {\"query\": string, \"k\"?: int}",
                 ) ?: return@post
                 call.runOrBadRequest(RagQueryException::class.java, "bad query") {
-                    try {
-                        call.respond(answer.answer(request))
-                    } catch (e: AnswerException) {
-                        call.respond(
+                    val answerMark = TimeSource.Monotonic.markNow()
+                    val attempt = answer.answer(request)
+                    ragQueryLogger?.log(
+                        attempt,
+                        answerMark.elapsedNow().inWholeMilliseconds,
+                        QuerySource.parse(call.request.headers["X-Brain-Source"]),
+                    )
+                    when (attempt) {
+                        is AnswerAttempt.Served -> call.respond(attempt.response())
+                        is AnswerAttempt.Failed -> call.respond(
                             HttpStatusCode.BadGateway,
-                            ErrorResponse(e.message ?: "the answer model failed"),
+                            ErrorResponse(attempt.evidence.failure),
                         )
                     }
                 }

@@ -7,7 +7,6 @@ import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class AnswerServiceTest {
@@ -64,7 +63,7 @@ class AnswerServiceTest {
         val chat = FakeChatProvider { _, _ ->
             """{"answer":"Use Maybe / Option: absence is a value.","citations":[9,1,1]}"""
         }
-        val response = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
+        val response = served(AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt)))
 
         val grounded = response.outcome as AnswerOutcome.Grounded
         assertThat(grounded.answer).contains("Maybe / Option")
@@ -75,17 +74,19 @@ class AnswerServiceTest {
     @Test
     fun `an abstention never carries citations`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> """{"answer":"unknown","citations":[1]}""" }
-        val response = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
+        val attempt = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
 
-        assertThat(response.outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
+        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
     }
 
     @Test
     fun `an answer without a valid citation is insufficient evidence`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> """{"answer":"Maybe","citations":[9]}""" }
-        val response = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
+        val attempt = AnswerService(retrieve = { retrieval() }, chat = chat).answer(AnswerRequest(maybePrompt))
 
-        assertThat(response.outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
+        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
     }
 
     @Test
@@ -93,20 +94,23 @@ class AnswerServiceTest {
         val chat = FakeChatProvider { _, _ -> error("the model must not be called") }
         val service = AnswerService(retrieve = { retrieval(hits = emptyList()) }, chat = chat)
 
-        val response = service.answer(AnswerRequest("an unrelated question"))
+        val attempt = service.answer(AnswerRequest("an unrelated question"))
 
-        assertThat(response.outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
+        assertThat(attempt.evidence).isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
+        assertThat(served(attempt).outcome).isEqualTo(AnswerOutcome.InsufficientEvidence())
         assertThat(chat.calls).isEmpty()
     }
 
     @Test
-    fun `malformed model output is an edge failure, not a claim of missing evidence`() {
+    fun `malformed model output is an edge failure with its retrieval evidence`(): Unit = runBlocking {
         val chat = FakeChatProvider { _, _ -> "Maybe, without the JSON contract" }
         val service = AnswerService(retrieve = { retrieval() }, chat = chat)
 
-        assertThatThrownBy {
-            runBlocking { service.answer(AnswerRequest(maybePrompt)) }
-        }.isInstanceOf(AnswerException::class.java).hasMessageContaining("did not return JSON")
+        val attempt = service.answer(AnswerRequest(maybePrompt))
+
+        val failed = attempt as AnswerAttempt.Failed
+        assertThat(failed.evidence.failure).contains("did not return JSON")
+        assertThat(failed.retrieval.hits).isNotEmpty()
     }
 
     @Test
@@ -115,7 +119,7 @@ class AnswerServiceTest {
             val evidence = retrieval()
             val encoded = numbers.joinToString(",")
             val chat = FakeChatProvider { _, _ -> """{"answer":"Maybe","citations":[$encoded]}""" }
-            val response = AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt))
+            val response = served(AnswerService(retrieve = { evidence }, chat = chat).answer(AnswerRequest(maybePrompt)))
             val validNumbers = numbers.filter { it in 1..evidence.hits.size }
 
             if (validNumbers.isEmpty()) {
@@ -126,5 +130,10 @@ class AnswerServiceTest {
                 assertThat(grounded.citations).allMatch { it in evidence.citations }
             }
         }
+    }
+
+    private fun served(attempt: AnswerAttempt): AnswerResponse {
+        assertThat(attempt).isInstanceOf(AnswerAttempt.Served::class.java)
+        return (attempt as AnswerAttempt.Served).response()
     }
 }

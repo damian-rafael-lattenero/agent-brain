@@ -6,6 +6,7 @@ import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
+import dev.lattenero.brain.rag.AnswerEvidence
 import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.Hit
 import dev.lattenero.brain.rag.QueryRequest
@@ -71,6 +72,8 @@ data class CaseResult(
     val abstained: Boolean? = null,
     /** Usage suites: how many of the served chunks the judge graded relevant. */
     val relevantCount: Int? = null,
+    /** Production answer attempts: complete served evidence or the invalid-output failure. */
+    val answerEvidence: AnswerEvidence? = null,
     /** Usage suites: the judge's verdict verbatim (capped evidence, also stored on the log row). */
     val verdictText: String? = null,
     val failure: String? = null,

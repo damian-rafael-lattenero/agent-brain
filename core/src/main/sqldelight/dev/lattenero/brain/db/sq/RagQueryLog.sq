@@ -13,7 +13,13 @@ CREATE TABLE rag_query_log (
   first_relevant_rank INTEGER,
   verdicts TEXT,
   judged_at TIMESTAMPTZ,
-  at TIMESTAMPTZ NOT NULL
+  at TIMESTAMPTZ NOT NULL,
+  answer_status TEXT,
+  answer_text TEXT,
+  answer_citations TEXT,
+  embed_model TEXT,
+  chat_model TEXT,
+  answer_failure TEXT
 );
 
 -- One row per served query, written at the HTTP boundary (the in-process eval
@@ -25,19 +31,34 @@ insertRagQueryLog:
 INSERT INTO rag_query_log (query, chunk_ids, top_uris, latency_ms, source, graded, verdicts, at)
 VALUES (:query, :chunkIds, :topUris, :latencyMs, :source, :graded, :verdicts, :at::timestamptz);
 
+-- The answer lane shares the retrieval row and adds its complete typed answer
+-- evidence. Empty hit lists are valid: a zero-evidence abstention must grade.
+insertRagAnswerLog:
+INSERT INTO rag_query_log (
+  query, chunk_ids, top_uris, latency_ms, source, graded, verdicts, at,
+  answer_status, answer_text, answer_citations, embed_model, chat_model, answer_failure
+)
+VALUES (
+  :query, :chunkIds, :topUris, :latencyMs, :source, :graded, :verdicts, :at::timestamptz,
+  :answerStatus, :answerText, :answerCitations, :embedModel, :chatModel, :answerFailure
+);
+
 -- The sampler: FIFO over DISTINCT QUESTIONS, not rows (the honest usage
 -- sample: the healthcheck's nightly repeats of one literal must not eat the
 -- sample — measured 29–30/11, one literal was 10–11 of 20 graded cases).
--- DISTINCT ON keeps each question's OLDEST ungraded row (the first serve of
--- that question); the outer ORDER BY restores the FIFO order by that age.
+-- DISTINCT ON keeps each question + answer status lane's OLDEST ungraded row;
+-- the outer ORDER BY restores FIFO order by that age. A different answer
+-- outcome is fresh evidence, not a duplicate.
 -- `trim` (not btrim: not in the dialect's function set) trims SPACES by
 -- default, the same contract [UsageEval.questionKey] mirrors in Kotlin.
 ungradedSample:
-SELECT id, query, chunk_ids, top_uris, latency_ms, at FROM (
-  SELECT DISTINCT ON (lower(trim(query))) id, query, chunk_ids, top_uris, latency_ms, at
+SELECT id, query, chunk_ids, top_uris, latency_ms, at,
+  answer_status, answer_text, answer_citations, embed_model, chat_model, answer_failure FROM (
+  SELECT DISTINCT ON (lower(trim(query)), answer_status) id, query, chunk_ids, top_uris, latency_ms, at,
+    answer_status, answer_text, answer_citations, embed_model, chat_model, answer_failure
   FROM rag_query_log
   WHERE NOT graded
-  ORDER BY lower(trim(query)), at
+  ORDER BY lower(trim(query)), answer_status, at
 ) distinctQuestions
 ORDER BY at
 LIMIT :limit;
@@ -69,8 +90,8 @@ countGraded:
 SELECT count(*) AS n FROM rag_query_log
 WHERE graded AND judged_at >= :since::timestamptz;
 
--- The distinct-question law's second half: after a question's oldest row
--- grades, its younger duplicates leave the queue too. The dialect cannot
+-- The dedupe law's second half: after a question + answer status lane's oldest
+-- row grades, its younger duplicates leave the queue too. The dialect cannot
 -- parse a bind inside a function call, so the QUESTION arrives pre-normalized
 -- from Kotlin ([UsageEval.questionKey] — the same lower+trim it applies to
 -- the column side) and the marking is a plain by-id UPDATE.
@@ -78,6 +99,7 @@ ungradedDuplicateIds:
 SELECT id FROM rag_query_log
 WHERE NOT graded
   AND lower(trim(rag_query_log.query)) = :normalized
+  AND answer_status IS NOT DISTINCT FROM :answerStatus
   AND id <> :keepId;
 
 markDuplicateGraded:

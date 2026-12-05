@@ -355,21 +355,33 @@ push and nightly (`.github/workflows/evals.yml`); the matrix is run on demand by
 ### Usage eval (application-specific)
 
 The curated suites grade ground truth; the **usage eval grades what production actually served**.
-Every REAL `rag_query` the HTTP boundary answers is logged (`rag_query_log`: the query, the served
-chunk ids, the latency the caller felt — the in-process eval CLI never lands there), and
+The HTTP boundary logs real `/rag/query` hits and every `/rag/answer` attempt into `rag_query_log`:
+the query, served chunk ids and caller-felt latency, plus the answer's status, text, citations,
+model identities and model-contract failure when the lane is `/rag/answer`. Zero-hit abstentions
+are evidence too; malformed model output remains an HTTP 502 but no longer loses its retrieval.
+The in-process eval CLI never lands in this production log.
+
 `agent-brain usage-eval [--sample N]` grades the oldest ungraded rows with the judge: one judge call
 per query decides which served chunks genuinely help, the first relevant rank feeds the SAME graded
 retrieval columns (MRR, recall@1/@5, nDCG@5), and the report rides the ledger as suite `usage` with
 the PRODUCTION latency columns (p50/p95 are what callers actually felt, not the grading call).
+A zero-hit answer is a real failure without a judge call; a row whose old chunks were all pruned is
+ungradeable, not a miss. Repeated production rows deduplicate by question AND answer status, so a
+grounded answer cannot hide a later abstention or invalid output for the same literal. The judge
+still grades retrieval relevance: answer status drives review, not a new answer-faithfulness metric.
 Nothing to grade answers honestly and exits 0; a run below the gate exits 1 and the nightly speaks
-loud. Evidence stays: each graded row stores the verdict verbatim, and a graded row never grades
-twice. The nightly (`scripts/rag-nightly.nu`) runs the usage leg after the real-questions suite.
+loud. Evidence stays: each graded row stores the verdict verbatim, and a graded row never grades twice.
+The nightly (`scripts/rag-nightly.nu`) runs the usage leg after the real-questions suite.
 
 ### Eval review (human adjudication)
 
-Failed recall and grounded cases with a retrieval trace are enqueued automatically when
-the eval ledger records a run. The complete `CaseResult` is preserved in `eval_reviews`:
-question, expected source, ranks, answer, support and trace. The owner decides later:
+Failed recall and grounded cases with a retrieval trace, judged production retrieval failures,
+and production answer abstentions or invalid model output are enqueued automatically when the
+eval ledger records a run. A relevant retrieval can therefore pass the usage metric while its
+abstaining or invalid answer still enters review. Operational judge failures without a judged
+verdict do not become review items. The complete `CaseResult` is preserved in `eval_reviews`:
+question, expected source, ranks, answer, support, trace and typed production `answerEvidence`.
+The owner decides later:
 
 ```
 agent-brain eval review pending [--limit N]       # JSON queue

@@ -3,6 +3,10 @@ package dev.lattenero.brain.eval
 import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.db.sq.UngradedSample
+import dev.lattenero.brain.rag.AnswerEvidence
+import dev.lattenero.brain.rag.AnswerStatus
+import dev.lattenero.brain.rag.Citation
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -31,12 +35,11 @@ import kotlin.time.TimeSource
  *  - The latency columns are the PRODUCTION retrieval latencies the callers
  *    felt (the log's own `latency_ms`), not the grading call's.
  *  - Evidence is kept: each graded row stores the verdict verbatim.
- *  - The sample is FIFO over DISTINCT QUESTIONS: the healthcheck's nightly
- *    repeats of one literal grade ONCE, on the question's oldest row, and the
- *    younger duplicates leave the queue with the duplicate marker (the
- *    measured 29–30/11 defect: one probe literal was 10–11 of the 20 graded
- *    cases). Probe and eval rows never enter the queue at all: they insert
- *    pre-graded at the boundary ([dev.lattenero.brain.rag.QuerySource]).
+ *  - The sample is FIFO over DISTINCT QUESTION + ANSWER STATUS lanes: repeated
+ *    rows of one outcome grade once, while a grounded answer and an abstention
+ *    to the same literal are different evidence. Query-only rows keep the old
+ *    question-only lane. Probe and eval rows never enter the queue at all:
+ *    they insert pre-graded at the boundary ([dev.lattenero.brain.rag.QuerySource]).
  *  - A chunk pruned since the query grades on what remains; the logged
  *    top_uris are the query's history. A row whose chunks were ALL pruned is
  *    ungradeable, not a miss: it leaves the queue with [PRUNED] as its verdict
@@ -72,20 +75,18 @@ class UsageEval(
         }
         val startedAt = OffsetDateTime.now()
         val mark = TimeSource.Monotonic.markNow()
-        val cases = rows.map { row ->
-            gradeRow(row.id, row.query, decodeLongs(row.chunk_ids), decodeStrings(row.top_uris), row.latency_ms)
-        }
+        val cases = rows.map(::logEntry).map { entry -> gradeRow(entry) }
         val durationMs = mark.elapsedNow().inWholeMilliseconds
         // Evidence first, then the ledger: a replayed grade is a no-op
         // (`AND NOT graded`), an at-least-once caller stays honest. A row whose
         // evidence was pruned leaves the queue too, with PRUNED as its verdict.
         cases.forEach { case -> markGraded(case) }
         val graded = cases.filter { it.verdictText != PRUNED }
-        // The distinct-question law's second half: a graded question's younger
-        // duplicate rows leave the queue too (pre-graded with the marker
-        // verdict, judged_at NULL — never judged, so failedGraded and
-        // countGraded never count them). A pruned question's duplicates stay
-        // in the queue: ungradeable is not graded.
+        // The dedupe law's second half: younger rows of the same question and
+        // answer status leave the queue too (pre-graded with the marker verdict,
+        // judged_at NULL — never judged, so failedGraded and countGraded never
+        // count them). A pruned row's duplicates stay in the queue: ungradeable
+        // is not graded.
         graded.forEach { case -> markDuplicatesGraded(case) }
         // Nothing gradeable is nothing to grade: an ungradeable row is not a miss.
         if (graded.isEmpty()) return null
@@ -116,66 +117,107 @@ class UsageEval(
         return report
     }
 
-    /** One logged query → one judge call → one case. The case's rank feeds the graded retrieval columns. */
-    private suspend fun gradeRow(
-        rowId: Long,
-        query: String,
-        chunkIds: List<Long>,
-        topUris: List<String>,
-        latencyMs: Int,
-    ): CaseResult {
-        val byId: Map<Long, GradedChunk> = db.withDriver { brainDb ->
-            brainDb.ragQueries.chunksByIds(chunkIds.toTypedArray()).executeAsList()
-                .associate { it.id to GradedChunk(it.id, it.uri, it.content) }
-        }
-        val chunks = chunkIds.mapNotNull(byId::get)
-        if (chunks.isEmpty()) {
-            return CaseResult(
-                id = rowId.toString(),
-                ok = false,
-                durationMs = latencyMs.toLong(),
-                tokensEstimated = true,
-                question = query,
-                verdictText = PRUNED,
-                failure = PRUNED,
+    /** The SQL row parsed once into typed values before grading. */
+    private data class UsageLogEntry(
+        val rowId: Long,
+        val query: String,
+        val chunkIds: List<Long>,
+        val topUris: List<String>,
+        val latencyMs: Int,
+        val answer: AnswerEvidence?,
+    ) {
+        fun gradingFailure(failure: String): CaseResult = CaseResult(
+            id = rowId.toString(),
+            ok = false,
+            durationMs = latencyMs.toLong(),
+            tokensEstimated = true,
+            question = query,
+            answerEvidence = answer,
+            failure = failure,
+        )
+    }
+
+    private fun logEntry(row: UngradedSample): UsageLogEntry = UsageLogEntry(
+        rowId = row.id,
+        query = row.query,
+        chunkIds = decodeLongs(row.chunk_ids),
+        topUris = decodeStrings(row.top_uris),
+        latencyMs = row.latency_ms,
+        answer = answerEvidence(row),
+    )
+
+    private fun answerEvidence(row: UngradedSample): AnswerEvidence? {
+        val statusText = row.answer_status ?: return null
+        val status = requireNotNull(AnswerStatus.parse(statusText)) { "unknown answer status $statusText" }
+        val embedModel = requireNotNull(row.embed_model) { "answer row ${row.id} has no embed model" }
+        val chatModel = requireNotNull(row.chat_model) { "answer row ${row.id} has no chat model" }
+        return when (status) {
+            AnswerStatus.GROUNDED -> AnswerEvidence.Grounded(
+                embedModel = embedModel,
+                chatModel = chatModel,
+                answer = requireNotNull(row.answer_text) { "grounded answer row ${row.id} has no text" },
+                citations = decodeCitations(requireNotNull(row.answer_citations)),
+            )
+            AnswerStatus.INSUFFICIENT_EVIDENCE -> AnswerEvidence.InsufficientEvidence(
+                embedModel = embedModel,
+                chatModel = chatModel,
+                answer = requireNotNull(row.answer_text) { "abstention row ${row.id} has no text" },
+            )
+            AnswerStatus.INVALID_MODEL_OUTPUT -> AnswerEvidence.InvalidModelOutput(
+                embedModel = embedModel,
+                chatModel = chatModel,
+                failure = requireNotNull(row.answer_failure) { "invalid answer row ${row.id} has no failure" },
             )
         }
-        val user = renderGradingContext(query, chunks)
+    }
+
+    private fun decodeCitations(text: String): List<Citation> =
+        json.decodeFromString(ListSerializer(Citation.serializer()), text)
+
+    /** One logged query → one judge call → one case. The case's rank feeds the graded retrieval columns. */
+    private suspend fun gradeRow(entry: UsageLogEntry): CaseResult {
+        val byId: Map<Long, GradedChunk> = db.withDriver { brainDb ->
+            brainDb.ragQueries.chunksByIds(entry.chunkIds.toTypedArray()).executeAsList()
+                .associate { it.id to GradedChunk(it.id, it.uri, it.content) }
+        }
+        val chunks = entry.chunkIds.mapNotNull(byId::get)
+        if (chunks.isEmpty()) {
+            val verdict = if (entry.chunkIds.isEmpty()) NO_SERVED_CHUNKS else PRUNED
+            return CaseResult(
+                id = entry.rowId.toString(),
+                ok = false,
+                durationMs = entry.latencyMs.toLong(),
+                tokensEstimated = true,
+                question = entry.query,
+                relevantCount = if (entry.chunkIds.isEmpty()) 0 else null,
+                answerEvidence = entry.answer,
+                verdictText = verdict,
+                failure = verdict,
+            )
+        }
+        val user = renderGradingContext(entry.query, chunks)
         return try {
             val result = judge.completeJson(SYSTEM, user, SCHEMA)
             val verdict = UsageVerdict.parse(result.text, chunks.size)
             CaseResult(
-                id = rowId.toString(),
+                id = entry.rowId.toString(),
                 ok = verdict.ranks.isNotEmpty(),
-                durationMs = latencyMs.toLong(),
+                durationMs = entry.latencyMs.toLong(),
                 promptTokens = result.promptTokens?.toLong() ?: Tokens.estimate(SYSTEM) + Tokens.estimate(user),
                 completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
                 tokensEstimated = result.promptTokens == null || result.completionTokens == null,
-                question = query,
-                topUri = topUris.firstOrNull(),
+                question = entry.query,
+                topUri = entry.topUris.firstOrNull(),
                 rank = verdict.ranks.firstOrNull(),
                 relevantCount = verdict.ranks.size,
+                answerEvidence = entry.answer,
                 verdictText = result.text.take(VERDICT_EVIDENCE_CAP),
                 failure = if (verdict.ranks.isEmpty()) "no served chunk graded relevant" else null,
             )
         } catch (e: ChatException) {
-            CaseResult(
-                id = rowId.toString(),
-                ok = false,
-                durationMs = latencyMs.toLong(),
-                tokensEstimated = true,
-                question = query,
-                failure = "judge call failed: ${e.message}",
-            )
+            entry.gradingFailure("judge call failed: ${e.message}")
         } catch (e: IllegalArgumentException) {
-            CaseResult(
-                id = rowId.toString(),
-                ok = false,
-                durationMs = latencyMs.toLong(),
-                tokensEstimated = true,
-                question = query,
-                failure = "unparsable verdict: ${e.message}",
-            )
+            entry.gradingFailure("unparsable verdict: ${e.message}")
         }
     }
 
@@ -193,17 +235,22 @@ class UsageEval(
     }
 
     /**
-     * The distinct-question law's second half: every YOUNGER ungraded row of a
-     * graded question leaves the queue with the marker verdict. The question
-     * key is SQL's own normalization (`lower(btrim(...))`) mirrored in Kotlin
-     * for the bind — the dialect cannot parse a bind inside a function call —
-     * and [questionKey] is that mirror, pinned to agree with SQL by law tests.
+     * The dedupe law's second half: every YOUNGER ungraded row of the same
+     * question AND answer status leaves the queue with the duplicate marker.
+     * A different answer outcome is fresh evidence, never a duplicate. The
+     * question key is SQL's own normalization (`lower(btrim(...))`) mirrored
+     * in Kotlin for the bind — the dialect cannot parse a bind inside a function
+     * call — and [questionKey] is that mirror, pinned to agree with SQL by law tests.
      */
     private suspend fun markDuplicatesGraded(case: CaseResult) {
         val keepId = case.id.toLongOrNull() ?: return
         val question = case.question ?: return
         val duplicateIds: List<Long> = db.withDriver { brainDb ->
-            brainDb.ragQueryLogQueries.ungradedDuplicateIds(questionKey(question), keepId).executeAsList()
+            brainDb.ragQueryLogQueries.ungradedDuplicateIds(
+                normalized = questionKey(question),
+                answerStatus = case.answerEvidence?.status?.wire,
+                keepId = keepId,
+            ).executeAsList()
         }
         duplicateIds.forEach { id ->
             db.withDriver { brainDb ->
@@ -259,6 +306,9 @@ class UsageEval(
          * silent relaxation.
          */
         const val USAGE_GATE = 0.7
+
+        /** A real retrieval failure: the caller was served no chunks at all. */
+        const val NO_SERVED_CHUNKS = "no evidence: retrieval served zero chunks"
 
         /** The verdict kept on a row whose served chunks were all pruned: ungradeable, never a miss. */
         const val PRUNED = "pruned: none of the logged chunks survived re-materialization"

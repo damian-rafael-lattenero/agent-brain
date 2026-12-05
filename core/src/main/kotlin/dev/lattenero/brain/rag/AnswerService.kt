@@ -46,16 +46,97 @@ data class AnswerResponse(
     val chatModel: String,
 )
 
-/** The model's response crossed the provider boundary but did not honor the answer contract. */
-class AnswerException(message: String) : IllegalStateException(message)
+/** The persisted answer state. Query-only log rows have no answer status. */
+enum class AnswerStatus(val wire: String) {
+    GROUNDED("grounded"),
+    INSUFFICIENT_EVIDENCE("insufficient_evidence"),
+    INVALID_MODEL_OUTPUT("invalid_model_output"),
+    ;
+
+    companion object {
+        fun parse(text: String): AnswerStatus? = entries.firstOrNull { it.wire == text }
+    }
+}
+
+/** Complete answer evidence, flat enough to persist and reconstruct at the usage-eval boundary. */
+@Serializable
+sealed interface AnswerEvidence {
+    val embedModel: String
+    val chatModel: String
+    val status: AnswerStatus
+
+    @Serializable
+    sealed interface Served : AnswerEvidence {
+        val answer: String
+        fun outcome(): AnswerOutcome
+    }
+
+    @Serializable
+    @SerialName("grounded")
+    data class Grounded(
+        override val embedModel: String,
+        override val chatModel: String,
+        override val answer: String,
+        val citations: List<Citation>,
+    ) : Served {
+        override val status: AnswerStatus get() = AnswerStatus.GROUNDED
+        override fun outcome(): AnswerOutcome = AnswerOutcome.Grounded(answer, citations)
+    }
+
+    @Serializable
+    @SerialName("insufficient_evidence")
+    data class InsufficientEvidence(
+        override val embedModel: String,
+        override val chatModel: String,
+        override val answer: String,
+    ) : Served {
+        override val status: AnswerStatus get() = AnswerStatus.INSUFFICIENT_EVIDENCE
+        override fun outcome(): AnswerOutcome = AnswerOutcome.InsufficientEvidence(answer)
+    }
+
+    @Serializable
+    @SerialName("invalid_model_output")
+    data class InvalidModelOutput(
+        override val embedModel: String,
+        override val chatModel: String,
+        val failure: String,
+    ) : AnswerEvidence {
+        override val status: AnswerStatus get() = AnswerStatus.INVALID_MODEL_OUTPUT
+    }
+}
+
+/** One completed answer attempt, including the retrieval needed to audit a model-contract failure. */
+sealed interface AnswerAttempt {
+    val retrieval: QueryResponse
+    val evidence: AnswerEvidence
+
+    data class Served(
+        override val retrieval: QueryResponse,
+        override val evidence: AnswerEvidence.Served,
+    ) : AnswerAttempt {
+        fun response(): AnswerResponse = AnswerResponse(
+            query = retrieval.query,
+            outcome = evidence.outcome(),
+            hits = retrieval.hits,
+            embedModel = retrieval.embedModel,
+            chatModel = evidence.chatModel,
+        )
+    }
+
+    data class Failed(
+        override val retrieval: QueryResponse,
+        override val evidence: AnswerEvidence.InvalidModelOutput,
+    ) : AnswerAttempt
+}
 
 /**
  * The grounded answer lane: [RagService] owns retrieval, [ChatProvider] owns the
  * model effect, and the companion's prompt/renderer/parser are shared with the
  * grounded eval. An empty retrieval abstains without a chat call. A model
  * answer is grounded only when it does not abstain and at least one citation
- * one citation resolves inside the retrieved context; citation indexes are
- * deduplicated and sorted before they cross the public boundary.
+ * resolves inside the retrieved context; citation indexes are deduplicated and
+ * sorted before they cross the public boundary. Invalid model output is an
+ * [AnswerAttempt.Failed] value so the HTTP and telemetry edges see the same evidence.
  */
 class AnswerService(
     private val retrieve: suspend (QueryRequest) -> QueryResponse,
@@ -63,14 +144,22 @@ class AnswerService(
 ) {
     constructor(rag: RagService, chat: ChatProvider) : this(rag::query, chat)
 
-    suspend fun answer(request: AnswerRequest): AnswerResponse {
+    suspend fun answer(request: AnswerRequest): AnswerAttempt {
         val retrieval = retrieve(QueryRequest(request.query, k = request.k))
-        if (retrieval.hits.isEmpty()) {
-            return response(retrieval, AnswerOutcome.InsufficientEvidence())
-        }
+        if (retrieval.hits.isEmpty()) return served(retrieval, AnswerOutcome.InsufficientEvidence())
+        return answerModel(retrieval)
+    }
+
+    private suspend fun answerModel(retrieval: QueryResponse): AnswerAttempt {
         val raw = chat.completeJson(SYSTEM, renderContext(retrieval.query, retrieval.hits), SCHEMA).text
-        val modelAnswer = parseGrounded(raw)
-            ?: throw AnswerException("the answer model did not return JSON {answer, citations:[int]}")
+        val modelAnswer = parseGrounded(raw) ?: return AnswerAttempt.Failed(
+            retrieval,
+            AnswerEvidence.InvalidModelOutput(
+                embedModel = retrieval.embedModel,
+                chatModel = chat.model,
+                failure = "the answer model did not return JSON {answer, citations:[int]}",
+            ),
+        )
         val citations = modelAnswer.citations.distinct().sorted().mapNotNull { number ->
             retrieval.citations.getOrNull(number - 1)
         }
@@ -79,16 +168,20 @@ class AnswerService(
         } else {
             AnswerOutcome.Grounded(modelAnswer.answer, citations)
         }
-        return response(retrieval, outcome)
+        return served(retrieval, outcome)
     }
 
-    private fun response(retrieval: QueryResponse, outcome: AnswerOutcome): AnswerResponse = AnswerResponse(
-        query = retrieval.query,
-        outcome = outcome,
-        hits = retrieval.hits,
-        embedModel = retrieval.embedModel,
-        chatModel = chat.model,
-    )
+    private fun served(retrieval: QueryResponse, outcome: AnswerOutcome): AnswerAttempt.Served {
+        val evidence = when (outcome) {
+            is AnswerOutcome.Grounded -> AnswerEvidence.Grounded(
+                retrieval.embedModel, chat.model, outcome.answer, outcome.citations,
+            )
+            is AnswerOutcome.InsufficientEvidence -> AnswerEvidence.InsufficientEvidence(
+                retrieval.embedModel, chat.model, outcome.answer,
+            )
+        }
+        return AnswerAttempt.Served(retrieval, evidence)
+    }
 
     private fun isAbstention(answer: String): Boolean =
         answer.isBlank() || answer.trim().removeSuffix(".").equals("unknown", ignoreCase = true)

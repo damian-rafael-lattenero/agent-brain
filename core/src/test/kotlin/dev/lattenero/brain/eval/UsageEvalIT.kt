@@ -7,6 +7,7 @@ import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.db.sq.BrainDb
+import dev.lattenero.brain.rag.AnswerEvidence
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -75,6 +76,32 @@ class UsageEvalIT {
             graded = false,
             verdicts = null,
             at = OffsetDateTime.now(),
+        )
+    }
+
+    private suspend fun logAnswer(
+        query: String,
+        ids: List<Long>,
+        status: String,
+        answer: String?,
+        citations: String = "[]",
+        failure: String? = null,
+    ) {
+        brainDb.ragQueryLogQueries.insertRagAnswerLog(
+            query = query,
+            chunkIds = ids.joinToString(",", "[", "]"),
+            topUris = ids.joinToString(",", "[", "]") { "\"docs/usage-test.md\"" },
+            latencyMs = 20,
+            source = "agent",
+            graded = false,
+            verdicts = null,
+            at = OffsetDateTime.now(),
+            answerStatus = status,
+            answerText = answer,
+            answerCitations = citations,
+            embedModel = "nomic-test",
+            chatModel = "answer-test",
+            answerFailure = failure,
         )
     }
 
@@ -158,6 +185,50 @@ class UsageEvalIT {
             assertThat(case.failure).contains("unparsable verdict")
             // Evidence still lands: the row is graded, so a broken judge cannot spin.
             assertThat(usageEval.ungradedCount()).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `production answer evidence survives grading and drives review independently`() {
+        runBlocking {
+            val citations = """
+                [{"uri":"docs/usage-test.md","title":"usage test","heading":"h1","ordinal":1,"score":0.5}]
+            """.trimIndent()
+            logAnswer("the grounded production answer", listOf(1, 2), "grounded", "Grounded answer", citations)
+            logAnswer("the abstaining production answer", listOf(1, 2), "insufficient_evidence", "Unknown")
+            logAnswer(
+                "the invalid production answer", listOf(1, 2), "invalid_model_output", null,
+                failure = "model returned prose",
+            )
+            logAnswer("the zero-hit production answer", emptyList(), "insufficient_evidence", "Unknown")
+            val judgeCalls = judge.calls.size
+
+            val report = requireNotNull(usageEval.grade(sampleSize = 10))
+
+            assertThat(report.total).isEqualTo(4)
+            assertThat(report.passed).isEqualTo(3)
+            assertThat(judge.calls).hasSize(judgeCalls + 3)
+            val cases = report.cases.associateBy { it.question }
+            val grounded = cases.getValue("the grounded production answer").answerEvidence as AnswerEvidence.Grounded
+            assertThat(grounded.citations.map { it.uri }).containsExactly("docs/usage-test.md")
+            assertThat(grounded.embedModel).isEqualTo("nomic-test")
+            assertThat(grounded.chatModel).isEqualTo("answer-test")
+            assertThat(cases.getValue("the abstaining production answer").answerEvidence)
+                .isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
+            val invalid = cases.getValue("the invalid production answer").answerEvidence as AnswerEvidence.InvalidModelOutput
+            assertThat(invalid.failure).isEqualTo("model returned prose")
+            val zeroHit = cases.getValue("the zero-hit production answer")
+            assertThat(zeroHit.ok).isFalse()
+            assertThat(zeroHit.relevantCount).isZero()
+            assertThat(zeroHit.verdictText).isEqualTo(UsageEval.NO_SERVED_CHUNKS)
+
+            val review = EvalReviewStore(db).pending(EvalReviewStore.MAX_LIMIT).filter { it.runId == report.runId }
+            assertThat(review.map { it.caseResult.question }).containsExactlyInAnyOrder(
+                "the abstaining production answer",
+                "the invalid production answer",
+                "the zero-hit production answer",
+            )
+            assertThat(review.map { it.label }).containsOnlyNulls()
         }
     }
 
