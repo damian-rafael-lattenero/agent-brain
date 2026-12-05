@@ -2,7 +2,6 @@ package dev.lattenero.brain
 
 import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.config.Config
-import dev.lattenero.brain.config.ConfigException
 import dev.lattenero.brain.embeddings.FakeProvider
 import io.ktor.client.request.get
 import kotlinx.coroutines.CompletableDeferred
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import java.sql.SQLException
 import java.util.Collections
 
 /**
@@ -93,7 +91,7 @@ class BrainLifecycleTest {
         assertThatThrownBy {
             // No chat override: the factory itself refuses the bogus provider.
             runBlocking { Brain.resource(config, FakeProvider(config.embedDim), onRelease = releases::add).use { } }
-        }.isInstanceOf(ConfigException::class.java)
+        }.hasMessage("chat_provider must be ollama, glm, openai or fake, got 'bogus'")
         assertThat(releases).containsExactly(
             Brain.COMPONENT_PROVIDER,
             Brain.COMPONENT_CHAT_HTTP,
@@ -103,10 +101,10 @@ class BrainLifecycleTest {
     }
 
     private fun assertClosed(brain: Brain) {
-        assertThatThrownBy { runBlocking { brain.db.ping() } }.isInstanceOf(SQLException::class.java)
+        assertThatThrownBy { runBlocking { brain.db.ping() } }.hasMessageContaining("closed")
         assertThatThrownBy { runBlocking { brain.httpClient.get("http://127.0.0.1:1/") } }
-            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Parent job is Completed")
         assertThatThrownBy { runBlocking { brain.chatHttpClient.get("http://127.0.0.1:1/") } }
-            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Parent job is Completed")
     }
 }

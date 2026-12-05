@@ -8,6 +8,7 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.db.sq.BrainDb
 import dev.lattenero.brain.rag.AnswerEvidence
+import dev.lattenero.brain.rag.Citation
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -209,14 +210,28 @@ class UsageEvalIT {
             assertThat(report.passed).isEqualTo(3)
             assertThat(judge.calls).hasSize(judgeCalls + 3)
             val cases = report.cases.associateBy { it.question }
-            val grounded = cases.getValue("the grounded production answer").answerEvidence as AnswerEvidence.Grounded
-            assertThat(grounded.citations.map { it.uri }).containsExactly("docs/usage-test.md")
-            assertThat(grounded.embedModel).isEqualTo("nomic-test")
-            assertThat(grounded.chatModel).isEqualTo("answer-test")
-            assertThat(cases.getValue("the abstaining production answer").answerEvidence)
-                .isInstanceOf(AnswerEvidence.InsufficientEvidence::class.java)
-            val invalid = cases.getValue("the invalid production answer").answerEvidence as AnswerEvidence.InvalidModelOutput
-            assertThat(invalid.failure).isEqualTo("model returned prose")
+            assertThat(cases.getValue("the grounded production answer").answerEvidence).isEqualTo(
+                AnswerEvidence.Grounded(
+                    embedModel = "nomic-test",
+                    chatModel = "answer-test",
+                    answer = "Grounded answer",
+                    citations = listOf(Citation("docs/usage-test.md", "usage test", "h1", 1, 0.5)),
+                ),
+            )
+            assertThat(cases.getValue("the abstaining production answer").answerEvidence).isEqualTo(
+                AnswerEvidence.InsufficientEvidence(
+                    embedModel = "nomic-test",
+                    chatModel = "answer-test",
+                    answer = "Unknown",
+                ),
+            )
+            assertThat(cases.getValue("the invalid production answer").answerEvidence).isEqualTo(
+                AnswerEvidence.InvalidModelOutput(
+                    embedModel = "nomic-test",
+                    chatModel = "answer-test",
+                    failure = "model returned prose",
+                ),
+            )
             val zeroHit = cases.getValue("the zero-hit production answer")
             assertThat(zeroHit.ok).isFalse()
             assertThat(zeroHit.relevantCount).isZero()
@@ -239,8 +254,8 @@ class UsageEvalIT {
         assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[0,2,2,9]}""", 5).ranks).containsExactly(2)
         assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[]}""", 5).ranks).isEmpty()
         assertThatThrownBy { UsageEval.UsageVerdict.parse("not json at all", 5) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("not json at all")
         assertThatThrownBy { UsageEval.UsageVerdict.parse("""{"other":[]}""", 5) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("missing 'relevant'")
     }
 }

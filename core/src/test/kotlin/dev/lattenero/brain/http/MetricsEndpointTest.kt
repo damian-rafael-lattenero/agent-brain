@@ -35,7 +35,10 @@ class MetricsEndpointTest {
         Brain.resource(config, FakeProvider(config.embedDim)).use { brain ->
             brain.migrator.apply()
             Files.createDirectories(config.busFile.parent)
-            val fixture = javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes()
+            val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+                "missing bus fixture"
+            }
+            val fixture = stream.use { it.readAllBytes() }
             Files.write(config.busFile, fixture)
             brain.bus.drain()
             application { brainModule(brain.config, brain.readiness, brain.bus, brain.rag, null, brain.memory) }

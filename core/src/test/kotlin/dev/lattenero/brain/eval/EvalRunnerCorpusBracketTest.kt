@@ -18,10 +18,12 @@ import java.nio.file.Path
  * leaks corpus files into the system temp directory.
  */
 class EvalRunnerCorpusBracketTest {
-    private fun indexNames(): List<String> =
-        javaClass.classLoader.getResourceAsStream("eval/corpus/index.txt")!!.bufferedReader().use { reader ->
-            reader.readLines().filter { it.endsWith(".md") }
+    private fun indexNames(): List<String> {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("eval/corpus/index.txt")) {
+            "missing eval corpus index"
         }
+        return stream.bufferedReader().use { reader -> reader.readLines().filter { it.endsWith(".md") } }
+    }
 
     @Test
     fun `the corpus resource materializes the indexed files and removes the tree on release`() {
@@ -35,7 +37,8 @@ class EvalRunnerCorpusBracketTest {
                 for (name in names) assertThat(Files.exists(corpus.resolve(name))).withFailMessage(name).isTrue
             }
         }
-        assertThat(Files.exists(dir!!)).isFalse
+        val corpusDir = requireNotNull(dir) { "the temp corpus was never created" }
+        assertThat(Files.exists(corpusDir)).isFalse
     }
 
     @Test
@@ -48,8 +51,9 @@ class EvalRunnerCorpusBracketTest {
                     error("boom")
                 }
             }
-        }.isInstanceOf(IllegalStateException::class.java)
-        assertThat(Files.exists(failed!!)).isFalse
+        }.hasMessage("boom")
+        val failedPath = requireNotNull(failed) { "the temp corpus was never created before the failure" }
+        assertThat(Files.exists(failedPath)).isFalse
 
         var cancelled: Path? = null
         runBlocking {
@@ -62,6 +66,7 @@ class EvalRunnerCorpusBracketTest {
             while (cancelled == null) yield()
             job.cancelAndJoin()
         }
-        assertThat(Files.exists(cancelled!!)).isFalse
+        val cancelledDir = requireNotNull(cancelled) { "the temp corpus was never created before cancellation" }
+        assertThat(Files.exists(cancelledDir)).isFalse
     }
 }

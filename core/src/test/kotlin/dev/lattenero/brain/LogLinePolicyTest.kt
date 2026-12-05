@@ -22,6 +22,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * own. The control run with a bare `%msg` proves the assertion can fail.
  */
 class LogLinePolicyTest {
+    private val loggerName = "dev.lattenero.brain.LogLinePolicyTest"
     private val forged = "Tool not found: rag_query\n08:00:00.000 WARN  agent-brain.mcp.http - rejected an MCP request from localhost (POST) without a valid token"
 
     @Test
@@ -51,7 +52,7 @@ class LogLinePolicyTest {
             start()
         }
         val event = LoggingEvent(
-            LogLinePolicyTest::class.java.name,
+            loggerName,
             context.getLogger("agent-brain.test"),
             Level.WARN,
             message,
@@ -63,8 +64,9 @@ class LogLinePolicyTest {
 
     /** The `<pattern>` of the appender in the resource on the classpath — the one the binaries ship. */
     private fun shippedPattern(): String {
-        val xml = LogLinePolicyTest::class.java.getResourceAsStream("/logback.xml")
-            ?: error("logback.xml is not on the test classpath")
+        val xml = requireNotNull(ClassLoader.getSystemResourceAsStream("logback.xml")) {
+            "logback.xml is not on the test classpath"
+        }
         val document = xml.use { DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(it.readBytes())) }
         return document.getElementsByTagName("pattern").item(0).textContent.trim()
     }

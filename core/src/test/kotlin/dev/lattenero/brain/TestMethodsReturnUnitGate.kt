@@ -11,6 +11,10 @@ import java.lang.reflect.Method
  * That is how four Migrator tests once never ran while the build stayed
  * green. This gate scans every compiled test class and fails naming the
  * offenders, so a lost test is a red build, not a quiet one.
+ *
+ * INFRASTRUCTURE EXCEPTION: reflection and the return-type comparison below are
+ * this gate's subject, not a test assertion. Rewriting them through typed test
+ * APIs would defeat the check that catches silently skipped tests.
  */
 class TestMethodsReturnUnitGate {
     @Test

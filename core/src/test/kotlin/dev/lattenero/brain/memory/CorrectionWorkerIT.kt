@@ -15,6 +15,7 @@ import dev.lattenero.brain.rag.CountingTracer
 import kap.CircuitBreaker
 import kap.evalGraph
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.assertj.core.api.Assertions.assertThat
@@ -171,10 +172,11 @@ class CorrectionWorkerIT {
     fun `the wire fixture decodes through the same bus path`() {
         val line = """{"id":"wire-1","ts":"2026-11-27T12:00:00.000Z","kind":"correction","sid":"s","turn":"9",""" +
             """"source":"bot","payload":{"kind":"stop","text":"stop this line of work"}}"""
-        val event = (BusEvents.parse(line) as BusEvents.Parsed.Ok).event
-        assertThat(event.kind).isEqualTo(BusKind.CORRECTION)
-        assertThat(event.sid).isEqualTo("s")
-        assertThat(event.turn).isEqualTo("9")
+        val expected = Json.decodeFromString<BusEvent>(line)
+        assertThat(BusEvents.parse(line)).isEqualTo(BusEvents.Parsed.Ok(expected))
+        assertThat(expected.kind).isEqualTo(BusKind.CORRECTION)
+        assertThat(expected.sid).isEqualTo("s")
+        assertThat(expected.turn).isEqualTo("9")
     }
 
     /** The ingest mirror respects the store's insert-or-ignore law even across separate PgBusIngest instances. */

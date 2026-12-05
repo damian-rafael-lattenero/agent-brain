@@ -77,9 +77,9 @@ class RetrievalMetricsLawsTest {
     @Test
     fun `the window k must be at least one`() {
         assertThatThrownBy { RetrievalMetrics.recallAt(listOf<Int?>(1), 0) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("recall@k needs k >= 1, got 0")
         assertThatThrownBy { RetrievalMetrics.ndcgAt(listOf<Int?>(1), 0) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("nDCG@k needs k >= 1, got 0")
     }
 
     @Test

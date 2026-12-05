@@ -47,7 +47,7 @@ class EvalMatrixTest {
         assertThat(ModelSpec.parse("nomic-embed-text@768")).isEqualTo(ModelSpec("nomic-embed-text", 768))
         assertThat(ModelSpec.parseList("qwen2.5:1.5b, qwen2.5:3b"))
             .containsExactly(ModelSpec("qwen2.5:1.5b"), ModelSpec("qwen2.5:3b"))
-        assertThatThrownBy { ModelSpec.parseList("a@0") }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { ModelSpec.parseList("a@0") }.hasMessage("the dimension of a@0 must be positive")
         assertThat(ModelSpec.parseList(" ")).isEmpty()
     }
 

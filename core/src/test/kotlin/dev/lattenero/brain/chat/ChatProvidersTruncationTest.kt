@@ -3,10 +3,10 @@ package dev.lattenero.brain.chat
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
@@ -31,7 +31,7 @@ class ChatProvidersTruncationTest {
         capture: MutableList<String> = mutableListOf(),
     ): HttpClient = HttpClient(
         MockEngine { request ->
-            capture += ((request.body as? TextContent)?.text ?: "")
+            capture += request.body.toByteArray().decodeToString()
             respond(
                 content = body,
                 status = HttpStatusCode.OK,

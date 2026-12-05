@@ -24,7 +24,7 @@ class ReceiveBodyOrBadRequestTest {
                     badRequest = { fail<Unit>("a cancelled call must not answer a 400: $it") },
                 )
             }
-        }.isInstanceOf(CancellationException::class.java)
+        }.hasMessage("client gone")
     }
 
     @Test

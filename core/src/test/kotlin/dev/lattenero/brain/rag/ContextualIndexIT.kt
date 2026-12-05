@@ -62,14 +62,17 @@ class ContextualIndexIT {
         assertThat(first.contextModel).isEqualTo(contextModel)
         val callsAfterFirst = chat.calls.size
 
+        val uri = root.resolve("runbook.md").toString()
         val target = store.upsertDocument(
             "test",
-            root.resolve("runbook.md").toString(),
+            uri,
             "runbook.md",
             Files.readString(root.resolve("runbook.md")),
             Corpus.sha256(Files.readString(root.resolve("runbook.md"))),
-        ) as RagStore.Upsert.Unchanged
-        val context = store.documentContext(target.docId, contextModel)
+        )
+        val docId = db.documentId(uri)
+        assertThat(target).isEqualTo(RagStore.Upsert.Unchanged(docId))
+        val context = store.documentContext(docId, contextModel)
         assertThat(context?.text).contains("handoff sequence")
         assertThat(context?.origin).isEqualTo(ContextOrigin.GENERATED)
 

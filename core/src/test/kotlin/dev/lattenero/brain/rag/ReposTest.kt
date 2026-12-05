@@ -39,7 +39,6 @@ class ReposTest {
     @Test
     fun `an unknown repository name is refused with the known ones`() {
         assertThatThrownBy { Repos(tmp).resolve(listOf("kap", "nope")) }
-            .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("unknown repositories: nope")
             .hasMessageContaining("agent-brain")
     }

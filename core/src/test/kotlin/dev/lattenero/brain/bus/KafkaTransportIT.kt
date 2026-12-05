@@ -59,7 +59,12 @@ class KafkaTransportIT {
         }
     }
 
-    private fun fixtureBytes(): ByteArray = javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes()
+    private fun fixtureBytes(): ByteArray {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+            "missing bus fixture"
+        }
+        return stream.use { it.readAllBytes() }
+    }
 
     private fun kafkaConfig(tag: String): Config {
         val topic = "agent-brain-test-$tag-" + UUID.randomUUID().toString().take(8)
@@ -131,13 +136,11 @@ class KafkaTransportIT {
             Files.deleteIfExists(config.stateDir.resolve("bus-offset-bridge.json"))
             KafkaBridge.of(config).evalGraph().use { assertThat(it.drain()).isEqualTo(6) }
             // And a poison record straight into the topic.
-            KafkaProducer<String, String>(
-                Properties().apply {
-                    put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.kafkaBootstrap)
-                    put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.name)
-                    put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.name)
-                },
-            ).use { it.send(ProducerRecord(config.kafkaTopic, "poison", "{not json")).get() }
+            val producerProps = Properties().apply {
+                put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.kafkaBootstrap)
+            }
+            KafkaProducer<String, String>(producerProps, StringSerializer(), StringSerializer())
+                .use { it.send(ProducerRecord(config.kafkaTopic, "poison", "{not json")).get() }
 
             val pipeline = BusPipeline.of(config, db).evalGraph()
             assertThat(pipeline.drain()).isEqualTo(13)
@@ -152,8 +155,9 @@ class KafkaTransportIT {
     @Test
     fun `a bridged event round-trips the contract byte for byte in meaning`() {
         val raw = String(fixtureBytes()).lineSequence().first { it.isNotBlank() }
-        val event = (BusEvents.parse(raw) as BusEvents.Parsed.Ok).event
+        val event = json.decodeFromString<BusEvent>(raw)
+        assertThat(BusEvents.parse(raw)).isEqualTo(BusEvents.Parsed.Ok(event))
         val reencoded = json.encodeToString(BusEvent.serializer(), event)
-        assertThat((BusEvents.parse(reencoded) as BusEvents.Parsed.Ok).event).isEqualTo(event)
+        assertThat(BusEvents.parse(reencoded)).isEqualTo(BusEvents.Parsed.Ok(event))
     }
 }

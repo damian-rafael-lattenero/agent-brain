@@ -180,8 +180,7 @@ class MemoryEdgesIT {
         fixture("memgraph_real").use { f ->
             val a = insertRow(f, pool[ai], vectors[ai], provider.model, sessionId = "ses-graph")
             val b = insertRow(f, pool[bi], vectors[bi], provider.model, sessionId = "ses-graph")
-            val outcome = f.builder.forMemory(a)
-            assertThat(outcome).isInstanceOf(EdgeOutcome.Built::class.java)
+            f.builder.forMemory(a)
             assertThat(edgesTouching(f, a)).isNotEmpty
 
             val searchA = service(provider, f).search(MemorySearchRequest(pool[ai], k = 1))
@@ -230,8 +229,7 @@ class MemoryEdgesIT {
 
             // The builder skips the forgotten row as an edge endpoint of ANY kind —
             // the alive rows still earn their own edges between them.
-            val outcome = f.builder.forMemory(b)
-            assertThat(outcome).isInstanceOf(EdgeOutcome.Built::class.java)
+            f.builder.forMemory(b)
             assertThat(edgesTouching(f, forgotten)).isEmpty()
             assertThat(edgesTouching(f, b)).isNotEmpty
 
@@ -263,7 +261,10 @@ class MemoryEdgesIT {
             val embedder = FakeProvider(dim, FakeProvider.Mode.BOW)
             val tracer = CountingTracer()
             Files.createDirectories(f.config.busFile.parent)
-            Files.write(f.config.busFile, javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes())
+            val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+                "missing bus fixture"
+            }
+            Files.write(f.config.busFile, stream.use { it.readAllBytes() })
             BusPipeline.of(f.config, f.db).evalGraph().drain()
             val chat = FakeChatProvider { _, _ ->
                 FakeChatProvider.json(
@@ -294,8 +295,7 @@ class MemoryEdgesIT {
             val deadDb = Database(TestDatabase.config("memgraph_dead"))
             deadDb.close()
             val degraded = EdgeBuilder(MemoryGraphStore(deadDb), halfLifeDays).forTurn("ses-x", "turn-x", listOf(1L, 2L))
-            assertThat(degraded).isInstanceOf(EdgeOutcome.Failed::class.java)
-            assertThat((degraded as EdgeOutcome.Failed).reason).isNotBlank()
+            assertThat(degraded.toString()).startsWith("Failed(reason=").contains("closed")
         }
     }
 

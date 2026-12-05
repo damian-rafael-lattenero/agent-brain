@@ -66,7 +66,9 @@ class RagStoreRrfEquivalenceIT {
         Migrator(db, dim).apply()
         store = RagStore(db)
         for ((uri, text) in docs) {
-            val id = (store.upsertDocument("test", uri, uri.substringAfterLast('/'), text, Corpus.sha256(text)) as RagStore.Upsert.Changed).docId
+            val inserted = store.upsertDocument("test", uri, uri.substringAfterLast('/'), text, Corpus.sha256(text))
+            val id = db.documentId(uri)
+            assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(id, inserted = true))
             val chunks = Chunker().chunk(uri.substringAfterLast('/'), text)
             val vectors = provider.embed(chunks.map { it.content })
             store.replaceChunks(id, provider.model, chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) })

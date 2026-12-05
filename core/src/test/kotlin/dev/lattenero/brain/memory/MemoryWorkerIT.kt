@@ -69,7 +69,10 @@ class MemoryWorkerIT {
     /** Loads the recorded bot bus (one phone turn with prompt+reply, one Mac turn that failed). */
     private suspend fun loadBus(f: Fixture): Int {
         Files.createDirectories(f.config.busFile.parent)
-        Files.write(f.config.busFile, javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes())
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+            "missing bus fixture"
+        }
+        Files.write(f.config.busFile, stream.use { it.readAllBytes() })
         return BusPipeline.of(f.config, f.db).evalGraph().drain()
     }
 

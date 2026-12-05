@@ -46,9 +46,14 @@ class P2RagBB {
     fun up() {
         TestEnv.needPostgres()
         TestEnv.needOllama()
-        val loader = javaClass.classLoader
-        loader.getResourceAsStream("corpus")!!.bufferedReader().readLines().filter { it.endsWith(".md") }.forEach { name ->
-            Files.write(corpusDir.resolve(name), loader.getResourceAsStream("corpus/$name")!!.readAllBytes())
+        val names = requireNotNull(ClassLoader.getSystemResourceAsStream("corpus")) {
+            "missing corpus fixture directory"
+        }.bufferedReader().use { it.readLines() }
+        names.filter { it.endsWith(".md") }.forEach { name ->
+            val resource = requireNotNull(ClassLoader.getSystemResourceAsStream("corpus/$name")) {
+                "missing corpus fixture $name"
+            }
+            Files.write(corpusDir.resolve(name), resource.use { it.readAllBytes() })
         }
         env = mapOf(
             "AB_BASE" to base.toString(),

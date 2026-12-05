@@ -129,9 +129,9 @@ class LegacyTranslationIT {
 
         org.assertj.core.api.Assertions.assertThatThrownBy {
             LegacyTranslation.TranslationBatch.parse("rambled", 2)
-        }.isInstanceOf(IllegalArgumentException::class.java)
+        }.hasMessageContaining("not a JsonObject")
         org.assertj.core.api.Assertions.assertThatThrownBy {
             LegacyTranslation.TranslationBatch.parse("""{"other":[]}""", 2)
-        }.isInstanceOf(IllegalArgumentException::class.java)
+        }.hasMessage("missing 'items'")
     }
 }

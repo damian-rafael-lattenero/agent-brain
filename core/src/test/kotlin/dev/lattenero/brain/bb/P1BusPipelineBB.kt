@@ -116,8 +116,15 @@ class P1BusPipelineBB {
         assertThat(output).contains("published")
     }
 
+    private fun fixtureBytes(): ByteArray {
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+            "missing bus fixture"
+        }
+        return stream.use { it.readAllBytes() }
+    }
+
     private fun publishRecordedFixture() {
-        val fixture = javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes()
+        val fixture = fixtureBytes()
         Files.createDirectories(busFile.parent)
         Files.write(busFile, fixture, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
     }
@@ -165,7 +172,7 @@ class P1BusPipelineBB {
     fun `ingest once drains a bus into a fresh base and exits with the counters`() {
         val ownBase = Files.createTempDirectory("agent-brain-bb-p1-once")
         val ownBus = ownBase.resolve("bus-events.jsonl")
-        Files.write(ownBus, javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes())
+        Files.write(ownBus, fixtureBytes())
         val out = ownBase.resolve("ingest.out").toFile()
         val cli = ProcessBuilder(launcher, "ingest", "--once").apply {
             environment().putAll(env)

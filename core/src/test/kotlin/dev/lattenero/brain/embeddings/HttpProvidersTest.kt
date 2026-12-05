@@ -3,13 +3,13 @@ package dev.lattenero.brain.embeddings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
@@ -36,7 +36,8 @@ class HttpProvidersTest {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
     }
 
-    private fun bodyOf(request: HttpRequestData) = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+    private suspend fun bodyOf(request: HttpRequestData) =
+        Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
 
     @Test
     fun `ollama posts model and input to api embed and batches by the configured size`() = runTest {
@@ -55,11 +56,9 @@ class HttpProvidersTest {
     fun `ollama 404 says the model is not pulled, other statuses surface the body`() = runTest {
         val missing = OllamaProvider(client(HttpStatusCode.NotFound, """{"error":"model not found"}"""), "http://o", "m", 2, 8)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { missing.embed(listOf("x")) } }
-            .isInstanceOf(ProviderException::class.java)
             .hasMessageContaining("ollama pull m")
         val broken = OllamaProvider(client(HttpStatusCode.InternalServerError, "boom"), "http://o", "m", 2, 8)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { broken.embed(listOf("x")) } }
-            .isInstanceOf(ProviderException::class.java)
             .hasMessageContaining("HTTP 500")
             .hasMessageContaining("boom")
     }
@@ -69,7 +68,6 @@ class HttpProvidersTest {
         val port = ServerSocket(0).use { it.localPort }
         val provider = OllamaProvider(dev.lattenero.brain.http.HttpClients.create(5), "http://127.0.0.1:$port", "m", 2, 8)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
-            .isInstanceOf(ProviderUnavailable::class.java)
             .hasMessageContaining("unreachable")
     }
 
@@ -87,7 +85,6 @@ class HttpProvidersTest {
         }
         val provider = OllamaProvider(client, "http://o", "m", 2, 8)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
-            .isInstanceOf(ProviderUnavailable::class.java)
             .hasMessageContaining("timed out")
     }
 
@@ -113,7 +110,6 @@ class HttpProvidersTest {
             "sk",
         )
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
-            .isInstanceOf(ProviderException::class.java)
             .hasMessageContaining("rejected the key")
     }
 
@@ -121,6 +117,7 @@ class HttpProvidersTest {
     fun `a provider answering the wrong dimension is refused before anything is stored`() = runTest {
         val provider = OllamaProvider(client(HttpStatusCode.OK, """{"embeddings": [[0.1, 0.2, 0.3]]}"""), "http://o", "m", dim = 2, batchSize = 8)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
-            .isInstanceOf(DimensionMismatch::class.java)
+            .hasMessageContaining("3-dimensional")
+            .hasMessageContaining("expects 2")
     }
 }

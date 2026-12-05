@@ -36,12 +36,19 @@ class RecallGateIT {
         TestEnv.needPostgres()
         TestEnv.needOllama()
         root = Files.createTempDirectory("agent-brain-recall")
-        val loader = javaClass.classLoader
-        val names = loader.getResourceAsStream("corpus")!!.bufferedReader().readLines()
+        val names = requireNotNull(ClassLoader.getSystemResourceAsStream("corpus")) {
+            "missing corpus fixture directory"
+        }.bufferedReader().use { it.readLines() }
         names.filter { it.endsWith(".md") }.forEach { name ->
-            Files.write(root.resolve(name), loader.getResourceAsStream("corpus/$name")!!.readAllBytes())
+            val resource = requireNotNull(ClassLoader.getSystemResourceAsStream("corpus/$name")) {
+                "missing corpus fixture $name"
+            }
+            Files.write(root.resolve(name), resource.use { it.readAllBytes() })
         }
-        facts = Json.decodeFromString(loader.getResourceAsStream("corpus/facts.json")!!.bufferedReader().readText())
+        val factsResource = requireNotNull(ClassLoader.getSystemResourceAsStream("corpus/facts.json")) {
+            "missing corpus facts fixture"
+        }
+        facts = factsResource.bufferedReader().use { Json.decodeFromString(it.readText()) }
         config = TestDatabase.config("recall", provider = "ollama")
         runBlocking {
             Brain.resource(config).use { brain ->

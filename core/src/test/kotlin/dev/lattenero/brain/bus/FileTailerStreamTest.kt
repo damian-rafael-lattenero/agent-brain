@@ -106,7 +106,7 @@ class FileTailerStreamTest {
 
         // The failing poll fails the stream — the exception a restarted process
         // body sees — and the offset never moved: delivery is at-least-once.
-        assertThat(outcome.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
+        assertThat(outcome.exceptionOrNull()).hasMessage("database down")
         assertThat(tailer.offset).isZero
         val delivered = mutableListOf<BusEvent>()
         assertThat(tailer.poll { delivered += it }).isEqualTo(1)

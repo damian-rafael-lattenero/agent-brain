@@ -11,6 +11,7 @@ import dev.lattenero.brain.rag.AnswerOutcome
 import dev.lattenero.brain.rag.AnswerResponse
 import dev.lattenero.brain.rag.AnswerService
 import dev.lattenero.brain.rag.Chunker
+import dev.lattenero.brain.rag.Citation
 import dev.lattenero.brain.rag.Corpus
 import dev.lattenero.brain.rag.QueryResponse
 import dev.lattenero.brain.rag.RagQueryLogger
@@ -50,7 +51,11 @@ class RagQueryTest {
                     "/c/hnsw.md" to "HNSW\nAn HNSW index answers cosine nearest-neighbour queries over pgvector columns.",
                 )
                 for ((uri, text) in docs) {
-                    val id = (brain.ragStore.upsertDocument("t", uri, uri.substringAfterLast('/'), text, Corpus.sha256(text)) as RagStore.Upsert.Changed).docId
+                    val inserted = brain.ragStore.upsertDocument(
+                        "t", uri, uri.substringAfterLast('/'), text, Corpus.sha256(text),
+                    )
+                    val id = documentId(brain.db, uri)
+                    assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(id, inserted = true))
                     val chunks = Chunker().chunk(uri.substringAfterLast('/'), text)
                     val vectors = brain.provider.embed(chunks.map { it.content })
                     brain.ragStore.replaceChunks(id, brain.provider.model, chunks.zip(vectors) { c, v -> RagStore.ChunkRow(c.ordinal, c.heading, c.content, v) })
@@ -60,6 +65,16 @@ class RagQueryTest {
     }
 
     private fun provider() = FakeProvider(config.embedDim, FakeProvider.Mode.BOW)
+
+    private suspend fun documentId(db: Database, uri: String): Long = db.withConnection { conn ->
+        conn.prepareStatement("SELECT id FROM documents WHERE uri = ?").use { ps ->
+            ps.setString(1, uri)
+            ps.executeQuery().use { rs ->
+                require(rs.next()) { "document $uri was not inserted" }
+                rs.getLong(1)
+            }
+        }
+    }
 
     @Test
     fun `a query returns ranked hits with citations`() = testApplication {
@@ -123,9 +138,10 @@ class RagQueryTest {
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             val body = json.decodeFromString<AnswerResponse>(response.bodyAsText())
-            val grounded = body.outcome as AnswerOutcome.Grounded
-            assertThat(grounded.answer).contains("Redpanda")
-            assertThat(grounded.citations.map { it.uri }).containsExactly("/c/redpanda.md")
+            val expectedCitations = body.hits.map { Citation(it.uri, it.title, it.heading, it.ordinal, it.score) }
+            assertThat(body.outcome)
+                .isEqualTo(AnswerOutcome.Grounded("Redpanda is the Kafka-compatible broker.", expectedCitations))
+            assertThat(expectedCitations.map { it.uri }).containsExactly("/c/redpanda.md")
             assertThat(body.chatModel).isEqualTo("fake-chat")
             val logged = answerLog(brain, query)
             assertThat(logged.status).isEqualTo("grounded")
@@ -226,7 +242,9 @@ class RagQueryTest {
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             val body = json.decodeFromString<AnswerResponse>(response.bodyAsText())
-            assertThat(body.outcome).isInstanceOf(AnswerOutcome.Grounded::class.java)
+            val expectedCitations = body.hits.map { Citation(it.uri, it.title, it.heading, it.ordinal, it.score) }
+            assertThat(body.outcome)
+                .isEqualTo(AnswerOutcome.Grounded("Redpanda is the Kafka-compatible broker.", expectedCitations))
         }
     }
 

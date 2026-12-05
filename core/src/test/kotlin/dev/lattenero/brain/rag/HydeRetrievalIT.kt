@@ -52,7 +52,9 @@ class HydeRetrievalIT {
     }
 
     private suspend fun seed(uri: String, title: String, content: String, embedding: FloatArray): String {
-        val docId = (store.upsertDocument("test", uri, title, content, Corpus.sha256(content)) as RagStore.Upsert.Changed).docId
+        val inserted = store.upsertDocument("test", uri, title, content, Corpus.sha256(content))
+        val docId = db.documentId(uri)
+        assertThat(inserted).isEqualTo(RagStore.Upsert.Changed(docId, inserted = true))
         store.replaceChunks(docId, provider.model, listOf(RagStore.ChunkRow(0, title, content, embedding)))
         return uri
     }

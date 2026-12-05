@@ -83,7 +83,10 @@ class P4KafkaBB {
     @Test
     fun `the bus file bridged into kafka lands in the database through the consumer`() {
         val busFile = base.resolve("bus-events.jsonl")
-        Files.write(busFile, javaClass.classLoader.getResourceAsStream("bus/sample-bot-publisher.jsonl")!!.readAllBytes())
+        val stream = requireNotNull(ClassLoader.getSystemResourceAsStream("bus/sample-bot-publisher.jsonl")) {
+            "missing bus fixture"
+        }
+        Files.write(busFile, stream.use { it.readAllBytes() })
 
         val out = base.resolve("bridge.out").toFile()
         val bridge = ProcessBuilder(launcher, "bridge", "--once").apply { environment().putAll(env) }
