@@ -5,16 +5,21 @@
 # untouched. The process is launchd's, not ZCode's: the VM survives app
 # restarts (the AGENTS.md rule "processes that must survive ZCode" — colima
 # NEVER from a ZCode session, measured 3/11/2026).
+#
+# aliases: strict
 
-const COLIMA: string = "/opt/homebrew/bin/colima"
+export type ColimaBin = string
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+
+const COLIMA: ColimaBin = "/opt/homebrew/bin/colima"
 
 def main []: nothing -> nothing {
-    let st: record = (run-external $COLIMA "status" | complete)
+    let st: ShellRun = (run-external $COLIMA "status" | complete)
     if $st.exit_code == 0 {
         exit 0
     }
     print "colima down; starting..."
-    let up: record = (run-external $COLIMA "start" | complete)
+    let up: ShellRun = (run-external $COLIMA "start" | complete)
     if $up.exit_code == 0 {
         print "colima ✓"
     } else {

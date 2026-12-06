@@ -7,17 +7,24 @@
 # (EX_TEMPFAIL) and the plist (KeepAlive SuccessfulExit=false,
 # ThrottleInterval 15) relaunches it until it works. On success it exits 0
 # and launchd stops relaunching.
+#
+# aliases: strict
 
-const PG_HOST: string = "127.0.0.1"
-const PG_PORT: int = 5433
+export type PgHost = string
+export type PgPort = int
+export type LabelText = string
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
 
-def kick [label: string]: nothing -> nothing {
-    let r: record = (^/bin/launchctl kickstart $"gui/501/($label)" | complete)
+const PG_HOST: PgHost = "127.0.0.1"
+const PG_PORT: PgPort = 5433
+
+def kick [label: LabelText]: nothing -> nothing {
+    let r: ShellRun = (^/bin/launchctl kickstart $"gui/501/($label)" | complete)
     print $"kick ($label): exit ($r.exit_code)"
 }
 
 def main []: nothing -> nothing {
-    let probe: record = (^/usr/bin/nc -z $PG_HOST $PG_PORT | complete)
+    let probe: ShellRun = (^/usr/bin/nc -z $PG_HOST $PG_PORT | complete)
     if $probe.exit_code != 0 {
         print $"stack-up: pg ($PG_HOST):($PG_PORT) not answering; launchd retries"
         exit 75

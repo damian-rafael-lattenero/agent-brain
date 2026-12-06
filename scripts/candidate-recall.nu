@@ -5,22 +5,43 @@
 #   rank50 == 0  -> the corpus/embedding never produced the document (recall)
 #   rank50 6..50 -> the document was a candidate but fusion/ranking lost it
 # Run from the repository root with the brain up. Read-only.
+#
+# aliases: strict
 
-type RecallRow = record<id: string, expected: string, rank50: int, in5: bool, evidence: bool, answer: bool>
+export type BinPath = string
+export type Count = int
+export type Flag = bool
+export type ArgList = list<string>
+export type UriList = list<string>
+export type NeedleList = list<string>
+export type RecallRow = record<id: string, expected: string, rank50: int, in5: bool, evidence: bool, answer: bool>
+export type RecallRows = list<RecallRow>
 
-let binary: string = './core/build/install/agent-brain/bin/agent-brain'
-let suite: record = (open evals/suites/production-recall.json)
-let hydeArgs: list<string> = if (($env.AB_HYDE? | default "false") == "true") { ["--hyde"] } else { [] }
-let rows: list<RecallRow> = ($suite.cases | each {|case|
-    let result: record = (^$binary query $case.question --k 50 --relaxed ...$hydeArgs | from json)
-    let matches: list<record<index: int, item: record>> = ($result.hits | enumerate | where {|hit| $hit.item.uri | str ends-with $case.uri })
-    let rank: int = if (($matches | length) > 0) { ($matches | get 0 | get index) + 1 } else { 0 }
-    let expectedUris: list<string> = (($case.alternateUris? | default []) | prepend $case.uri)
-    let answer: bool = ($expectedUris | any {|expected|
+# boundary: the curated suite file is JSON; cases and their needles/alternates are read.
+export type SuiteAnswer = any
+
+# boundary: the query CLI's answer is untrusted JSON; hits are iterated once.
+export type QueryAnswer = any
+
+# boundary: one hit is untrusted JSON; uri and content are read.
+export type QueryHit = any
+
+export type MatchRow = record<index: int, item: QueryHit>
+export type MatchRows = list<MatchRow>
+
+let binary: BinPath = './core/build/install/agent-brain/bin/agent-brain'
+let suite: SuiteAnswer = (open evals/suites/production-recall.json)
+let hydeArgs: ArgList = if (($env.AB_HYDE? | default "false") == "true") { ["--hyde"] } else { [] }
+let rows: RecallRows = ($suite.cases | each {|case|
+    let result: QueryAnswer = (^$binary query $case.question --k 50 --relaxed ...$hydeArgs | from json)
+    let matches: MatchRows = ($result.hits | enumerate | where {|hit| $hit.item.uri | str ends-with $case.uri })
+    let rank: Count = if (($matches | length) > 0) { ($matches | get 0 | get index) + 1 } else { 0 }
+    let expectedUris: UriList = (($case.alternateUris? | default []) | prepend $case.uri)
+    let answer: Flag = ($expectedUris | any {|expected|
         $result.hits | any {|hit| $hit.uri | str ends-with $expected }
     })
-    let needles: list<string> = ($case.needles? | default [])
-    let evidence: bool = (($needles | length) > 0) and ($result.hits | any {|hit|
+    let needles: NeedleList = ($case.needles? | default [])
+    let evidence: Flag = (($needles | length) > 0) and ($result.hits | any {|hit|
         $needles | all {|needle| $hit.content | str lowercase | str contains ($needle | str lowercase) }
     })
     {
@@ -32,10 +53,10 @@ let rows: list<RecallRow> = ($suite.cases | each {|case|
         answer: $answer
     }
 })
-let candidate50: int = ($rows | where {|row| $row.rank50 > 0 } | length)
-let answer50: int = ($rows | where {|row| $row.answer } | length)
-let target5: int = ($rows | where {|row| $row.in5 } | length)
-let evidence50: int = ($rows | where {|row| $row.evidence } | length)
+let candidate50: Count = ($rows | where {|row| $row.rank50 > 0 } | length)
+let answer50: Count = ($rows | where {|row| $row.answer } | length)
+let target5: Count = ($rows | where {|row| $row.in5 } | length)
+let evidence50: Count = ($rows | where {|row| $row.evidence } | length)
 {
     total: ($rows | length)
     candidateRecall50: $candidate50

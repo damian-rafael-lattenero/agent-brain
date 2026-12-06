@@ -9,38 +9,61 @@
 # a silent skip, but it must never take the agent down: the LaunchAgent runs
 # this one-shot with StartCalendarInterval, so a failure is just next Sunday's
 # retry.
+#
+# aliases: strict
 
 use /Users/lattenero/Scripts/lib/deploy.nu [announce]
 use /Users/lattenero/Scripts/nushell-fp/mods/proc.nu fold-stderr
 
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
-const ARTIFACTS: string = "/Users/lattenero/Projects/agent-brain/evals/artifacts"
+export type BinPath = string
+export type ArtifactsPath = string
+export type Limit = int
+export type ArgList = list<string>
+export type Stamp = string
+export type ArtifactPath = string
+export type ModeText = string
+export type ErrorText = string
+export type WhyText = string
+export type LineText = string
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+
+# boundary: the dream CLI's report is untrusted JSON; scanned/clusters/judged/invalidated/merged/distinct are read.
+export type DreamReport = any
+
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const ARTIFACTS: ArtifactsPath = "/Users/lattenero/Projects/agent-brain/evals/artifacts"
+
+# pure
+def why-line [errText: ErrorText]: nothing -> WhyText {
+    if ($errText | is-empty) { return "no stderr" }
+    ($errText | lines | last)
+}
 
 # Max COOLING memories examined per pass.
 def main [
-    --limit: int = 200,
+    --limit: Limit = 200,
     --dry-run
 ] : nothing -> nothing {
-    let args: list<string> = (["dream", "--limit", ($limit | into string)] ++ (if $dry_run { ["--dry-run"] } else { [] }))
-    let stamp: string = (date now | format date "%Y%m%d-%H%M%S")
-    let artifact: string = ($"($ARTIFACTS)/dream-($stamp).json")
-    let mode: string = (if $dry_run { "dry-run" } else { "apply" })
+    let args: ArgList = (["dream", "--limit", ($limit | into string)] ++ (if $dry_run { ["--dry-run"] } else { [] }))
+    let stamp: Stamp = (date now | format date "%Y%m%d-%H%M%S")
+    let artifact: ArtifactPath = ($"($ARTIFACTS)/dream-($stamp).json")
+    let mode: ModeText = (if $dry_run { "dry-run" } else { "apply" })
 
-    let run: record = (do { run-external $BIN ...$args } | complete)
+    let run: ShellRun = (do { run-external $BIN ...$args } | complete)
     if $run.exit_code != 0 {
         # fold-stderr (nushell-fp proc.nu): the complete record's stderr
         # arrives string OR list-of-lines — one fold, everywhere (the 15/11
         # drill trap's single source, adopted here).
-        let errText: string = (fold-stderr $run)
-        let why: string = (if ($errText | is-empty) { "no stderr" } else { $errText | lines | last 1 })
+        let errText: ErrorText = (fold-stderr $run)
+        let why: WhyText = (why-line $errText)
         announce $"😴 dream FAILED — ($why | str substring 0..160)"
         print $"dream failed: ($why)"
         exit 1
     }
     # The report is the artifact AND the summary: judged/invalidated/merged per cluster.
     $run.stdout | save -f $artifact
-    let report: record = ($run.stdout | from json)
-    let line: string = (
+    let report: DreamReport = ($run.stdout | from json)
+    let line: LineText = (
         $"😴 dream ($mode): scanned ($report.scanned) · clusters ($report.clusters) · " +
         $"judged ($report.judged) · invalidated ($report.invalidated) · merged ($report.merged) · " +
         $"distinct ($report.distinct) · artifact ($artifact | path basename)"
