@@ -14,56 +14,94 @@
 # Sunday's retry. A run WITH failures is a finding, not a broken run: the
 # exit stays 0 and the LOUD gate is the failure RATE (>= LOUD_RATE speaks
 # bold), never the mere presence of failures.
+#
+# aliases: strict
 
 use /Users/lattenero/Scripts/lib/deploy.nu [announce announce-loud]
 use /Users/lattenero/Scripts/nushell-fp/mods/proc.nu fold-stderr
 
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
-const KB_NOTES: string = "/Users/lattenero/Projects/nushell-kb/notes"
+export type BinPath = string
+export type KbNotesPath = string
+export type LoudRate = float
+export type Days = int
+export type Limit = int
+export type ApplyIndex = int
+export type Count = int
+export type Rate = float
+export type Message = string
+export type Slug = string
+export type NotePath = string
+export type TargetUri = string
+export type ErrorText = string
+export type WhyText = string
+export type CausesText = string
+export type Line = string
+export type RepairText = string
+export type ArgList = list<string>
+export type Closure = closure
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+
+# boundary: the doctor CLI's report is untrusted JSON; only gradedTotal, failedTotal, causes and cases are read.
+export type DoctorAnswer = any
+
+# boundary: one deferred proposal's JSON is untrusted; cause, query, targetUri and proposal are read.
+export type CasePayload = any
+
+export type CasePayloads = list<CasePayload>
+
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const KB_NOTES: KbNotesPath = "/Users/lattenero/Projects/nushell-kb/notes"
 
 # Above this failure rate the line speaks LOUD: the corpus is failing a third
 # of what the judge grades — worth the owner's eyes now, not Sunday scroll.
-const LOUD_RATE: float = 0.4
+const LOUD_RATE: LoudRate = 0.4
+
+# The failure headline: the last stderr line, or the honest "no stderr".
+# pure
+export def why-line [errText: ErrorText]: nothing -> WhyText {
+    if ($errText | is-empty) { return "no stderr" }
+    ($errText | lines | last)
+}
 
 # --apply N forces ONE deferred proposal (1-based, from the latest run).
 def main [
-    --days: int = 7,
-    --limit: int = 30,
-    --apply: int
+    --days: Days = 7,
+    --limit: Limit = 30,
+    --apply: ApplyIndex
 ] : nothing -> nothing {
     if ($apply != null) {
         apply-proposal $apply --days $days
         return
     }
-    let args: list<string> = (["doctor", "--days", ($days | into string), "--limit", ($limit | into string)])
-    let run: record = (do { run-external $BIN ...$args } | complete)
+    let args: ArgList = (["doctor", "--days", ($days | into string), "--limit", ($limit | into string)])
+    let run: ShellRun = (do { run-external $BIN ...$args } | complete)
     if $run.exit_code != 0 {
         # fold-stderr (nushell-fp proc.nu): the fold born in THIS script goes
         # home — the complete record's stderr arrives string OR list-of-lines,
         # one source everywhere (the 15/11 drill trap).
-        let errText: string = (fold-stderr $run)
-        let why: string = (if ($errText | is-empty) { "no stderr" } else { $errText | lines | last 1 })
+        let errText: ErrorText = (fold-stderr $run)
+        let why: WhyText = (why-line $errText)
         announce-loud $"🩺 <b>Corpus doctor FAILED</b> — ($why | str substring 0..160)"
         print $"corpus doctor failed: ($why)"
         exit 1
     }
-    let report: record = ($run.stdout | from json)
-    let graded: int = ($report.gradedTotal? | default 0)
-    let failed: int = ($report.failedTotal? | default 0)
+    let report: DoctorAnswer = ($run.stdout | from json)
+    let graded: Count = ($report.gradedTotal? | default 0)
+    let failed: Count = ($report.failedTotal? | default 0)
     if $graded == 0 {
-        let line: string = "🩺 Corpus doctor: the judge graded nothing in the window — nothing to diagnose (the honest zero)."
+        let line: Line = "🩺 Corpus doctor: the judge graded nothing in the window — nothing to diagnose (the honest zero)."
         announce $line
         print $line
         return
     }
-    let rate: float = ($failed / $graded)
-    let causes: string = (
+    let rate: Rate = ($failed / $graded)
+    let causes: CausesText = (
         $report.causes?
         | default {}
         | items {|wire, n| $"($wire): ($n)" }
         | str join " · "
     )
-    let line: string = (
+    let line: Line = (
         $"🩺 Corpus doctor: ($failed) failures / ($graded) graded ((($rate * 100 | math round) | into string)%) — ($causes)"
     )
     if $rate >= $LOUD_RATE {
@@ -83,21 +121,21 @@ def main [
 #   anything else → honest no-op (the proposal is prose for the owner)
 # The thunk is built from the case data at force time — the proposal JSON IS
 # the persisted thunk, the closure rebuilds itself from it.
-def repair-case [case: record]: nothing -> string {
-    let slug: string = ($case.query | str lowercase | str replace -a ' ' '-' | str substring 0..59)
-    let repair: closure = (match $case.cause {
-        "CORPUS_GAP" => {|| 
-            let notePath: string = $"($KB_NOTES)/corpus-gap-($slug).md"
+def repair-case [case: CasePayload]: nothing -> RepairText {
+    let slug: Slug = ($case.query | str lowercase | str replace -a ' ' '-' | str substring 0..59)
+    let repair: Closure = (match $case.cause {
+        "CORPUS_GAP" => {||
+            let notePath: NotePath = $"($KB_NOTES)/corpus-gap-($slug).md"
             if not ($notePath | path exists) {
                 $"# TODO corpus gap — write me\n\nQuery that missed: ($case.query)\nJudge cause: ($case.cause)\n\nProposal:\n\n($case.proposal)\n" | save -f $notePath
             }
-            let idx: record = (do { ^$BIN index $notePath } | complete)
+            let idx: ShellRun = (do { ^$BIN index $notePath } | complete)
             $"scaffolded + indexed ($notePath | path basename) — index exit ($idx.exit_code)"
         }
-        "STALE_DOC" => {|| 
-            let target: string = ($case.targetUri? | default "")
+        "STALE_DOC" => {||
+            let target: TargetUri = ($case.targetUri? | default "")
             if ($target | is-empty) { return "no targetUri — nothing to refresh" }
-            let idx: record = (do { ^$BIN index $target } | complete)
+            let idx: ShellRun = (do { ^$BIN index $target } | complete)
             $"reindexed ($target | path basename) — index exit ($idx.exit_code)"
         }
         _ => {|| $"cause ($case.cause) is prose for the owner — no mechanical repair" }
@@ -109,22 +147,22 @@ def repair-case [case: record]: nothing -> string {
     do $repair
 }
 
-def apply-proposal [n: int, --days: int = 7]: nothing -> nothing {
-    let run: record = (do { run-external $BIN "doctor" "--days" ($days | into string) "--limit" "30" } | complete)
+def apply-proposal [n: ApplyIndex, --days: Days = 7]: nothing -> nothing {
+    let run: ShellRun = (do { run-external $BIN "doctor" "--days" ($days | into string) "--limit" "30" } | complete)
     if $run.exit_code != 0 {
         print "apply: the doctor run failed — nothing to apply"
         exit 1
     }
-    let report: record = ($run.stdout | from json)
-    let cases: list<record> = ($report.cases? | default [])
-    let pick: list<record> = ($cases | enumerate | where {|it| ($it.index + 1) == $n } | get item)
+    let report: DoctorAnswer = ($run.stdout | from json)
+    let cases: CasePayloads = ($report.cases? | default [])
+    let pick: CasePayloads = ($cases | enumerate | where {|it| ($it.index + 1) == $n } | get item)
     if ($pick | is-empty) {
         print $"apply: no proposal numbered ($n) — the doctor graded ($cases | length) cases"
         exit 1
     }
-    let case: record = ($pick | get 0)
-    let result: string = (repair-case $case)
-    let line: string = $"🩺 proposal ($n) applied — ($case.cause): ($result)"
+    let case: CasePayload = ($pick | get 0)
+    let result: RepairText = (repair-case $case)
+    let line: Line = $"🩺 proposal ($n) applied — ($case.cause): ($result)"
     announce $line
     print $line
 }
