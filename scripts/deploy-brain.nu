@@ -18,20 +18,33 @@
 # HTTP retries — justified polling, an HTTP endpoint has no file event), the
 # main thread blocks on the mailbox, and `job recv --timeout` is the deadline
 # that speaks failure. Zero busy-wait on the main thread.
+#
+# aliases: strict
 
 use /Users/lattenero/Scripts/lib/deploy.nu *
 
-const LABEL: string = "com.zcode.agent-brain"
-const BASE: string = "http://127.0.0.1:8765"
+export type LabelText = string
+export type BaseUrl = string
+export type Deadline = duration
+export type ReadyFlag = bool
+export type ProbeFlag = bool
+export type RepoPath = string
+export type JobId = int
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type StateText = string
+export type LogPath = path
+
+const LABEL: LabelText = "com.zcode.agent-brain"
+const BASE: BaseUrl = "http://127.0.0.1:8765"
 
 # Probe /ready in a bounded retry loop INSIDE a job; success wakes the main
 # thread via the mailbox. 90 tries x 500ms covers a cold JVM with margin;
 # the outer recv deadline (90s) is the failure signal if the job never sends.
-def wait-ready [deadline: duration]: nothing -> bool {
-    let waiter: int = (job spawn {
-        mut up: bool = false
+def wait-ready [deadline: Deadline]: nothing -> ReadyFlag {
+    let waiter: JobId = (job spawn {
+        mut up: ReadyFlag = false
         for _ in 1..90 {
-            let ok: bool = (try { http get -m 2sec $"($BASE)/ready" | ignore; true } catch { false })
+            let ok: ProbeFlag = (try { http get -m 2sec $"($BASE)/ready" | ignore; true } catch { false })
             if $ok {
                 $up = true
                 break
@@ -40,18 +53,18 @@ def wait-ready [deadline: duration]: nothing -> bool {
         }
         if $up { 'ready' | job send 0 }
     })
-    let ok: bool = (try { job recv --timeout $deadline; true } catch { false })
+    let ok: ReadyFlag = (try { job recv --timeout $deadline; true } catch { false })
     try { job kill $waiter } catch { }
     $ok
 }
 
 def main []: nothing -> nothing {
-    let repo: path = ($env.FILE_PWD | path dirname)
+    let repo: RepoPath = ($env.FILE_PWD | path dirname | into string)
 
     step "building (Gradle daemon)"
     announce "🧠 deploy agent-brain 1/3 — building (installDist + detekt; the build is the long stretch)"
     cd $repo
-    let build: record = (do { ^./gradlew -q :core:installDist detektAll } | complete)
+    let build: ShellRun = (do { ^./gradlew -q :core:installDist detektAll } | complete)
     if $build.exit_code != 0 {
         print -e $build.stderr
         announce-loud "❌ <b>DEPLOY AGENT-BRAIN FAILED</b> — the build (Gradle/detekt) fell over; the brain keeps serving the previous bits"
@@ -65,12 +78,12 @@ def main []: nothing -> nothing {
 
     step "verification: /ready 200 (deadline 90 s)"
     announce "🧠 deploy agent-brain 3/3 — verification (/ready, deadline 90 s)"
-    let ok: bool = (wait-ready 90sec)
+    let ok: ReadyFlag = (wait-ready 90sec)
     if not $ok {
         print -e "✗ the brain did not come back — last words:"
-        let state: string = (do { ^launchctl print $"gui/(user-id)/($LABEL)" } | complete | get stdout)
+        let state: StateText = (do { ^launchctl print $"gui/(user-id)/($LABEL)" } | complete | get stdout)
         print $state
-        let err_log: string = ($nu.home-dir | path join "Library/Logs/agent-brain.log")
+        let err_log: LogPath = ($nu.home-dir | path join "Library/Logs/agent-brain.log")
         for line in (tail-lines $err_log 5) {
             print -e $line
         }
