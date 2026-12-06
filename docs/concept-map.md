@@ -6,7 +6,7 @@
 > exam). This file stays as the SHORT version for quick reference — the
 > numbers here reach up to 2026-11-20 inclusive.
 
-> **2026-12-05 rerank update:** the full-list rerank verdicts below remain true for that mechanism. A bounded form shipped as the product default: it may only permute the five documents already selected, using title/heading/file and 600-char snippets. Blind rank 1 moved 63.0% → 80.4% across 540 questions, top-5 unchanged at 93.3%, production gates green at 59/60 answer and evidence, 60/60 candidate. Clients opt out with `rerank=false`; no chat wired skips it. A deterministic stage also promotes a unique exact token (backticked command, version, constant, file path) found in a document title or URI.
+> **2026-12-05 rerank update:** the full-list rerank verdicts below remain true for that mechanism. A bounded form shipped as the product default: it may only permute the five documents already selected, using title/heading/file and 600-char snippets. Blind rank 1 moved 63.0% → 80.4% across 540 questions, top-5 held at 93.3% (504/540), production gates green at 59/60 answer and evidence, 60/60 candidate. Clients opt out with `rerank=false`; no chat wired skips it. A deterministic stage also promotes a unique exact token (backticked command, version, constant, file path) found in a document title or URI.
 
 Everything built up to today + the term dictionary. Every number here is
 measured and verifiable (suite, ledger, endpoint or drill).

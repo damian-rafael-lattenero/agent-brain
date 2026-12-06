@@ -66,7 +66,7 @@ never retrieved).
   default. It reranks only the five documents already selected, with
   title/heading/file and 600-char snippets, and may only permute them, so
   top-5 membership cannot regress. Blind 540-question measurement: rank 1
-  63.0% → 80.4%, top-5 unchanged at 93.3%; production 59/60 answer and
+  63.0% → 80.4%, top-5 held at 93.3% (504/540); production 59/60 answer and
   evidence, 60/60 candidate. This does not change the cross-encoder probe's
   parked status.
 - This probe adds the mechanism taxonomy to the runbook: listwise-LLM ✗ (×2),
