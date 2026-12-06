@@ -20,29 +20,80 @@
 # boot refires were NOT no-ops — the pass retrained at every boot (load
 # average 272, the machine hung). Defense in depth: on completion AND on
 # the no-op refire the script SELF-DISARMS launchd (see self-disarm).
+#
+# aliases: strict
 
 use /Users/lattenero/Scripts/lib/deploy.nu [announce announce-loud]
+use /Users/lattenero/Scripts/lib/retry.nu retry-probe
 
-const REPO: string = "/Users/lattenero/Projects/agent-brain"
-const LORA: string = "/Users/lattenero/Projects/agent-brain/evals/lora"
-const VENV_BIN: string = "/Users/lattenero/Projects/agent-brain/evals/lora/venv/bin"
-const BASE_MODEL: string = "/Users/lattenero/Projects/agent-brain/evals/lora/base-model"
-const DATASET: string = "/Users/lattenero/Projects/agent-brain/evals/lora/lora-pairs-1795114572678.jsonl"
-const ADAPTER: string = "/Users/lattenero/Projects/agent-brain/evals/lora/adapter-data-pass"
-const WORK: string = "/Users/lattenero/Projects/agent-brain/evals/lora/full-run"
-const GATE_OUT: string = "/Users/lattenero/Projects/agent-brain/evals/lora/data-pass-gate"
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
-const ITERS: int = 800
-const EMPTY_OVERSAMPLE: int = 3
-const LAUNCH_PLIST_DIR: string = "/Users/lattenero/Library/LaunchAgents"
-const GRAVEYARD: string = "/Users/lattenero/Library/LaunchAgents/disabled-graveyard"
-const LABELS: list<string> = ["com.zcode.lora-data-pass", "com.zcode.lora-resume"]
+export type LoraDir = string
+export type VenvBinDir = string
+export type ModelPath = string
+export type DatasetPath = string
+export type AdapterPath = string
+export type WorkPath = string
+export type GateOutPath = string
+export type BinPath = string
+export type Iters = int
+export type Oversample = int
+export type PlistDir = string
+export type GraveyardPath = string
+export type Labels = list<string>
+export type Message = string
+export type Uid = int
+export type Step = list<string>
+export type Steps = list<Step>
+export type LandedStep = record<step: string, ok: bool>
+export type LandedSteps = list<LandedStep>
+export type MovedCount = int
+export type LineText = string
+export type Lines = list<LineText>
+export type Closure = closure
+export type ChatLine = string
+export type ChatLines = list<ChatLine>
+export type ResumePath = string
+export type ArgList = list<string>
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type JobId = int
+export type ReadyFlag = bool
+export type Flag = bool
+export type Flags = list<Flag>
+export type ModelEntry = record<id: string>
+export type ModelsAnswer = record<data: list<ModelEntry>>
+export type ModelId = string
+export type VerdictText = string
+export type DataPassSplit = record<pairs: int, train: int, holdout: int, empties: int>
 
-# The type aliases (the owner's 22/11 law): the shapes read once, the
-# signatures spell the name.
-type DataPassSplit = record<pairs: int, train: int, holdout: int, empties: int>
+# boundary: dataset JSONL rows are untrusted; the assistant payload is parsed once and its sections are read.
+export type DatasetRow = any
 
-def fail [msg: string]: nothing -> nothing {
+# boundary: the assistant JSON inside a dataset row is untrusted; facts/decisions/preferences/summary are read.
+export type AssistantPayload = any
+
+# boundary: the eval CLI's gate report is untrusted JSON; passed/total/ok/metrics/cases are read.
+export type GateReport = any
+
+export type ParsedPair = record<idx: int, row: DatasetRow>
+export type ParsedPairs = list<ParsedPair>
+export type PosRow = record<n: int, row: DatasetRow>
+export type PosRows = list<PosRow>
+
+const REPO: LoraDir = "/Users/lattenero/Projects/agent-brain"
+const LORA: LoraDir = "/Users/lattenero/Projects/agent-brain/evals/lora"
+const VENV_BIN: VenvBinDir = "/Users/lattenero/Projects/agent-brain/evals/lora/venv/bin"
+const BASE_MODEL: ModelPath = "/Users/lattenero/Projects/agent-brain/evals/lora/base-model"
+const DATASET: DatasetPath = "/Users/lattenero/Projects/agent-brain/evals/lora/lora-pairs-1795114572678.jsonl"
+const ADAPTER: AdapterPath = "/Users/lattenero/Projects/agent-brain/evals/lora/adapter-data-pass"
+const WORK: WorkPath = "/Users/lattenero/Projects/agent-brain/evals/lora/full-run"
+const GATE_OUT: GateOutPath = "/Users/lattenero/Projects/agent-brain/evals/lora/data-pass-gate"
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const ITERS: Iters = 800
+const EMPTY_OVERSAMPLE: Oversample = 3
+const LAUNCH_PLIST_DIR: PlistDir = "/Users/lattenero/Library/LaunchAgents"
+const GRAVEYARD: GraveyardPath = "/Users/lattenero/Library/LaunchAgents/disabled-graveyard"
+const LABELS: Labels = ["com.zcode.lora-data-pass", "com.zcode.lora-resume"]
+
+def fail [msg: Message]: nothing -> nothing {
     print -e $"lora-data-pass: ($msg)"
     announce-loud $"🌙 <b>LoRA data-pass FAILED</b> — ($msg | str substring 0..250)"
     exit 1
@@ -57,25 +108,25 @@ def fail [msg: string]: nothing -> nothing {
 # any bootstrap to pick up; mv of the own plist is safe, only bootout kills.
 # Best-effort and idempotent: a disarm landing twice is an honest no-op.
 def self-disarm []: nothing -> nothing {
-    let uid: int = (^id -u | into int)
-    let steps: list<list<string>> = [
+    let uid: Uid = (^id -u | into int)
+    let steps: Steps = [
         ["bootout" $"gui/($uid)/com.zcode.lora-resume"]
         ["disable" $"gui/($uid)/com.zcode.lora-data-pass"]
         ["disable" $"gui/($uid)/com.zcode.lora-resume"]
     ]
-    let landed: list<record> = ($steps | each {|step|
-        let r: record = (try { do { ^launchctl ...$step } | complete } catch { {exit_code: 99} })
+    let landed: LandedSteps = ($steps | each {|step|
+        let r: ShellRun = (try { do { ^launchctl ...$step } | complete } catch { {exit_code: 99, stdout: "", stderr: ""} })
         {step: ($step | str join ' '), ok: ($r.exit_code == 0)}
     })
     mkdir $GRAVEYARD
-    let moved: int = ($LABELS
+    let moved: MovedCount = ($LABELS
         | each {|l| $"($LAUNCH_PLIST_DIR)/($l).plist" }
         | where {|p| $p | path exists }
         | each {|p| try { mv -f $p $GRAVEYARD; true } catch { false } }
         | where {|ok| $ok == true }
         | length)
-    let ok: int = ($landed | where ok | length)
-    print $"disarm: launchctl ($ok)/($landed | length) landed · ($moved) plists to the graveyard"
+    let landedCount: MovedCount = ($landed | where ok | length)
+    print $"disarm: launchctl ($landedCount)/($landed | length) landed · ($moved) plists to the graveyard"
 }
 
 # The v2 split law (19/11 data pass, deterministic): holdout = every 10th
@@ -85,32 +136,42 @@ def self-disarm []: nothing -> nothing {
 # 986 positives → 99 holdout → 887 + (89 × 3) = 1154 train / 99 holdout.
 def prepare-data-pass []: nothing -> DataPassSplit {
     mkdir $WORK
-    let lines: list<string> = (open --raw $DATASET | lines | where {|l| ($l | str trim) != "" })
-    let parsed: list<record> = ($lines | enumerate | each {|it|
+    let lines: Lines = (open --raw $DATASET | lines | where {|l| ($l | str trim) != "" })
+    let parsed: ParsedPairs = ($lines | enumerate | each {|it|
         {idx: $it.index, row: ($it.item | from json)}
     })
-    let empties: list<record> = ($parsed | where {|p|
-        let ex: record = ($p.row.assistant | from json)
-        (($ex.facts | is-empty) and ($ex.decisions | is-empty) and ($ex.preferences | is-empty)
-            and ($ex.summary | str trim | is-empty))
+    let empties: ParsedPairs = ($parsed | where {|p|
+        let ex: AssistantPayload = ($p.row.assistant | from json)
+        let parts: Flags = [
+            ($ex.facts | is-empty)
+            ($ex.decisions | is-empty)
+            ($ex.preferences | is-empty)
+            ($ex.summary | str trim | is-empty)
+        ]
+        ($parts | all {|b| $b })
     })
-    let pos: list<record> = ($parsed | where {|p|
-        let ex: record = ($p.row.assistant | from json)
-        (not ($ex.facts | is-empty) or not ($ex.decisions | is-empty) or not ($ex.preferences | is-empty)
-            or not ($ex.summary | str trim | is-empty))
+    let pos: PosRows = ($parsed | where {|p|
+        let ex: AssistantPayload = ($p.row.assistant | from json)
+        let parts: Flags = [
+            (not ($ex.facts | is-empty))
+            (not ($ex.decisions | is-empty))
+            (not ($ex.preferences | is-empty))
+            (not ($ex.summary | str trim | is-empty))
+        ]
+        ($parts | any {|b| $b })
     }
         | enumerate | each {|it| {n: $it.index, row: $it.item.row}})
-    let toChat: closure = {|row|
+    let toChat: Closure = {|row|
         {messages: [
             {role: system, content: $row.system}
             {role: user, content: $row.user}
             {role: assistant, content: $row.assistant}
         ]} | to json -r
     }
-    let holdout: list<string> = ($pos | where {|p| $p.n mod 10 == 0 } | get row | each $toChat)
-    let train_pos: list<string> = ($pos | where {|p| $p.n mod 10 != 0 } | get row | each $toChat)
-    let train_empties: list<string> = (seq 1 $EMPTY_OVERSAMPLE | each {|_| $empties | get row } | flatten | each $toChat)
-    let train: list<string> = ($train_pos ++ $train_empties)
+    let holdout: ChatLines = ($pos | where {|p| $p.n mod 10 == 0 } | get row | each $toChat)
+    let train_pos: ChatLines = ($pos | where {|p| $p.n mod 10 != 0 } | get row | each $toChat)
+    let train_empties: ChatLines = (seq 1 $EMPTY_OVERSAMPLE | each {|_| $empties | get row } | flatten | each $toChat)
+    let train: ChatLines = ($train_pos ++ $train_empties)
     ($train | str join (char nl)) | save -f $"($WORK)/train.jsonl"
     ($holdout | str join (char nl)) | save -f $"($WORK)/valid.jsonl"
     open --raw $"($WORK)/valid.jsonl" | save -f $"($WORK)/test.jsonl"
@@ -140,7 +201,7 @@ def main []: nothing -> nothing {
 
     # 2. the dataset (the v2 split law, deterministic — a boot mid-run
     #    rebuilds the EXACT same split before resuming).
-    let data: record = (prepare-data-pass)
+    let data: DataPassSplit = (prepare-data-pass)
     print $"dataset: ($data.pairs) pairs — empties ×($EMPTY_OVERSAMPLE) — train ($data.train) / holdout ($data.holdout)"
 
     # 3. the recipe (same hyperparameters the killed run recorded in
@@ -149,13 +210,13 @@ def main []: nothing -> nothing {
     #    its own flags (measured: "unknown flag train").
     #    Resume: the newest checkpoint, if any — a boot mid-run re-enters
     #    here and continues from save-every's last save.
-    let resume: string = (
+    let resume: ResumePath = (
         glob $"($ADAPTER)/0*_adapters.safetensors"
         | sort
         | if ($in | is-empty) { "" } else { $in | last }
     )
     print $"resume: (if $resume == "" { "fresh" } else { $resume })"
-    let train_cmd: list<string> = ([
+    let train_cmd: ArgList = ([
         $"($VENV_BIN)/mlx_lm.lora"
         "--train"
         "--model" $BASE_MODEL
@@ -172,7 +233,7 @@ def main []: nothing -> nothing {
         "--save-every" "400"
         "--adapter-path" $ADAPTER
     ] ++ (if $resume == "" { [] } else { ["--resume-adapter-file" $resume] }))
-    let train: record = (do { run-external $train_cmd.0 ...($train_cmd | skip 1) } | complete)
+    let train: ShellRun = (do { run-external $train_cmd.0 ...($train_cmd | skip 1) } | complete)
     if $train.exit_code != 0 {
         fail $"training exited ($train.exit_code): ($train.stderr | str substring 0..200)"
     }
@@ -180,26 +241,25 @@ def main []: nothing -> nothing {
 
     # 4. the gate: serve the fresh adapter, read the server's OWN model id,
     #    run extraction-core with env-only overrides, stop the server.
-    let serve_cmd: list<string> = [
+    let serve_cmd: ArgList = [
         $"($VENV_BIN)/mlx_lm.server"
         "--model" $BASE_MODEL
         "--adapter-path" $ADAPTER
         "--port" "8769"
     ]
-    let srv: int = (job spawn { run-external $serve_cmd.0 ...($serve_cmd | skip 1) })
-    mut ready: bool = false
-    for _ in (seq 1 30) {
-        let probe: record = (do { curl -s http://127.0.0.1:8769/v1/models } | complete)
-        if $probe.exit_code == 0 { $ready = true; break }
-        sleep 5sec
-    }
+    let srv: JobId = (job spawn { run-external $serve_cmd.0 ...($serve_cmd | skip 1) })
+    # The server has no file event to announce readiness: RETRY arm, 150 s.
+    let ready: ReadyFlag = (retry-probe 150 {||
+        let probe: ShellRun = (do { curl -s http://127.0.0.1:8769/v1/models } | complete)
+        $probe.exit_code == 0
+    })
     if not $ready {
         job kill $srv
         fail "the mlx server never became ready"
     }
-    let served: record = (curl -s http://127.0.0.1:8769/v1/models | from json)
-    let model_id: string = ($served.data | first | get id)
-    let gate: record = (with-env {
+    let served: ModelsAnswer = (curl -s http://127.0.0.1:8769/v1/models | from json)
+    let model_id: ModelId = ($served.data | first | get id)
+    let gate: ShellRun = (with-env {
         AB_CHAT_PROVIDER: openai
         AB_CHAT_BASE_URL: "http://127.0.0.1:8769/v1"
         AB_CHAT_MODEL: $model_id
@@ -211,13 +271,13 @@ def main []: nothing -> nothing {
     if $gate.exit_code != 0 {
         fail $"the gate failed ($gate.exit_code): extraction-core ($gate.stderr | str substring 0..200)"
     }
-    let report: record = ($gate.stdout | from json)
+    let report: GateReport = ($gate.stdout | from json)
 
     # 5. the idempotence marker: written ONLY after training+gate completed
     #    — a boot landing later sees it and never retrains. Then ONE honest
     #    line with the verdict vs the incumbents: deepseek 6/6, run-400 4/6.
     "ok" | save -f $"($ADAPTER)/done"
-    let verdict: string = if $report.ok { "PASSED the gate" } else { "did NOT reach the gate" }
+    let verdict: VerdictText = if ($report.ok) { "PASSED the gate" } else { "did NOT reach the gate" }
     announce $"🌙 LoRA data-pass · ($ITERS) iters (resume 400→800) · extraction-core ($report.passed)/($report.total) — ($verdict) vs deepseek 6/6 · p50 ($report.metrics.p50Ms) ms"
     print $"gate: ($report.passed)/($report.total) ok=($report.ok)"
     self-disarm
