@@ -4,6 +4,8 @@
 > Everything built up to today, explained from scratch: the story, the architecture part by part with diagrams, the complete dictionary with long definitions and examples, the arc with its verdicts, the method, and the exam.
 > **The rule of this file:** every number that appears here came out of a suite, a ledger, an endpoint or a measurable drill. If a number cannot be verified, it is not here.
 > v4: moved into the repo (`agent-brain/docs/`) — it lives in git and the nightly RAG index picks it up on its own. The dictionary was rewritten assuming ZERO prior knowledge: every term with a complete definition, an example, and the anchor in your system. New Part 4: the architecture explained box by box, with Mermaid diagrams.
+>
+> **2026-12-05 — rerank reopened in a bounded form.** The full-list verdicts in this book remain true for the mechanism they tested. A different rerank shipped as the product default: the model sees the title, heading, file name and 600 characters of the FIVE already-selected documents, and may only PERMUTE those five. Membership cannot change, so top-5 answer/evidence coverage cannot regress. Blind held-out measurement: rank 1 **63.0% → 80.4%** across 540 questions, top-5 unchanged at **93.3%**; production 59/60 answer and evidence, 60/60 candidate, p50 ~4.5 s, p95 ~6 s. Clients that cannot spend a chat call set `rerank=false`; with no chat wired the default is skipped. A separate deterministic stage also promotes a document whose title or URI carries a UNIQUE exact token from the question (backticked command, version, constant or file path). The "default OFF forever" lines below describe the old full-pool form only.
 
 ---
 
@@ -134,7 +136,7 @@ The 2026 consensus taken deeper: **evals and observability as a PRODUCT**, reran
 - real-questions (your real questions, verbatim): **8/8** — gate 0.8 PASS.
 - **Hybrid pgvector + FTS + RRF** search, p50 ~20-33 ms; **bilingual expansion** (a Spanish query adds an English leg; if the restatement is identical, a single leg — expansion can only ADD recall).
 - **Multi-hop** opt-in (`--iterate` / MCP v2): decomposes into sub-queries and fuses ON TOP of the bilingual leg. Twin suite: 5/5.
-- Rerank: implemented, measured TWICE (listwise lost), cross-encoder probe verdict delivered (wins on curated data, integration on hold) — default OFF.
+- Rerank: **default ON since 2026-12-05** in the bounded top-five form (permute only the five already selected, with title/heading/file and 600-char snippets). Historical verdicts below describe the full-list/full-pool forms, which stay off. Cross-encoder probe remains parked on latency.
 
 ### MEMORY
 
@@ -268,7 +270,7 @@ flowchart TB
 
 ### 4.2 THE JOURNEY OF A QUESTION (the RAG inside)
 
-*The intuition first: there are TWO ways of searching. By **meaning**: you turn the question into a vector and look for the chunks whose vectors point in a similar direction ("why did the rerank stay off?" finds a doc that never says "off" but explains the verdict). By **words**: you search the literal terms, like the file finder (necessary for identifiers such as `traverseSettled` or `KeepAlive`). Neither is enough alone: the hybrid uses both and fuses.*
+*The intuition first: there are TWO ways of searching. By **meaning**: you turn the question into a vector and look for the chunks whose vectors point in a similar direction ("why did the original rerank stay off?" finds a doc that never says "off" but explains the verdict). By **words**: you search the literal terms, like the file finder (necessary for identifiers such as `traverseSettled` or `KeepAlive`). Neither is enough alone: the hybrid uses both and fuses.*
 
 ```mermaid
 sequenceDiagram
@@ -279,7 +281,7 @@ sequenceDiagram
     participant F as FTS (by words)
     participant R as RRF (the fusion)
 
-    U->>B: "why did the rerank stay off?"
+    U->>B: "why did the original rerank stay off?"
     B->>E: expand the query
     E->>E: if it is Spanish: rephrase into EN keywords
     E->>V: leg 1: original query (+ EN leg if it changed)
@@ -528,7 +530,7 @@ flowchart TB
 
 ### 5.1 MODELS AND LLMS
 
-**LLM (large language model)** — an ENORMOUS language model trained with a single objective: predicting the next piece of text. From that apparently dumb skill, trained on billions of words, the ability emerges to follow instructions, reason step by step and write code. It "knows" nothing about your life or your repos: only what went into its training and what you put in its window. 💡 **Example:** if you ask it "why did the rerank stay off?", it answers with generic knowledge — with RAG, it answers with YOUR verdict doc cited. 📍 **In your system:** deepseek-v4.1-flash (remote) extracts and judges; qwen2.5 was the local one until measurement retired it.
+**LLM (large language model)** — an ENORMOUS language model trained with a single objective: predicting the next piece of text. From that apparently dumb skill, trained on billions of words, the ability emerges to follow instructions, reason step by step and write code. It "knows" nothing about your life or your repos: only what went into its training and what you put in its window. 💡 **Example:** if you ask it "why did the original rerank stay off?", it answers with generic knowledge — with RAG, it answers with YOUR verdict doc cited. 📍 **In your system:** deepseek-v4.1-flash (remote) extracts and judges; qwen2.5 was the local one until measurement retired it.
 
 **Token** — the minimum unit of text the model processes. It is not exactly a word: in English ~¾ of a word (~4 characters); in Spanish it is usually less because of accents and conjugations. EVERYTHING is measured in tokens: what enters the window (context window), what it produces (with its cap), and what you pay. 💡 **Example:** a typical turn transcript is a few thousand tokens; that is why the extractor's output cap (num_predict) mattered so much in the cascade.
 
@@ -590,7 +592,7 @@ flowchart TB
 
 ### 5.2 RAG AND RETRIEVAL
 
-**RAG (Retrieval-Augmented Generation)** — the technique that solves the bare LLM's two limitations: it does not know YOUR data and it cannot cite. The idea: before answering, you RETRIEVE the relevant pieces of your knowledge and hand them to the model as context — the model answers LEANING on them and with the source. *Everyday example:* it is the difference between asking someone "why did the rerank stay off?" and also handing them the verdict document open at the right page. 📍 **In your system:** 20,722 docs indexed; questions in Spanish with citations to your repo paths.
+**RAG (Retrieval-Augmented Generation)** — the technique that solves the bare LLM's two limitations: it does not know YOUR data and it cannot cite. The idea: before answering, you RETRIEVE the relevant pieces of your knowledge and hand them to the model as context — the model answers LEANING on them and with the source. *Everyday example:* it is the difference between asking someone "why did the original rerank stay off?" and also handing them the verdict document open at the right page. 📍 **In your system:** 20,722 docs indexed; questions in Spanish with citations to your repo paths.
 
 **Corpus** — the set of indexed documents — EVERYTHING the system "read" and can retrieve. RAG quality has two parents: retrieval AND the corpus (a doc that does not exist is a miss no algorithm fixes — the 11-17 lesson: the misses were CORPUS, not language).
 
@@ -612,11 +614,11 @@ flowchart TB
 
 **RRF (Reciprocal Rank Fusion)** — the formula that fuses rankings without weights: every document adds `1/(60 + position)` in EACH list where it appears, and they are sorted by total. *Numeric example:* doc A = 1st in one leg and 3rd in another → 1/61 + 1/63 ≈ 0.0323; doc B = 2nd in a single one → 1/62 ≈ 0.0161. A wins for appearing well in BOTH. *Why K=60:* it is the value from the original paper — it dampens top positions from dominating; it works so well without tuning that tuning it is unnecessary (zero knobs = zero bias from the adjuster).
 
-**Rerank (re-ranking)** — the SECOND pass: after search brings the top-K, a dedicated model RE-ORDERS them by looking at query and document together with more attention than the first pass could afford. It can raise the gold that ended up third. In your stack it is implemented and MEASURED — and disabled, because no tested variant won in production.
+**Rerank (re-ranking)** — the SECOND pass: after search brings the top-K, a dedicated model RE-ORDERS them by looking at query and document together with more attention than the first pass could afford. It can raise the gold that ended up third. In your stack it is **default ON since 2026-12-05 in the bounded top-five form**: the model may permute only the five documents already selected, so top-5 membership and answer coverage are unchanged; blind rank 1 moved 63.0% → 80.4%. The earlier full-pool forms lost and stay off.
 
-**Cross-encoder** — the serious rerank architecture: a model that receives the PAIR (query + document) TOGETHER at the input and returns a direct relevance score. By seeing them together, it catches fine interactions that two separate embeddings do not see. *The probe's verdict:* bge-reranker-base is the FIRST mechanism that beat your fusion (recall@1 0.439 → 0.537 on curated candidates). Integration on hold: on real queries it got worse (0 improved / 4 worsened) and it costs ~25-50× latency — it reopens when the usage eval shows real misses.
+**Cross-encoder** — the serious rerank architecture: a model that receives the PAIR (query + document) TOGETHER at the input and returns a direct relevance score. By seeing them together, it catches fine interactions that two separate embeddings do not see. *The probe's verdict:* bge-reranker-base is the FIRST mechanism that beat your fusion (recall@1 0.439 → 0.537 on curated candidates). Integration remains parked: on real queries it got worse (0 improved / 4 worsened) and it costs ~25-50× latency; it reopens when the usage eval shows real misses.
 
-**Listwise rerank** — the architecture that lost: giving the LLM the full LIST of docs and asking it to re-order it. Two negative verdicts (recall@1 0.350 vs fusion's 0.850; and +0.004 MRR on the second attempt, for 100-1000× the latency). Default OFF forever — the discipline of not shipping what the evals killed.
+**Listwise rerank** — the full-pool architecture that lost: giving the LLM the full LIST of 10-30 docs and asking it to re-order them. Two negative verdicts (recall@1 0.350 vs fusion's 0.850; and +0.004 MRR on the second attempt, for 100-1000× the latency). That form stays OFF. The bounded form that shipped on 2026-12-05 is different: it sees only the already-selected five and can only permute them, so it cannot lose a hit. The discipline still holds: the full-pool mechanism was not shipped; its bounded replacement earned a separate receipt.
 
 **Leg dilution** — the structural risk of fusing legs: a mediocre document that appears in SEVERAL legs at a good position accumulates more RRF than an EXCELLENT one that appears in a single leg. *Measured live:* when multi-hop was added, a real query sank from rank 2 to outside the top-10. The cure: composing the legs carefully (and in the future, weighting them).
 
@@ -838,7 +840,7 @@ flowchart TB
 
 ### 7.2 UNIT 2 — THE CROSS-ENCODER PROBE
 
-**The question:** is there a rerank mechanism that beats fusion? (the two listwise ones had lost). **The method:** the same 41 questions, the same candidates (real top-10), only the ORDER changes. **Verdicts:** (1) the mechanism FLIPPED — bge-reranker-base won (recall@1 0.439 → 0.537; MiniLM lost: model quality is not optional); (2) integration ON HOLD — it worsened real queries (0/4), ~25-50× latency, JVM = ONNX/DJL; it reopens when the usage eval shows misses; (3) **the big finding:** the fixture lies — 33/33 on curated vs recall@5 0.697 in production: the improvement lives in corpus/retrieval, not in the rerank.
+**The question:** is there a rerank mechanism that beats fusion? (the two listwise ones had lost). **The method:** the same 41 questions, the same candidates (real top-10), only the ORDER changes. **Verdicts:** (1) the mechanism FLIPPED — bge-reranker-base won (recall@1 0.439 → 0.537; MiniLM lost: model quality is not optional); (2) integration ON HOLD — it worsened real queries (0/4), ~25-50× latency, JVM = ONNX/DJL; it reopens when the usage eval shows misses; (3) **the big finding:** the fixture lies — 33/33 on curated vs recall@5 0.697 in production: the improvement lives in corpus/retrieval, not in the rerank. **Update 2026-12-05:** a bounded variant reopened the decision. It reranks only the five documents already selected, with title/heading/file and 600-char snippets, and may only permute them. On 540 blind held-out questions rank 1 went **63.0% → 80.4%** with top-5 unchanged at **93.3%**; production held 59/60 answer and evidence, 60/60 candidate, p50 ~4.5 s, p95 ~6 s. It is now the product default. The full-list and full-pool mechanisms remain off.
 
 ### 7.3 UNIT 3 — THE MULTI-HOP LOOP
 
@@ -885,8 +887,8 @@ Dataset v2 (986 + 31 + 58 trivial ones, oversample ×3 → 24% of train, hold-ou
 
 *It is not what you built — it is HOW you decide. Every law with its receipt.*
 
-1. <mark class="law">**The eval is the gate, not the demo.**</mark> Nothing ships without a number; a change that lowers the number does not merge. Receipts: the listwise rerank OFF after two verdicts; the LoRA 5/6 does NOT replace deepseek 6/6 even though it is free.
-2. <mark class="law">**Measure, do not assume.**</mark> The rerank was measured twice before killing it; the cross-encoder before integrating it; the "best embedder" against nomic before paying. The fixture was measured against production and turned out blind (33/33 vs 0.697).
+1. <mark class="law">**The eval is the gate, not the demo.**</mark> Nothing ships without a number; a change that lowers the number does not merge. Receipts: the full-list rerank OFF after two verdicts, and back ON only in the bounded top-five form with a blind 80.4% rank-1 receipt (2026-12-05); the LoRA 5/6 does NOT replace deepseek 6/6 even though it is free.
+2. <mark class="law">**Measure, do not assume.**</mark> The rerank was measured twice before killing the full-pool form; the cross-encoder before integrating it; the bounded form on 540 blind questions before shipping it; the "best embedder" against nomic before paying. The fixture was measured against production and turned out blind (33/33 vs 0.697).
 3. **Honest indicators.** An indicator that does not reflect reality is worse than not having it (the fake ticker that lied during an outage). Freshness over "loaded"; silence is data; honest degradation on each leg.
 4. <mark class="law">**The deterministic stays in code.**</mark> The judge lives ONLY where an assert is not enough (reconcile, contradiction, usage, shadow). The 240-char floor is SQL; the proposed trivial-skip is code, not model.
 5. **Stages compose, never replace.** A new retrieval stage can only ADD recall (the bilingual leg stayed as a leg of multi-hop; the production A/B caught the replacement).
@@ -941,7 +943,7 @@ What makes it serious is not scale: it is that EVERYTHING is measured and the sy
 3. Why dedup 0.90 and not 0.85 or 0.95?
 4. What does a circuit breaker do and why does a rejection by an open breaker NOT consume the turn's attempt?
 5. What is context engineering and where is it seen in YOUR system?
-6. Why did the rerank stay OFF — and what NEW mechanism could reopen it? (hint: 7.2)
+6. Why did the full-list rerank stay OFF — and which bounded mechanism reopened it on 2026-12-05? (hint: 7.2)
 
 ### The arc ones (11-18 to 11-20)
 
@@ -985,7 +987,7 @@ What makes it serious is not scale: it is that EVERYTHING is measured and the sy
 
 **Day 2 (the vocabulary):** PART 5 complete. Start with 5.0 even if you think you know it (they are the words the rest uses without defining). Mark every term you cannot explain in one sentence — that IS the real list.
 
-**Day 3 (the numbers and the decisions):** PART 6 (the 5 numbers + the counterexample) → PART 7 (the arc) → PART 8 (the method). Then explain in your own words why the rerank stayed OFF and why the LoRA does not replace deepseek.
+**Day 3 (the numbers and the decisions):** PART 6 (the 5 numbers + the counterexample) → PART 7 (the arc) → PART 8 (the method). Then explain in your own words why the full-list rerank stayed OFF, which bounded form reopened it, and why the LoRA does not replace deepseek.
 
 **The exam (PART 10):** from memory, without reading. Suggested order: the 6 originals → the embeddings ones (14-17, your measured gap) → the rest. The rule: every answer with a number.
 

@@ -6,6 +6,8 @@
 > exam). This file stays as the SHORT version for quick reference — the
 > numbers here reach up to 2026-11-20 inclusive.
 
+> **2026-12-05 rerank update:** the full-list rerank verdicts below remain true for that mechanism. A bounded form shipped as the product default: it may only permute the five documents already selected, using title/heading/file and 600-char snippets. Blind rank 1 moved 63.0% → 80.4% across 540 questions, top-5 unchanged at 93.3%, production gates green at 59/60 answer and evidence, 60/60 candidate. Clients opt out with `rerank=false`; no chat wired skips it. A deterministic stage also promotes a unique exact token (backticked command, version, constant, file path) found in a document title or URI.
+
 Everything built up to today + the term dictionary. Every number here is
 measured and verifiable (suite, ledger, endpoint or drill).
 
@@ -79,8 +81,9 @@ layer, extractable contact, zero private-use glyphs.
 
 **RAG**: 20,722 docs / 72,934 chunks. recall-core 33/33, MRR 0.9848,
 recall@1 0.9697, nDCG@5 0.9888. real-questions 8/8 (gate 0.8). Hybrid
-pgvector + FTS + RRF, p50 ~20–33 ms, bilingual expansion. Rerank implemented,
-measured twice, default OFF.
+pgvector + FTS + RRF, p50 ~20–33 ms, bilingual expansion. Rerank default ON
+since 2026-12-05 in the bounded top-five form; the full-list verdicts below
+stay off.
 
 **Memory**: ~4.4k memories, ~27k edges. Write dedup ≥0.90 reinforces the
 oldest. Reconcile with the deepseek judge (supersede with a verdict; evidence in
@@ -160,8 +163,10 @@ keywords, extractable contact, zero PUA).
 - **RRF (K=60)** — the formula that fuses rankings: every doc adds
   1/(60+position) per list where it appears.
 - **Rerank** — a second pass that re-orders. Cross-encoder (scores query-doc
-  pairs; the 2026 standard, untested here) vs listwise-LLM (tested twice,
-  lost: 0.350 vs 0.850 and +0.004 MRR for 100–1000× latency → OFF).
+  pairs; the 2026 standard, parked on latency) vs full-list LLM (tested twice,
+  lost: 0.350 vs 0.850 and +0.004 MRR for 100–1000× latency → OFF). The shipped
+  form is bounded: permute only the already-selected top five, so membership
+  cannot regress; blind rank 1 63.0% → 80.4% (2026-12-05).
 - **recall@k / MRR / nDCG@5** — is it in the top-k? how high? the whole
   top-5 weighted? Your numbers: 1.0 / 0.9848 / 0.9888 on recall-core.
 - **p50/p95** — median and tail latency (20–33 ms p50 on search).
@@ -317,8 +322,8 @@ first, in 22 ms".
 
 Reading plan: read it twice (today and tomorrow); the chain that sums up everything is
 `rag_query "extraction cascade breaker timeout"`; in 3 days, explain from
-memory RRF, recall@5, dedup 0.90, breaker and context engineering, and why
-rerank stayed OFF.
+memory RRF, recall@5, dedup 0.90, breaker and context engineering, why the
+full-list rerank stayed OFF, and which bounded form reopened it.
 
 ## Part 6 — the arc of 2026-11-18 (four verdicts, units 1-4)
 
@@ -335,8 +340,10 @@ log.
 **Unit 2 — cross-encoder probe, VERDICT.** Same 41 questions, same
 candidates (production top-10), only the order changes. bge-reranker-base is
 the FIRST mechanism that beats fusion (recall@1 0.439 → 0.537; 10/3
-improved/worsened); MiniLM loses and both listwise-LLMs remain lost
-(default OFF forever). Integration ON HOLD: the real queries
+improved/worsened); MiniLM loses and the FULL-LIST rerank forms remain lost
+(default OFF). Update 2026-12-05: a bounded top-five permutation shipped as the
+product default; it cannot change top-5 membership and lifted blind rank 1
+from 63.0% to 80.4%. Integration of the cross-encoder remains ON HOLD: the real queries
 worsened (0/4), latency ~25-50×, and on the JVM it is ONNX/DJL + artifact.
 THE BIG FINDING: the fixture lies — the same 33 questions with 33/33
 (MRR 0.985) on the curated corpus give recall@5 0.697 / MRR 0.608 against the

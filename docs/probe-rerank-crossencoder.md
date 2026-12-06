@@ -61,7 +61,14 @@ never retrieved).
 
 ## Relation to the recorded verdicts
 
-- B2 (`ca787d7`) and U2 stand UNCHANGED: listwise-LLM rerank stays default OFF.
+- B2 (`ca787d7`) and U2 stand UNCHANGED for the FULL-LIST form: that form stays default OFF.
+- **2026-12-05 update:** a different bounded form shipped as the product
+  default. It reranks only the five documents already selected, with
+  title/heading/file and 600-char snippets, and may only permute them, so
+  top-5 membership cannot regress. Blind 540-question measurement: rank 1
+  63.0% → 80.4%, top-5 unchanged at 93.3%; production 59/60 answer and
+  evidence, 60/60 candidate. This does not change the cross-encoder probe's
+  parked status.
 - This probe adds the mechanism taxonomy to the runbook: listwise-LLM ✗ (×2),
   pointwise cross-encoder ✓ on curated candidates / ✗ on real queries (so far),
   bi-encoder second leg (the bilingual expansion) ✓ additive by construction.
