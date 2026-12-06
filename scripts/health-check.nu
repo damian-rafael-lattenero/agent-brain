@@ -5,44 +5,68 @@
 # the Telegram alert text, so they are English like the rest of the fleet.
 # Usage: nu ~/Projects/agent-brain/scripts/health-check.nu
 # Doctrine: complete for externals, try/catch for recoverables, zero sleeps.
+#
+# aliases: strict
 
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
-const KEY_FILE: string = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+export type BinPath = string
+export type KeyPath = string
+export type ApiKey = string
+export type CliArg = string
+export type CliArgs = list<CliArg>
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type AgentRow = record<pid: string, exit: string, label: string>
+export type AgentRows = table<pid: string, exit: string, label: string>
+export type NeedLabels = list<string>
+export type MissingLabels = list<string>
+export type ContainerRow = record<name: string, status: string>
+export type ContainerRows = table<name: string, status: string>
+export type HttpHealth = record<status: string>
+export type TagModel = record<name: string>
+export type TagsAnswer = record<models: list<TagModel>>
+export type ChatBody = string
+export type ChatProbe = record<answer: string, ok: bool>
+export type StartedAt = datetime
+export type Took = duration
+export type ChatOkFlag = bool
+export type DetailText = string
+export type DateText = string
+export type Age = duration
+export type CheckVerdict = record<ok: bool, detail: string, hint: string>
+export type LayerCheck = record<layer: string, check: string, f: closure>
+export type LayerChecks = list<LayerCheck>
+export type DetailRule = record<when: closure, render: closure>
+export type DetailRules = list<DetailRule>
+export type ResultRow = record<layer: string, check: string, status: string, detail: string, hint: string>
+export type ResultRows = table<layer: string, check: string, status: string, detail: string, hint: string>
+
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
 
 # The CLI checks need the embedding key: a launchd context carries no env, so
 # read the durable file per call (serve-brain.nu's relay, same secret).
-def cli [args: list<string>]: nothing -> record {
-    let key: string = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { "" })
+def cli [args: CliArgs]: nothing -> ShellRun {
+    let key: ApiKey = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { "" })
     with-env {OPENCODE_API_KEY: $key, GLM_API_KEY: $key} { run-external $BIN ...$args | complete }
 }
 
-# The type aliases (the owner's 22/11 law): the shapes read once, the
-# signatures spell the name. Each check row carries its closure; each
-# closure answers the uniform payload. Rule rows compose: a named row type
-# + a named book type (measured 22/11 — the owner's subtype-alias ask).
-type LayerCheck = record<layer: string, check: string, f: closure>
-type DetailRule = record<when: closure, render: closure>
-type DetailRules = list<DetailRule>
-
-# each check answers the uniform {layer, check, ok, detail, hint} payload;
-# the check names/details/hints are the owner-facing report voice
+# each check answers the uniform {ok, detail, hint} payload; the check
+# names/details/hints are the owner-facing report voice
 # exported so brain-sentinel.nu can reuse the whole engine
-export def checks []: nothing -> list<LayerCheck> {
+export def checks []: nothing -> LayerChecks {
     [
         # 1. launchd: the boot chain loaded
         {
             layer: "launchd"
             check: "boot chain loaded"
             f: {||
-                let l: record = (launchctl list | complete)
+                let l: ShellRun = (launchctl list | complete)
                 if $l.exit_code != 0 {
-                    {ok: false, detail: "launchctl failed", hint: "check the GUI session"}
-                } else {
-                    let rows: table = ($l.stdout | lines | where {|row| $row =~ 'com\.zcode' } | parse "{pid}\t{exit}\t{label}")
-                    let need: list<string> = ["com.zcode.colima", "com.zcode.stack-up", "com.zcode.agent-brain", "com.zcode.brain-mcp"]
-                    let missing: list<string> = ($need | where {|n| ($rows | where label == $n | length) == 0 })
-                    {ok: ($missing | is-empty), detail: (if ($missing | is-empty) { "4/4 agents" } else { $"missing: ($missing | str join ', ')" }), hint: "bootstrap with launchctl bootstrap gui/501 <plist>"}
+                    return {ok: false, detail: "launchctl failed", hint: "check the GUI session"}
                 }
+                let rows: AgentRows = ($l.stdout | lines | where {|row| $row =~ 'com\.zcode' } | parse "{pid}\t{exit}\t{label}")
+                let need: NeedLabels = ["com.zcode.colima", "com.zcode.stack-up", "com.zcode.agent-brain", "com.zcode.brain-mcp"]
+                let missing: MissingLabels = ($need | where {|n| ($rows | where label == $n | length) == 0 })
+                {ok: ($missing | is-empty), detail: (if ($missing | is-empty) { "4/4 agents" } else { $"missing: ($missing | str join ', ')" }), hint: "bootstrap with launchctl bootstrap gui/501 <plist>"}
             }
         }
         # 2. colima
@@ -50,7 +74,7 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "vm"
             check: "colima running"
             f: {||
-                let s: record = (run-external /opt/homebrew/bin/colima status | complete)
+                let s: ShellRun = (run-external /opt/homebrew/bin/colima status | complete)
                 {ok: ($s.exit_code == 0), detail: (if $s.exit_code == 0 { "up" } else { "down" }), hint: "the watchdog brings it up in ≤2min (log ~/Library/Logs/colima-watchdog.log)"}
             }
         }
@@ -59,13 +83,12 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "containers"
             check: "pg/redpanda/prometheus/grafana healthy"
             f: {||
-                let ps: record = (docker ps --format "{{.Names}}\t{{.Status}}" | complete)
+                let ps: ShellRun = (docker ps --format "{{.Names}}\t{{.Status}}" | complete)
                 if $ps.exit_code != 0 {
-                    {ok: false, detail: "docker not answering", hint: "colima is down"}
-                } else {
-                    let bad: table = ($ps.stdout | lines | parse "{name}\t{status}" | where name =~ '^agent-brain' | where status !~ 'healthy')
-                    {ok: ($bad | is-empty), detail: (if ($bad | is-empty) { "4/4 healthy" } else { $"bad: ($bad | get name | str join ', ')" }), hint: "docker compose -f ~/Projects/agent-brain/docker-compose.yml up -d --wait"}
+                    return {ok: false, detail: "docker not answering", hint: "colima is down"}
                 }
+                let bad: ContainerRows = ($ps.stdout | lines | parse "{name}\t{status}" | where name =~ '^agent-brain' | where status !~ 'healthy')
+                {ok: ($bad | is-empty), detail: (if ($bad | is-empty) { "4/4 healthy" } else { $"bad: ($bad | get name | str join ', ')" }), hint: "docker compose -f ~/Projects/agent-brain/docker-compose.yml up -d --wait"}
             }
         }
         # 4. brain serve HTTP
@@ -73,7 +96,7 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "brain"
             check: "serve /health ok (8765)"
             f: {||
-                let h: record = (http get -m 5sec http://127.0.0.1:8765/health)
+                let h: HttpHealth = (http get -m 5sec http://127.0.0.1:8765/health)
                 {ok: ($h.status == "ok"), detail: $"status ($h.status)", hint: "launchctl kickstart -k gui/501/com.zcode.agent-brain (log ~/Library/Logs/agent-brain.log)"}
             }
         }
@@ -84,27 +107,27 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "ollama"
             check: "embeddings + chat alive"
             f: {||
-                let t: record = (http get -m 5sec http://127.0.0.1:11434/api/tags)
-                let chat_body: string = ({model: "qwen2.5:1.5b", stream: false, messages: [{role: "user", content: "say ok"}], options: {temperature: 0, num_predict: 8}} | to json -r)
-                let t0: datetime = (date now)
-                let probe: record = (try {
+                let t: TagsAnswer = (http get -m 5sec http://127.0.0.1:11434/api/tags)
+                let chat_body: ChatBody = ({model: "qwen2.5:1.5b", stream: false, messages: [{role: "user", content: "say ok"}], options: {temperature: 0, num_predict: 8}} | to json -r)
+                let t0: StartedAt = (date now)
+                let probe: ChatProbe = (try {
                     {answer: (http post -m 15sec --content-type application/json http://127.0.0.1:11434/api/chat $chat_body | get message.content), ok: true}
                 } catch {|err|
                     {answer: $err.msg, ok: false}
                 })
-                let took: duration = ((date now) - $t0)
+                let took: Took = ((date now) - $t0)
                 # 15 s for an 8-token answer on a loaded box is already generous:
                 # healthy = sub-second, the 15/11 degradation measured 25-60 s.
-                let chat_ok: bool = ($probe.ok and ($took < 15sec))
+                let chat_ok: ChatOkFlag = ($probe.ok and ($took < 15sec))
                 # the detail classifier as a predicate table — precedence in
                 # row order, catch-all last (the mode-table law).
                 let detailRows: DetailRules = [
-                    {when: {|p: record| not $p.ok}, render: {|p: record| $"chat DOWN: ($p.answer | str substring 0..60)"}}
-                    {when: {|p: record| not $chat_ok}, render: {|p: record| $"chat SLOW: ($took) — degraded runner or queue (15/11: qwen starvation)"}}
-                    {when: {|p: record| true}, render: {|p: record| $"($t.models | length) models, chat ($took)"}}
+                    {when: {|p: ChatProbe| not $p.ok}, render: {|p: ChatProbe| $"chat DOWN: ($p.answer | str substring 0..60)"}}
+                    {when: {|p: ChatProbe| not $chat_ok}, render: {|p: ChatProbe| $"chat SLOW: ($took) — degraded runner or queue (15/11: qwen starvation)"}}
+                    {when: {|p: ChatProbe| true}, render: {|p: ChatProbe| $"($t.models | length) models, chat ($took)"}}
                 ]
-                let hit: record = ($detailRows | where {|r| do $r.when $probe } | first)
-                let detail: string = (do $hit.render $probe)
+                let hit: DetailRule = ($detailRows | where {|r| do $r.when $probe } | first)
+                let detail: DetailText = (do $hit.render $probe)
                 {ok: $chat_ok, detail: $detail, hint: "brew services restart ollama; if it persists: RAM pressure (idle daemons) — see ~/Library/Logs/agent-brain.log"}
             }
         }
@@ -113,7 +136,7 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "rag"
             check: "hybrid query with citations"
             f: {||
-                let q: record = (cli ["query", "nushell job recv timeout", "--k", "1"])
+                let q: ShellRun = (cli ["query", "nushell job recv timeout", "--k", "1"])
                 {ok: ($q.exit_code == 0), detail: (if $q.exit_code == 0 { "ok" } else { $q.stderr | lines | last }), hint: "run agent-brain index (corpus.txt)"}
             }
         }
@@ -122,7 +145,7 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "memory"
             check: "hybrid memory search"
             f: {||
-                let m: record = (cli ["memory", "search", "kap functional design", "--k", "1"])
+                let m: ShellRun = (cli ["memory", "search", "kap functional design", "--k", "1"])
                 {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last }), hint: "check pg and ollama"}
             }
         }
@@ -132,31 +155,29 @@ export def checks []: nothing -> list<LayerCheck> {
             layer: "index"
             check: "fresh documents (max updated_at < 7 days)"
             f: {||
-                let q: record = ("SELECT to_char(max(updated_at), 'YYYY-MM-DD') FROM documents;"
+                let q: ShellRun = ("SELECT to_char(max(updated_at), 'YYYY-MM-DD') FROM documents;"
                     | docker exec -i agent-brain-pg psql -U brain -d agent_brain -t | complete)
                 if $q.exit_code != 0 {
-                    {ok: false, detail: "psql did not answer", hint: "containers/pg layer"}
-                } else {
-                    let d: string = ($q.stdout | lines | where {|l| ($l | str trim) != ""} | first | str trim)
-                    if ($d | is-empty) {
-                        {ok: false, detail: "no documents", hint: "run agent-brain index (corpus.txt)"}
-                    } else {
-                        let age: duration = ((date now) - ($d | into datetime))
-                        {ok: ($age < 7day), detail: $"last update ($d)", hint: "run agent-brain index (corpus.txt)"}
-                    }
+                    return {ok: false, detail: "psql did not answer", hint: "containers/pg layer"}
                 }
+                let d: DateText = ($q.stdout | lines | where {|l| ($l | str trim) != ""} | first | str trim)
+                if ($d | is-empty) {
+                    return {ok: false, detail: "no documents", hint: "run agent-brain index (corpus.txt)"}
+                }
+                let age: Age = ((date now) - ($d | into datetime))
+                {ok: ($age < 7day), detail: $"last update ($d)", hint: "run agent-brain index (corpus.txt)"}
             }
         }
     ]
 }
 
 def main []: nothing -> nothing {
-    let results: table = (checks | each {|c|
-        let r: record = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)", hint: "review the script"}})
+    let results: ResultRows = (checks | each {|c|
+        let r: CheckVerdict = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)", hint: "review the script"}})
         {layer: $c.layer, check: $c.check, status: (if $r.ok { "✓" } else { "✗" }), detail: $r.detail, hint: $r.hint}
     })
     print ($results | select layer check status detail | table --index false)
-    let bad: table = ($results | where status == "✗")
+    let bad: ResultRows = ($results | where status == "✗")
     if ($bad | is-empty) {
         print "SYSTEM HEALTHY ✓ — every layer answers"
     } else {
