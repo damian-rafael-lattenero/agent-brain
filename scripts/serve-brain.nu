@@ -6,29 +6,40 @@
 # Postgres lives in colima; when it is down the wrapper exits 75 (EX_TEMPFAIL)
 # and launchd retries on its ThrottleInterval instead of crash-looping against
 # a database that is not there yet.
+#
+# aliases: strict
 
-const PG_HOST: string = "127.0.0.1"
-const PG_PORT: int = 5433
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+export type PgHost = string
+export type PgPort = int
+export type BinPath = string
+export type KeyPath = path
+export type ApiKey = string
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+
+const PG_HOST: PgHost = "127.0.0.1"
+const PG_PORT: PgPort = 5433
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+# JUDGE_API_KEY and OPENCODE_API_KEY: the openai chat/judge legs and the
+# Qwen embedding leg all use the OpenCode key. The secret lives in a local
+# file so the launchd plist never carries it. A missing or blank file leaves
+# both variables unset; optional legs degrade, while a configured remote
+# embedder refuses to construct without its key.
+def load-key [key_file: KeyPath]: nothing -> nothing {
+    if not ($key_file | path exists) { return }
+    let key: ApiKey = (open --raw $key_file | str trim)
+    if ($key | is-empty) { return }
+    $env.JUDGE_API_KEY = $key
+    $env.OPENCODE_API_KEY = $key
+}
 
 def main []: nothing -> nothing {
-    let probe: record = (^/usr/bin/nc -z $PG_HOST $PG_PORT | complete)
+    let probe: ShellRun = (^/usr/bin/nc -z $PG_HOST $PG_PORT | complete)
     if $probe.exit_code != 0 {
         print $"agent-brain: Postgres ($PG_HOST):($PG_PORT) is down; waiting for colima + make up"
         exit 75
     }
-    # JUDGE_API_KEY and OPENCODE_API_KEY: the openai chat/judge legs and the
-    # Qwen embedding leg all use the OpenCode key. The secret lives in a local
-    # file so the launchd plist never carries it. A missing or blank file
-    # leaves both variables unset; optional legs degrade, while a configured
-    # remote embedder refuses to construct without its key.
-    let key_file: path = ($nu.home-dir | path join ".zcode/agent-brain/judge-api-key")
-    if ($key_file | path exists) {
-        let key: string = (open --raw $key_file | str trim)
-        if ($key | is-not-empty) {
-            $env.JUDGE_API_KEY = $key
-            $env.OPENCODE_API_KEY = $key
-        }
-    }
+    load-key $KEY_FILE
     exec $BIN serve
 }
