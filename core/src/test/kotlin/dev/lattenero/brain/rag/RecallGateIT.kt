@@ -67,7 +67,8 @@ class RecallGateIT {
             var atFive = 0
             val misses = ArrayList<String>()
             for (fact in facts) {
-                val hits = brain.rag.query(QueryRequest(fact.question, k = 5)).hits
+                // The base fusion law; the rerank stage is measured separately on the eval suites.
+                val hits = brain.rag.query(QueryRequest(fact.question, k = 5, rerank = false)).hits
                 val files = hits.map { it.uri.substringAfterLast('/') }.distinct()
                 if (files.firstOrNull() == fact.uri) atOne += 1
                 if (fact.uri in files) atFive += 1 else misses += "${fact.question} -> expected ${fact.uri}, got $files"

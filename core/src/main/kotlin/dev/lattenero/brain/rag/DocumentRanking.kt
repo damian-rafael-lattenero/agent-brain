@@ -24,6 +24,8 @@ internal data class DocumentCandidate(
     /** The best chunk's fused score: the strongest single piece of evidence the document owns. */
     val bestChunkScore: FusedScore,
     val chunks: DocumentChunks,
+    /** The document's display title, used only for exact-token promotion. */
+    val title: String = "",
 )
 
 /**
@@ -59,6 +61,7 @@ internal object DocumentFusion {
                 documentScore = ranksByDoc[docId].orEmpty().sumOf { Rrf.contribution(it) },
                 bestChunkScore = scored.maxOfOrNull { it.score } ?: 0.0,
                 chunks = scored,
+                title = chunks.values.first().title,
             )
         }.sortedWith(compareByDescending<DocumentCandidate> { it.documentScore }.thenBy { it.docId })
     }
@@ -86,10 +89,11 @@ internal object DocumentSelection {
         k: Int,
         terms: Terms,
         coverage: DocumentCoverageScores,
+        exactTerms: List<String> = emptyList(),
     ): Selection = if (k <= 0 || candidates.isEmpty()) {
         emptyList()
     } else {
-        val ordered = ordered(candidates, terms, coverage)
+        val ordered = ordered(candidates, terms, coverage, exactTerms)
         val first = ordered.mapNotNull { bestChunk(it, terms, emptySet())?.hit }.take(k)
         if (first.size >= k) {
             first
@@ -104,16 +108,23 @@ internal object DocumentSelection {
         candidates: DocumentCandidates,
         terms: Terms,
         coverage: DocumentCoverageScores,
-    ): DocumentCandidates = candidates.sortedWith(
-        compareByDescending<DocumentCandidate> { coverage[it.docId] ?: 0 }
-            .thenByDescending { it.bestChunkScore }
-            .thenByDescending { it.documentScore }
-            .thenByDescending { document ->
-                bestChunk(document, terms, emptySet())
-                    ?.let { lexicalCoverage(it.hit.content, terms) } ?: 0
-            }
-            .thenBy { it.docId },
-    )
+        exactTerms: List<String>,
+    ): DocumentCandidates {
+        val exactScores = candidates.associate { it.docId to ExactQueryTerms.score(exactTerms, it.title, it.uri) }
+        val bestExact = exactScores.values.maxOrNull() ?: 0
+        val promoteExact = bestExact > 0 && exactScores.count { it.value == bestExact } == 1
+        return candidates.sortedWith(
+            compareByDescending<DocumentCandidate> { if (promoteExact) exactScores[it.docId] ?: 0 else 0 }
+                .thenByDescending { coverage[it.docId] ?: 0 }
+                .thenByDescending { it.bestChunkScore }
+                .thenByDescending { it.documentScore }
+                .thenByDescending { document ->
+                    bestChunk(document, terms, emptySet())
+                        ?.let { lexicalCoverage(it.hit.content, terms) } ?: 0
+                }
+                .thenBy { it.docId },
+        )
+    }
 
     private fun extraChunks(
         ordered: DocumentCandidates,

@@ -25,7 +25,7 @@ object Rerank {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** One snippet rides this many characters; a rerank reads shapes, not whole documents. */
-    const val SNIPPET_CHARS = 280
+    const val SNIPPET_CHARS = 600
 
     /** The verdict is a permutation of at most 50 numbers; the cap bounds a confused generation. */
     const val MAX_TOKENS = 4096
@@ -47,16 +47,22 @@ object Rerank {
 
     /** The system prompt: order the numbered contexts by how well they answer the question. */
     fun systemPrompt(n: Int): String =
-        "You rerank search results. You get one question and $n numbered context snippets. " +
+        "You rerank search results. You get one question and $n numbered context snippets, " +
+            "each with its document title, heading and file name. " +
             "Return JSON only: {\"order\": [int]} — the context numbers, BEST first, all $n of them, " +
-            "each number exactly once. Order by how well the snippet answers the question; " +
-            "when two are equally relevant, keep their given order."
+            "each number exactly once. Order by how well the context answers the question. " +
+            "When the question names an exact command, version, file or identifier, a document whose " +
+            "title, heading or file name carries that exact name outranks one that only repeats generic words. " +
+            "When two answer equally, keep their given order."
 
     /** The user turn: the question and the numbered snippets, in the fused order. */
     fun userPrompt(query: String, hits: List<Hit>): String = buildString {
         append("QUESTION: ").append(query).append("\n\nCONTEXT:\n")
         hits.forEachIndexed { index, hit ->
-            append(index + 1).append(". ").append(hit.content.replace("\n", " ").take(SNIPPET_CHARS)).append('\n')
+            append(index + 1).append(". title=\"").append(hit.title)
+                .append("\" heading=\"").append(hit.heading)
+                .append("\" file=\"").append(hit.uri.substringAfterLast('/')).append("\" :: ")
+                .append(hit.content.replace("\n", " ").take(SNIPPET_CHARS)).append('\n')
         }
     }
 

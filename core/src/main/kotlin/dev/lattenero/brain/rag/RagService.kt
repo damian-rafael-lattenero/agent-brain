@@ -9,12 +9,11 @@ import org.slf4j.LoggerFactory
 import java.sql.SQLException
 
 /**
- * `rerank` asks for the listwise second stage ([Rerank]) over a pool of
- * document representatives. The fused document order stands when no chat is
- * wired (a config error — ask loudly) while a chat failure mid-run degrades
- * honestly to it. The bot's memory-injection path never asks (a rerank spends
- * a chat call per query); the eval and the tools that can afford it do. The
- * measured chunk-level A/B lost multi-URI answers, so this stays opt-in.
+ * `rerank` is the product default: it asks the listwise second stage
+ * ([Rerank]) to permute the already-selected top five. Membership never
+ * changes, so top-5 answer and evidence coverage cannot regress; only their
+ * order improves. A request that cannot spend a chat call sets `rerank=false`.
+ * A chat failure mid-run degrades honestly to the fused order.
  *
  * The default product path is document-first: candidates are grouped by
  * document, scored by hierarchical RRF (best rank per leg), and selected one
@@ -24,14 +23,15 @@ import java.sql.SQLException
  * `iterate` asks for the agentic loop ([MultiHop]): the question is decomposed
  * into independent sub-queries, each one retrieved, and every leg fuses with
  * the same RRF — for questions that span two concerns, which single-pass
- * retrieval ranks by the dominant vocabulary alone. Opt-in like `rerank`: a
- * decomposition spends a chat call per query, so the caller decides.
+ * retrieval ranks by the dominant vocabulary alone. Opt-in like a chat-call
+ * enhancement: a decomposition spends a chat call per query, so the caller decides.
  */
 @Serializable
 data class QueryRequest(
     val query: String,
     val k: Int = RagStore.DEFAULT_K,
-    val rerank: Boolean = false,
+    /** Product default: permute the selected top five when a chat model is wired. False opts out. */
+    val rerank: Boolean? = null,
     val iterate: Boolean = false,
     /** Adds one HyDE leg: a hypothetical answer passage embedded as a document. */
     val hyde: Boolean = false,
@@ -145,7 +145,7 @@ class RagService(
         // never once per chunk. The public k cuts after that ranking.
         // The legs may propose deeper than the public k: the near misses live at
         // chunk rank 6-20, and selection still cuts at k (measured atlas).
-        val retrievalK = maxOf(request.k, if (request.rerank) RERANK_DEPTH else 0, policy.legDepth)
+        val retrievalK = maxOf(request.k, policy.legDepth)
         val relaxed = request.relaxed || policy.relaxedByDefault
         val fused = if (request.iterate) {
             searchIterated(queryLegs, text, retrievalK, request.hyde, relaxed)
@@ -153,6 +153,7 @@ class RagService(
             searchFused(queryLegs, retrievalK, request.hyde, relaxed)
         }
         val terms = relaxedTerms(QueryExpansion.coverageText(text))
+        val exactTerms = ExactQueryTerms.of(text)
         val coverage = DocumentCoverage.of(
             documentTexts,
             fused.documents.take(COVERAGE_DOCS),
@@ -160,10 +161,10 @@ class RagService(
         ) { reason ->
             log.warn("document coverage: the read failed ({}); ranking falls back to the leg votes", reason)
         }
-        val selected = DocumentSelection.select(fused.documents, request.k, terms, coverage)
-        val (hits, reranked) = if (request.rerank) {
-            val pool = DocumentSelection.select(fused.documents, retrievalK, terms, coverage)
-            val (ordered, applied) = rerank(text, pool)
+        val selected = DocumentSelection.select(fused.documents, request.k, terms, coverage, exactTerms)
+        val rerankRequested: Boolean = request.rerank ?: (chat != null)
+        val (hits, reranked) = if (rerankRequested) {
+            val (ordered, applied) = rerank(text, selected)
             ordered.take(request.k) to applied
         } else {
             selected to false
@@ -182,7 +183,7 @@ class RagService(
         val trace = RetrievalTrace(
             legs = fused.legs,
             fused = TracedHit.of(fused.hits),
-            rerankRequested = request.rerank,
+            rerankRequested = rerankRequested,
             reranked = reranked,
             final = TracedHit.of(hits),
         )
@@ -350,7 +351,6 @@ class RagService(
 
     companion object {
         const val MAX_K = 50
-        const val RERANK_DEPTH = 30
         /** Full-document coverage is fetched only for the leading candidates. */
         const val COVERAGE_DOCS = 20
 
