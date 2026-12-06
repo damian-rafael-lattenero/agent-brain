@@ -13,6 +13,13 @@ import org.junit.jupiter.api.Test
 class RerankLawsTest {
 
     @Test
+    fun `rerank defaults on when a chat is wired and callers can opt out`() {
+        assertThat(QueryRequest("q").rerank).isNull()
+        assertThat(QueryRequest("q", rerank = false).rerank).isFalse()
+        assertThat(QueryRequest("q", rerank = true).rerank).isTrue()
+    }
+
+    @Test
     fun `a valid verdict reorders without losing or duplicating a hit`() {
         val hits = listOf("a", "b", "c", "d")
         assertThat(Rerank.apply(listOf(3, 1, 4, 2), hits)).containsExactly("c", "a", "d", "b")
@@ -53,13 +60,13 @@ class RerankLawsTest {
     }
 
     @Test
-    fun `the user prompt numbers the snippets and caps their length`() {
+    fun `the user prompt carries document metadata and caps the snippet`() {
         val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(1000), 0.0, null, null)
         val prompt = Rerank.userPrompt("why?", listOf(hit))
         assertThat(prompt).contains("QUESTION: why?")
-        assertThat(prompt).contains("1. ")
+        assertThat(prompt).contains("title=\"t\"", "heading=\"h\"", "file=\"u\"")
         val snippet = prompt.lineSequence().first { it.startsWith("1. ") }
-        assertThat(snippet.length).isLessThanOrEqualTo("1. ".length + Rerank.SNIPPET_CHARS)
+        assertThat(snippet.substringAfter(" :: ").length).isLessThanOrEqualTo(Rerank.SNIPPET_CHARS)
     }
 
     @Test
