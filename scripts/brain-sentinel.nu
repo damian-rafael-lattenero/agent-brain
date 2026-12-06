@@ -22,6 +22,8 @@
 # Heartbeat URL: ~/.zcode/agent-brain/sentinel-heartbeat.url (0600; missing
 #   file = honest degrade, the sentinel logs it once per pass, no alerts)
 # Secrets: token/chat come from ~/.zcode/telegram-remote.json (never here).
+#
+# aliases: strict
 
 use health-check.nu checks
 
@@ -30,30 +32,53 @@ use health-check.nu checks
 # layer resolves its externals (the colima-watchdog idiom, one level up).
 $env.PATH = ($env.PATH | append [/opt/homebrew/bin /usr/local/bin])
 
-const STATE: string = "/Users/lattenero/.zcode/agent-brain/sentinel-state.json"
-const HEARTBEAT: string = "/Users/lattenero/.zcode/agent-brain/sentinel-heartbeat.url"
+export type StatePath = string
+export type HeartbeatPath = string
+export type Message = string
+export type Token = string
+export type ChatId = string
+export type Payload = string
+export type CurlConfig = string
+export type DetailText = string
+export type Stamp = string
+export type HeartbeatUrl = string
+export type VerdictText = string
+export type LayerName = string
+export type LayerNames = list<LayerName>
+export type LayerVerdict = record<layer: string, check: string, ok: bool, detail: string, hint: string>
+export type LayerVerdicts = list<LayerVerdict>
+export type DownState = record<down: LayerNames>
+export type DetailRule = record<when: closure, render: closure>
+export type DetailRules = list<DetailRule>
 
-# The type aliases (the owner's 22/11 law): the shapes read once, the
-# signatures spell the name. Rule rows compose: a named row type + a named
-# book type (measured 22/11 — the owner's subtype-alias ask).
-type LayerVerdict = record<layer: string, check: string, ok: bool, detail: string, hint: string>
-type DownState = record<down: list<string>>
-type DetailRule = record<when: closure, render: closure>
-type DetailRules = list<DetailRule>
+# boundary: sentinel-state.json is our own persisted JSON; only down[] is read.
+export type StateAnswer = any
+
+# boundary: telegram-remote.json is a local secret file; only token and chat_id are read.
+export type RemoteConfig = any
+
+# boundary: a check's payload may answer any shape; ok/detail/hint are read with defaults and normalized once.
+export type LayerAnswer = any
+
+# boundary: a check's detail is untrusted (string, list or other); normalize-detail collapses it exactly once.
+export type RawDetail = any
+
+const STATE: StatePath = "/Users/lattenero/.zcode/agent-brain/sentinel-state.json"
+const HEARTBEAT: HeartbeatPath = "/Users/lattenero/.zcode/agent-brain/sentinel-heartbeat.url"
 
 # Stateless sendMessage — the bot-healer pattern: token rides curl's config
 # on stdin, never argv; it never touches getUpdates so it cannot fight the
 # daemon's polling monopoly.
-def tg-send [text: string]: nothing -> nothing {
-    let cfg: any = (try { open --raw ~/.zcode/telegram-remote.json | from json } catch { null })
+def tg-send [text: Message]: nothing -> nothing {
+    let cfg: RemoteConfig = (try { open --raw ~/.zcode/telegram-remote.json | from json } catch { null })
     if $cfg == null { return }
-    let token: string = ($cfg | get --optional token | default "")
+    let token: Token = ($cfg | get --optional token | default "")
     # chat_id lands as an int in telegram-remote.json: coerce ONCE at this boundary
     # (the runtime annotation check refuses an int assigned to a string).
-    let chat: string = ($cfg | get --optional chat_id | default "" | into string)
+    let chat: ChatId = ($cfg | get --optional chat_id | default "" | into string)
     if ($token | is-empty) or ($chat | is-empty) { return }
-    let payload: string = ({chat_id: ($chat | into string), text: $text} | to json)
-    let curlCfg: string = $"url = \"https://api.telegram.org/bot($token)/sendMessage\"\n"
+    let payload: Payload = ({chat_id: ($chat | into string), text: $text} | to json)
+    let curlCfg: CurlConfig = $"url = \"https://api.telegram.org/bot($token)/sendMessage\"\n"
     $curlCfg | curl -sS --config - --header "Content-Type: application/json" --data $payload --max-time 8 -o /dev/null
 }
 
@@ -65,26 +90,50 @@ def tg-send [text: string]: nothing -> nothing {
 # The detail-shape classifier as a predicate table (the mode-table law —
 # the branch chain DIES, not relocates): predicate → render closure in the
 # same row, precedence in row order, catch-all last.
-def normalize-detail [d: any]: nothing -> string {
+def normalize-detail [d: RawDetail]: nothing -> DetailText {
     let shapes: DetailRules = [
-        {when: {|x: any| ($x | describe) == "string"}, render: {|x: any| $x}}
-        {when: {|x: any| ($x | describe) == "list<string>"}, render: {|x: any| $x | str join "; "}}
-        {when: {|x: any| true}, render: {|x: any| $x | into string}}
+        {when: {|x: RawDetail| ($x | describe) == "string"}, render: {|x: RawDetail| $x}}
+        {when: {|x: RawDetail| ($x | describe) == "list<string>"}, render: {|x: RawDetail| $x | str join "; "}}
+        {when: {|x: RawDetail| true}, render: {|x: RawDetail| $x | into string}}
     ]
-    let hit: record = ($shapes | where {|s| do $s.when $d } | first)
+    let hit: DetailRule = ($shapes | where {|s| do $s.when $d } | first)
     do $hit.render $d
 }
 
-def run-layers []: nothing -> list<LayerVerdict> {
+def run-layers []: nothing -> LayerVerdicts {
     checks | each {|c|
-        let r: any = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)", hint: "review the script"}})
+        let r: LayerAnswer = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)", hint: "review the script"}})
         {layer: $c.layer, check: $c.check, ok: ($r.ok | default false), detail: (normalize-detail ($r.detail | default "?")), hint: (normalize-detail ($r.hint | default ""))}
     }
 }
 
 def load-state []: nothing -> DownState {
-    let s: any = (try { open --raw $STATE | from json } catch { null })
+    let s: StateAnswer = (try { open --raw $STATE | from json } catch { null })
     if $s == null { {down: []} } else { {down: ($s.down? | default [])} }
+}
+
+# Transitions only — one message per state change, hint included.
+def send-transitions [newDowns: LayerVerdicts, newUps: LayerNames]: nothing -> nothing {
+    $newDowns | each {|r|
+        tg-send $"🧠⚠️ brain-sentinel — layer DOWN: ($r.layer) (($r.check))\n($r.detail)\n🔧 ($r.hint)"
+    } | ignore
+    $newUps | each {|l|
+        tg-send $"🧠✅ brain-sentinel — layer RECOVERED: ($l)"
+    } | ignore
+}
+
+def save-state [down: LayerNames]: nothing -> nothing {
+    {down: $down} | to json | save --force $STATE
+}
+
+# The dead man's switch: ping ONLY on a fully green pass. A failed ping must
+# NEVER kill the pass after the state save (audit 17/11: lost transitions ->
+# re-alerts) — log honestly and continue.
+def heartbeat-if-green [bad: LayerVerdicts, stamp: Stamp]: nothing -> nothing {
+    if not ($bad | is-empty) { return }
+    let hb: HeartbeatUrl = (try { open --raw $HEARTBEAT | str trim } catch { "" })
+    if ($hb | is-empty) { return }
+    try { http get -m 5sec $hb | ignore } catch {|err| print $"($stamp) heartbeat ping failed: ($err.msg)" }
 }
 
 def main [--dry-run(-d), --status(-s)]: nothing -> nothing {
@@ -92,36 +141,20 @@ def main [--dry-run(-d), --status(-s)]: nothing -> nothing {
         print (load-state | to json)
         return
     }
-    let rows: list<LayerVerdict> = (run-layers)
-    let bad: list<LayerVerdict> = ($rows | where {|r| not $r.ok})
+    let rows: LayerVerdicts = (run-layers)
+    let bad: LayerVerdicts = ($rows | where {|r| not $r.ok})
     let prev: DownState = (load-state)
-    let nowDown: list<string> = ($bad | get layer)
-    let newDowns: list<LayerVerdict> = ($bad | where {|r| $r.layer not-in $prev.down})
-    let newUps: list<string> = ($prev.down | where {|l| $l not-in $nowDown})
+    let nowDown: LayerNames = ($bad | get layer)
+    let newDowns: LayerVerdicts = ($bad | where {|r| $r.layer not-in $prev.down})
+    let newUps: LayerNames = ($prev.down | where {|l| $l not-in $nowDown})
 
-    let stamp: string = (date now | format date "%Y-%m-%d %H:%M:%S")
+    let stamp: Stamp = (date now | format date "%Y-%m-%d %H:%M:%S")
     if not ($dry_run) {
-        # transitions only — one message per state change, hint included
-        $newDowns | each {|r|
-            tg-send $"🧠⚠️ brain-sentinel — layer DOWN: ($r.layer) (($r.check))\n($r.detail)\n🔧 ($r.hint)"
-        }
-        $newUps | each {|l|
-            tg-send $"🧠✅ brain-sentinel — layer RECOVERED: ($l)"
-        }
-        # the dead man's switch: ping ONLY on a fully green pass. A failed ping
-        # must NEVER kill the pass before the state save (audit 17/11: lost
-        # transitions -> re-alerts) — log honestly and continue.
-        if ($bad | is-empty) {
-            let hb: string = (try { open --raw $HEARTBEAT | str trim } catch { "" })
-            if not ($hb | is-empty) {
-                try { http get -m 5sec $hb | ignore } catch {|err|
-                    print $"($stamp) heartbeat ping failed: ($err.msg)"
-                }
-            }
-        }
-        {down: $nowDown} | to json | save --force $STATE
+        send-transitions $newDowns $newUps
+        save-state $nowDown
+        heartbeat-if-green $bad $stamp
     }
-    let verdict: string = (if ($bad | is-empty) { "ALL GREEN" } else { $"($bad | length) down: ($nowDown | str join ', ')" })
+    let verdict: VerdictText = (if ($bad | is-empty) { "ALL GREEN" } else { $"($bad | length) down: ($nowDown | str join ', ')" })
     print $"($stamp) ($verdict)(if $dry_run { ' [dry-run]' } else { '' })"
     if ($bad | is-empty) { exit 0 } else { exit 1 }
 }
