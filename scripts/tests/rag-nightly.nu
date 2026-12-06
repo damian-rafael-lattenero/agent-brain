@@ -1,7 +1,8 @@
 # The launchd entry point reads the durable embedding key once; a missing file
 # produces no key, so main preserves an explicitly configured environment.
+# kind: unit
 use std/assert
-source /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key]
 
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/fake-api-key.txt") "test-opencode-key"
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/absent-api-key.txt") ""
