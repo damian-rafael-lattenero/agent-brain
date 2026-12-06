@@ -55,7 +55,7 @@ def main [
         error make { msg: $"brew services stop ($brew_service) failed: ($stop.stderr | str trim)" }
     }
 
-    let degraded = (wait-until 60 {||
+    let degraded = (retry-probe 60 {||
         let probe = (http-json $ready_url)
         ($probe.status == 503) and ($probe.body.checks.embed.ok == false)
     })
@@ -72,7 +72,7 @@ def main [
     note $"during the cut: /metrics still answers; brain_memory_memories stayed ($memories_down)"
 
     # The breaker is the extractor's, so it can only open if there was work.
-    let opened = (wait-until $BREAKER_POLL_S {|| (http-json $status_url).body.breaker != "Closed" })
+    let opened = (retry-probe $BREAKER_POLL_S {|| (http-json $status_url).body.breaker != "Closed" })
     if $memory_before.pendingTurns == 0 {
         note "breaker: pendingTurns was 0, so the extractor never ran — the breaker staying Closed is the honest absence, not a pass"
     } else {
@@ -86,7 +86,7 @@ def main [
     if $start.exit_code != 0 {
         error make { msg: $"brew services start ($brew_service) failed: ($start.stderr | str trim)" }
     }
-    let healed = (wait-until $budget_seconds {|| (http-json $ready_url).status == 200 })
+    let healed = (retry-probe $budget_seconds {|| (http-json $ready_url).status == 200 })
     require $healed $"/ready did not return to 200 within ($budget_seconds)s after the provider came back"
     let memory_after = (http-json $status_url).body
     require ($memory_after.memories >= $memory_before.memories) $"memories went DOWN from ($memory_before.memories) to ($memory_after.memories) — nothing may be silently deleted"

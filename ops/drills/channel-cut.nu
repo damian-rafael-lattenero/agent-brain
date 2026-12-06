@@ -35,7 +35,7 @@ def main [
     let before_body = (scrape $metrics_url)
     let cycles_before = (metric-value $before_body "bot_poller_cycles_total")
     require ($cycles_before > 0) $"bot_poller_cycles_total is ($cycles_before) — the pump never ran, nothing to cut"
-    let warmed = (wait-until $PUMP_WARMUP_S {|| (metric-value (scrape $metrics_url) "bot_poller_cycles_total") > 5 })
+    let warmed = (retry-probe $PUMP_WARMUP_S {|| (metric-value (scrape $metrics_url) "bot_poller_cycles_total") > 5 })
     require $warmed "the poller counter did not pass 5 in the warmup window — the reset would not be provable"
     let before_cycles = (metric-value (scrape $metrics_url) "bot_poller_cycles_total")
     note $"before: bot_poller_cycles_total = ($before_cycles)"
@@ -70,14 +70,14 @@ def main [
         stop-pid $pid
     }
 
-    let degraded = (wait-until 30 {|| not (reachable $metrics_url) })
+    let degraded = (retry-probe 30 {|| not (reachable $metrics_url) })
     require $degraded "the scrape kept answering after the cut — either the cut missed or the exposition is cached"
     note "degradation observed: the scrape is REFUSED (no cached last value, no invented 'up')"
 
-    let recovered = (wait-until $budget_seconds {|| reachable $metrics_url })
+    let recovered = (retry-probe $budget_seconds {|| reachable $metrics_url })
     require $recovered $"the scrape did not come back within ($budget_seconds)s — the supervisor did not restart the daemon"
 
-    let pumping = (wait-until $budget_seconds {||
+    let pumping = (retry-probe $budget_seconds {||
         (try { (metric-value (scrape $metrics_url) "bot_poller_cycles_total") > 0.0 } catch {|_e| false })
     })
     require $pumping "the restarted daemon answers but never completed a poller cycle — the channel is not pumping"

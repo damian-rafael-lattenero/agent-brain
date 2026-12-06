@@ -60,15 +60,15 @@ def main [
         stop-pid $pid
     }
 
-    let degraded = (wait-until 30 {|| (not (reachable $"($health_url)/ready")) and (not (reachable $metrics_url)) })
+    let degraded = (retry-probe 30 {|| (not (reachable $"($health_url)/ready")) and (not (reachable $metrics_url)) })
     require $degraded "the health or the exposition kept answering — either the cut missed or something caches the last value"
     note "degradation observed: /ready and /metrics are REFUSED (Prometheus records up=0 for the scrape that lands here)"
 
-    let recovered = (wait-until $budget_seconds {|| (reachable $"($health_url)/ready") })
+    let recovered = (retry-probe $budget_seconds {|| (reachable $"($health_url)/ready") })
     require $recovered $"the brain did not come back within ($budget_seconds)s — the supervisor did not restart it"
     note "recovery observed: /ready answers again"
 
-    let drained = (wait-until $budget_seconds {|| (http-json $"($health_url)/bus/status").body.lagBytes == 0 })
+    let drained = (retry-probe $budget_seconds {|| (http-json $"($health_url)/bus/status").body.lagBytes == 0 })
     require $drained $"the tailer did not drain to lag 0 within ($budget_seconds)s after the restart"
     let bus_after = (http-json $"($health_url)/bus/status").body
     let reingested = ($bus_after.duplicates - $bus_before.duplicates)

@@ -1,9 +1,17 @@
 # ops/drills/lib.nu — the typed helpers every T7 drill shares.
 #
-# House rules encoded here: no bash, no `while (true)` (a wait is a bounded
-# counter against the caller's budget), and every assertion reads the live
-# surface — /metrics, /ready, /bus/status — never Grafana, so a drill runs in
-# CI as-is.
+# House rules encoded here: no bash, no mutable poll loop. A readiness signal
+# that cannot push (Prometheus counters, /ready, /bus/status) takes the RETRY
+# arm of the event-or-retry law: each failed probe is the event that triggers
+# the next attempt, the backoff only spaces attempts, and the caller's budget
+# is the hard deadline.
+
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+
+# boundary: a JSON endpoint's body is untrusted; the drill reads the fields it asserts.
+export type JsonBody = any
+
+export type HttpJson = record<status: int, body: JsonBody>
 
 # One metric line's value, by the exact series as rendered (name + labels).
 export def metric-value [body: string, series: string]: nothing -> float {
@@ -33,7 +41,7 @@ export def scrape [url: string]: nothing -> string {
 
 # A JSON endpoint's status and parsed body, whatever the status is (the
 # caller decides what a non-200 means; /ready's 503 is an answer, not a fault).
-export def http-json [url: string]: nothing -> record {
+export def http-json [url: string]: nothing -> HttpJson {
     let response = (http get -r -m 3sec --full --allow-errors $url)
     { status: $response.status, body: ($response.body | from json) }
 }
@@ -55,20 +63,20 @@ export def reachable [url: string]: nothing -> bool {
     }
 }
 
-# Bounded wait: at most budget_seconds probes, one second apart. A probe that
-# throws counts as "not yet" — the thing being waited on is often the endpoint
-# that is down.
-export def wait-until [budget_seconds: int, probe: closure]: nothing -> bool {
-    mut waited: int = 0
-    mut ok: bool = false
-    while ($waited < $budget_seconds) and (not $ok) {
-        $ok = (try { do $probe | into bool } catch {|_e| false })
-        if not $ok {
-            sleep 1sec
-            $waited += 1
-        }
-    }
-    $ok
+# RETRY arm of event-or-retry: retry while the probe's FAILURE is the event.
+# The backoff (1s, 2s, 4s, capped at 8s) only spaces attempts; the deadline is
+# the caller's budget. Recursion carries the state — no mut, no while, and the
+# interval is never the synchronization (the probe's answer is).
+def retry-inner [end: datetime, delay_seconds: int, probe: closure]: nothing -> bool {
+    let ok: bool = (try { do $probe | into bool } catch {|_e| false })
+    if $ok { return true }
+    if (date now) >= $end { return false }
+    sleep ($delay_seconds * 1sec)
+    retry-inner $end ([($delay_seconds * 2) 8] | math min) $probe
+}
+
+export def retry-probe [budget_seconds: int, probe: closure]: nothing -> bool {
+    retry-inner ((date now) + ($budget_seconds * 1sec)) 1 $probe
 }
 
 # The drill's assertion: a false condition stops the run with its message.
@@ -92,7 +100,7 @@ export def panel [panel_title: string, promql: string]: nothing -> nothing {
 export def stop-label [label: string, domain: string]: nothing -> nothing {
     let uid: string = (^id -u | str trim)
     let target: string = $"($domain)/($uid)/($label)"
-    let result: record = (do { ^launchctl kill SIGKILL $target } | complete)
+    let result: ShellRun = (do { ^launchctl kill SIGKILL $target } | complete)
     if $result.exit_code != 0 {
         error make { msg: $"launchctl kill ($target) failed: ($result.stderr | str trim)" }
     }
