@@ -33,7 +33,21 @@ def read-score [stdout: string]: nothing -> EvalScore {
     {passed: $passed, total: $total, gate: $gate, ok: $ok, misses: $misses}
 }
 
+# launchd does not inherit the login shell: every CLI leg needs the embedding
+# key from the same durable file used by serve-brain.nu and health-check.nu.
+const KEY_FILE: string = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+def read-embedding-key [key_file: path]: nothing -> string {
+    if not ($key_file | path exists) { return "" }
+    open --raw $key_file | str trim
+}
+
 def main []: nothing -> nothing {
+    let embedding_key: string = (read-embedding-key $KEY_FILE)
+    if ($embedding_key | is-not-empty) {
+        load-env {OPENCODE_API_KEY: $embedding_key, GLM_API_KEY: $embedding_key}
+    }
+
     let stamp: string = (date now | format date '%Y-%m-%d %H:%M')
     print $"== rag-nightly ($stamp) =="
 

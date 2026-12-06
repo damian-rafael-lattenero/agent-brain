@@ -1,0 +1,9 @@
+# The launchd entry point reads the durable embedding key once; a missing file
+# produces no key, so main preserves an explicitly configured environment.
+use std/assert
+source /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu
+
+assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/fake-api-key.txt") "test-opencode-key"
+assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/absent-api-key.txt") ""
+
+print "rag-nightly key relay ok — durable key read once, missing file is empty"
