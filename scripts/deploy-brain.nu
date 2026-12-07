@@ -30,26 +30,38 @@ export type ReadyFlag = bool
 export type ProbeFlag = bool
 export type RepoPath = string
 export type JobId = int
+export type ProbeTries = int
+export type ProbeSpacing = duration
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
 export type StateText = string
 export type LogPath = path
 
 const LABEL: LabelText = "com.zcode.agent-brain"
 const BASE: BaseUrl = "http://127.0.0.1:8765"
+export const READY_TRIES: ProbeTries = 90
+export const PROBE_SPACING: ProbeSpacing = 500ms
+export const READY_DEADLINE: Deadline = 90sec
+
+# The probe's own worst case: tries x spacing must fit INSIDE the deadline the
+# main thread waits on, or a live job is killed and reported as "not ready".
+export def probe-budget [tries: ProbeTries, spacing: ProbeSpacing]: nothing -> Deadline {
+    $tries * $spacing
+}
 
 # Probe /ready in a bounded retry loop INSIDE a job; success wakes the main
-# thread via the mailbox. 90 tries x 500ms covers a cold JVM with margin;
-# the outer recv deadline (90s) is the failure signal if the job never sends.
+# thread via the mailbox. The job's 90 x 500ms covers a cold JVM with margin
+# and still fits the outer recv deadline, which is the failure signal if the
+# job never sends.
 def wait-ready [deadline: Deadline]: nothing -> ReadyFlag {
     let waiter: JobId = (job spawn {
         mut up: ReadyFlag = false
-        for _ in 1..90 {
+        for _ in 1..$READY_TRIES {
             let ok: ProbeFlag = (try { http get -m 2sec $"($BASE)/ready" | ignore; true } catch { false })
             if $ok {
                 $up = true
                 break
             }
-            sleep 500ms
+            sleep $PROBE_SPACING
         }
         if $up { 'ready' | job send 0 }
     })
@@ -78,7 +90,7 @@ def main []: nothing -> nothing {
 
     step "verification: /ready 200 (deadline 90 s)"
     announce "🧠 deploy agent-brain 3/3 — verification (/ready, deadline 90 s)"
-    let ok: ReadyFlag = (wait-ready 90sec)
+    let ok: ReadyFlag = (wait-ready $READY_DEADLINE)
     if not $ok {
         print -e "✗ the brain did not come back — last words:"
         let state: StateText = (do { ^launchctl print $"gui/(user-id)/($LABEL)" } | complete | get stdout)

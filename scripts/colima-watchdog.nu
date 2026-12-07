@@ -10,8 +10,15 @@
 
 export type ColimaBin = string
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type ErrText = string
+export type BriefText = string
 
 const COLIMA: ColimaBin = "/opt/homebrew/bin/colima"
+
+# The operator's one line: the LAST three stderr lines, joined.
+export def failure-brief [errText: ErrText]: nothing -> BriefText {
+    $errText | lines | last 3 | str join ' | '
+}
 
 def main []: nothing -> nothing {
     let st: ShellRun = (run-external $COLIMA "status" | complete)
@@ -23,7 +30,7 @@ def main []: nothing -> nothing {
     if $up.exit_code == 0 {
         print "colima ✓"
     } else {
-        print $"colima start failed: ($up.stderr | lines | last 3 | str join ' | ')"
+        print $"colima start failed: (failure-brief $up.stderr)"
         exit 1
     }
 }

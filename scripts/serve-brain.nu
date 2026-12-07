@@ -15,11 +15,19 @@ export type BinPath = string
 export type KeyPath = path
 export type ApiKey = string
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type KeyRelay = record<set: bool, key: ApiKey>
 
 const PG_HOST: PgHost = "127.0.0.1"
 const PG_PORT: PgPort = 5433
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+# The secret file's payload, parsed once: trimmed, and a blank file means
+# UNSET — an empty key would make the remote embedder construct broken.
+export def key-relay [raw: ApiKey]: nothing -> KeyRelay {
+    let key: ApiKey = ($raw | str trim)
+    {set: (not ($key | is-empty)), key: $key}
+}
 
 # JUDGE_API_KEY and OPENCODE_API_KEY: the openai chat/judge legs and the
 # Qwen embedding leg all use the OpenCode key. The secret lives in a local
@@ -28,10 +36,10 @@ const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
 # embedder refuses to construct without its key.
 def load-key [key_file: KeyPath]: nothing -> nothing {
     if not ($key_file | path exists) { return }
-    let key: ApiKey = (open --raw $key_file | str trim)
-    if ($key | is-empty) { return }
-    $env.JUDGE_API_KEY = $key
-    $env.OPENCODE_API_KEY = $key
+    let relay: KeyRelay = (key-relay (open --raw $key_file))
+    if not $relay.set { return }
+    $env.JUDGE_API_KEY = $relay.key
+    $env.OPENCODE_API_KEY = $relay.key
 }
 
 def main []: nothing -> nothing {

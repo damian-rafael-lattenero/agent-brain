@@ -31,6 +31,7 @@ export type DatasetPath = string
 export type WorkPath = string
 export type BinPath = string
 export type Iters = int
+export type Count = int
 export type HoldoutFraction = float
 export type Message = string
 export type LineText = string
@@ -71,27 +72,37 @@ def fail [msg: Message]: nothing -> nothing {
     exit 1
 }
 
+# The time-ordered split: the LAST hold-out fraction is valid/test (future
+# turns, never memorized), at least one pair when the set is small, the rest
+# is train. Pure: the counts, no file touched.
+export def split-counts [pairs: Count, fraction: HoldoutFraction]: nothing -> DataSplit {
+    let floored: HoldoutCount = ($pairs * $fraction | math floor)
+    let holdout: HoldoutCount = (if $floored < 1 { 1 } else { $floored })
+    {pairs: $pairs, train: ($pairs - $holdout), holdout: $holdout}
+}
+
+# The dataset's flat system/user/assistant row rewrapped into the chat
+# messages format MLX trains on.
+export def chat-line [row: DatasetRow]: nothing -> ChatLine {
+    {messages: [
+        {role: system, content: $row.system}
+        {role: user, content: $row.user}
+        {role: assistant, content: $row.assistant}
+    ]} | to json -r
+}
+
 # The dataset of record (flat system/user/assistant) rewrapped into the chat
 # messages format MLX trains on, then split time-ordered: the LAST hold-out
 # fraction is valid/test (future turns, never memorized), the rest is train.
 def prepare-data []: nothing -> DataSplit {
     mkdir $WORK
     let lines: Lines = (open --raw $DATASET | lines | where {|l| ($l | str trim) != "" })
-    let chat: ChatLines = ($lines | each {|line|
-        let row: DatasetRow = ($line | from json)
-        {messages: [
-            {role: system, content: $row.system}
-            {role: user, content: $row.user}
-            {role: assistant, content: $row.assistant}
-        ]} | to json -r
-    })
-    let holdout: HoldoutCount = (($chat | length) * $HOLDOUT_FRACTION | math floor)
-    let holdout: HoldoutCount = if $holdout < 1 { 1 } else { $holdout }
-    let cut: CutCount = (($chat | length) - $holdout)
-    ($chat | first $cut | str join (char nl)) | save -f $"($WORK)/train.jsonl"
-    ($chat | skip $cut | str join (char nl)) | save -f $"($WORK)/valid.jsonl"
+    let chat: ChatLines = ($lines | each {|line| chat-line ($line | from json) })
+    let split: DataSplit = (split-counts ($chat | length) $HOLDOUT_FRACTION)
+    ($chat | first $split.train | str join (char nl)) | save -f $"($WORK)/train.jsonl"
+    ($chat | skip $split.train | str join (char nl)) | save -f $"($WORK)/valid.jsonl"
     open --raw $"($WORK)/valid.jsonl" | save -f $"($WORK)/test.jsonl"
-    {pairs: ($chat | length), train: $cut, holdout: $holdout}
+    $split
 }
 
 def main []: nothing -> nothing {

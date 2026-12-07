@@ -26,6 +26,21 @@ export type JsonBody = any
 
 export type HttpJson = record<status: int, body: JsonBody>
 
+# The selector's verdict: whether the cut target is exactly one of label/pid.
+export type SelectorCheck = record<ok: bool, message: Text>
+
+# The exactly-one law every drill shares: one cut target, a launchd label OR a
+# bare pid, never both and never neither. The message is the one the run stops with.
+export def selector-check [label: Label, pid: Pid]: nothing -> SelectorCheck {
+    let has_label: Flag = (not ($label | is-empty))
+    let has_pid: Flag = ($pid > 0)
+    if $has_label == $has_pid {
+        {ok: false, message: "give exactly one of --label (launchd job) or --pid (bare process)"}
+    } else {
+        {ok: true, message: ""}
+    }
+}
+
 # One metric line's value, by the exact series as rendered (name + labels).
 export def metric-value [body: Text, series: SeriesText]: nothing -> Value {
     let hit = ($body | lines | where {|line| $line | str starts-with $"($series) " })

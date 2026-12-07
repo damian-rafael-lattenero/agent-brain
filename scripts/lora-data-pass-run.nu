@@ -77,6 +77,34 @@ export type ParsedPair = record<idx: int, row: DatasetRow>
 export type ParsedPairs = list<ParsedPair>
 export type PosRow = record<n: int, row: DatasetRow>
 export type PosRows = list<PosRow>
+export type Seat = int
+
+# The v2 split law's classifier: an EMPTY extraction owns none of the four sections.
+export def empty-payload? [payload: AssistantPayload]: nothing -> Flag {
+    let parts: Flags = [
+        ($payload.facts | is-empty)
+        ($payload.decisions | is-empty)
+        ($payload.preferences | is-empty)
+        ($payload.summary | str trim | is-empty)
+    ]
+    ($parts | all {|b| $b })
+}
+
+# A POSITIVE extraction owns at least one of the four sections.
+export def positive-payload? [payload: AssistantPayload]: nothing -> Flag {
+    let parts: Flags = [
+        (not ($payload.facts | is-empty))
+        (not ($payload.decisions | is-empty))
+        (not ($payload.preferences | is-empty))
+        (not ($payload.summary | str trim | is-empty))
+    ]
+    ($parts | any {|b| $b })
+}
+
+# Every 10th POSITIVE (0-based seat 0, 10, 20…) is the hold-out.
+export def holdout-seat [positiveIndex: Seat]: nothing -> Flag {
+    $positiveIndex mod 10 == 0
+}
 
 const REPO: LoraDir = "/Users/lattenero/Projects/agent-brain"
 const LORA: LoraDir = "/Users/lattenero/Projects/agent-brain/evals/lora"
@@ -140,26 +168,9 @@ def prepare-data-pass []: nothing -> DataPassSplit {
     let parsed: ParsedPairs = ($lines | enumerate | each {|it|
         {idx: $it.index, row: ($it.item | from json)}
     })
-    let empties: ParsedPairs = ($parsed | where {|p|
-        let ex: AssistantPayload = ($p.row.assistant | from json)
-        let parts: Flags = [
-            ($ex.facts | is-empty)
-            ($ex.decisions | is-empty)
-            ($ex.preferences | is-empty)
-            ($ex.summary | str trim | is-empty)
-        ]
-        ($parts | all {|b| $b })
-    })
-    let pos: PosRows = ($parsed | where {|p|
-        let ex: AssistantPayload = ($p.row.assistant | from json)
-        let parts: Flags = [
-            (not ($ex.facts | is-empty))
-            (not ($ex.decisions | is-empty))
-            (not ($ex.preferences | is-empty))
-            (not ($ex.summary | str trim | is-empty))
-        ]
-        ($parts | any {|b| $b })
-    }
+    let empties: ParsedPairs = ($parsed | where {|p| empty-payload? ($p.row.assistant | from json) })
+    let pos: PosRows = ($parsed
+        | where {|p| positive-payload? ($p.row.assistant | from json) }
         | enumerate | each {|it| {n: $it.index, row: $it.item.row}})
     let toChat: Closure = {|row|
         {messages: [
@@ -168,8 +179,8 @@ def prepare-data-pass []: nothing -> DataPassSplit {
             {role: assistant, content: $row.assistant}
         ]} | to json -r
     }
-    let holdout: ChatLines = ($pos | where {|p| $p.n mod 10 == 0 } | get row | each $toChat)
-    let train_pos: ChatLines = ($pos | where {|p| $p.n mod 10 != 0 } | get row | each $toChat)
+    let holdout: ChatLines = ($pos | where {|p| holdout-seat $p.n } | get row | each $toChat)
+    let train_pos: ChatLines = ($pos | where {|p| not (holdout-seat $p.n) } | get row | each $toChat)
     let train_empties: ChatLines = (seq 1 $EMPTY_OVERSAMPLE | each {|_| $empties | get row } | flatten | each $toChat)
     let train: ChatLines = ($train_pos ++ $train_empties)
     ($train | str join (char nl)) | save -f $"($WORK)/train.jsonl"

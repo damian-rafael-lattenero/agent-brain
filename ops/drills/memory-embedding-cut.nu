@@ -16,6 +16,33 @@ source ($HERE | path join lib.nu)
 const DEFAULT_BASE = "http://127.0.0.1:8765"
 const BREAKER_POLL_S = 90
 
+type HttpStatus = int
+type MetricValue = float
+type Count = int
+type EmbedFlag = bool
+type DegradedFlag = bool
+type HonestFlag = bool
+
+# A dead provider is honestly reported as 503 + embed.ok=false — never a green lie.
+export def degraded-honestly [status: HttpStatus, embedOk: EmbedFlag]: nothing -> DegradedFlag {
+    ($status == 503) and ($embedOk == false)
+}
+
+# The exposition's number must equal the status answer it is derived from.
+export def projection-honest [metric: MetricValue, status: Count]: nothing -> HonestFlag {
+    $metric == ($status | into float)
+}
+
+# Nothing may be silently deleted: the stored count never goes backwards.
+export def memories-monotonic [before: Count, after: Count]: nothing -> HonestFlag {
+    $after >= $before
+}
+
+# The breaker is the extractor's: it is only owed an opening if work existed.
+export def breaker-enforceable [pendingTurns: Count]: nothing -> HonestFlag {
+    $pendingTurns > 0
+}
+
 def main [
     --base-url: string = $DEFAULT_BASE
     --brew-service: string = "ollama"
@@ -35,8 +62,8 @@ def main [
     let metrics_before = (scrape $metrics_url)
     let memories_metric = (metric-value $metrics_before "brain_memory_memories")
     let pending_metric = (metric-value $metrics_before "brain_memory_pending_turns")
-    require ($memories_metric == ($memory_before.memories | into float)) $"the exposition says ($memories_metric) memories, /memory/status says ($memory_before.memories) — the projection lies"
-    require ($pending_metric == ($memory_before.pendingTurns | into float)) $"the exposition says ($pending_metric) pending, /memory/status says ($memory_before.pendingTurns) — the projection lies"
+    require (projection-honest $memories_metric $memory_before.memories) $"the exposition says ($memories_metric) memories, /memory/status says ($memory_before.memories) — the projection lies"
+    require (projection-honest $pending_metric $memory_before.pendingTurns) $"the exposition says ($pending_metric) pending, /memory/status says ($memory_before.pendingTurns) — the projection lies"
     note $"before: memories=($memory_before.memories) pending=($memory_before.pendingTurns) breaker=($memory_before.breaker)"
     note "honest projection: the /metrics values equal the /memory/status values they are derived from"
 
@@ -57,7 +84,7 @@ def main [
 
     let degraded = (retry-probe 60 {||
         let probe = (http-json $ready_url)
-        ($probe.status == 503) and ($probe.body.checks.embed.ok == false)
+        degraded-honestly $probe.status $probe.body.checks.embed.ok
     })
     require $degraded "/ready never turned 503 with checks.embed.ok=false — the health report is not honest about the dead provider"
     let ready_down = (http-json $ready_url)
@@ -73,7 +100,7 @@ def main [
 
     # The breaker is the extractor's, so it can only open if there was work.
     let opened = (retry-probe $BREAKER_POLL_S {|| (http-json $status_url).body.breaker != "Closed" })
-    if $memory_before.pendingTurns == 0 {
+    if not (breaker-enforceable $memory_before.pendingTurns) {
         note "breaker: pendingTurns was 0, so the extractor never ran — the breaker staying Closed is the honest absence, not a pass"
     } else {
         require $opened $"the breaker stayed Closed with ($memory_before.pendingTurns) pending turns — a failing extractor must trip it"
@@ -89,7 +116,7 @@ def main [
     let healed = (retry-probe $budget_seconds {|| (http-json $ready_url).status == 200 })
     require $healed $"/ready did not return to 200 within ($budget_seconds)s after the provider came back"
     let memory_after = (http-json $status_url).body
-    require ($memory_after.memories >= $memory_before.memories) $"memories went DOWN from ($memory_before.memories) to ($memory_after.memories) — nothing may be silently deleted"
+    require (memories-monotonic $memory_before.memories $memory_after.memories) $"memories went DOWN from ($memory_before.memories) to ($memory_after.memories) — nothing may be silently deleted"
     note $"recovery observed: /ready 200, breaker=($memory_after.breaker), memories=($memory_after.memories)"
     note "PASS: the embedding cut was honest on health, on the exposition and on the stored truth"
 }

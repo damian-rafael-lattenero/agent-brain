@@ -38,6 +38,8 @@ export type DetailRule = record<when: closure, render: closure>
 export type DetailRules = list<DetailRule>
 export type ResultRow = record<layer: string, check: string, status: string, detail: string, hint: string>
 export type ResultRows = table<layer: string, check: string, status: string, detail: string, hint: string>
+export type Count = int
+export type Clock = datetime
 
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
@@ -47,6 +49,41 @@ const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
 def cli [args: CliArgs]: nothing -> ShellRun {
     let key: ApiKey = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { "" })
     with-env {OPENCODE_API_KEY: $key, GLM_API_KEY: $key} { run-external $BIN ...$args | complete }
+}
+
+# The launchd layers absent from the loaded agents (compared by exact label).
+export def missing-labels [rows: AgentRows, need: NeedLabels]: nothing -> MissingLabels {
+    $need | where {|n| ($rows | where label == $n | length) == 0 }
+}
+
+# The agent-brain containers that are NOT healthy: the brain's own family only.
+# The marker is the exact "(healthy)": a bare `!~ 'healthy'` also swallowed
+# "(unhealthy)" and reported a sick container as healthy (found by its unit
+# test, 6/12 — the same trap the ollama chat probe was born from).
+export def unhealthy-containers [rows: ContainerRows]: nothing -> ContainerRows {
+    $rows | where name =~ '^agent-brain' | where status !~ '\(healthy\)'
+}
+
+# The chat probe is healthy only when it answered inside the latency budget.
+export def chat-ok [probe: ChatProbe, took: Took]: nothing -> ChatOkFlag {
+    ($probe.ok and ($took < 15sec))
+}
+
+# The chat detail: DOWN, then SLOW, then the model count — precedence in order.
+export def chat-detail [probe: ChatProbe, took: Took, models: Count]: nothing -> DetailText {
+    let healthy: ChatOkFlag = (chat-ok $probe $took)
+    if not $probe.ok { return $"chat DOWN: ($probe.answer | str substring 0..60)" }
+    if not $healthy { return $"chat SLOW: ($took) — degraded runner or queue \(15/11: qwen starvation\)" }
+    $"($models) models, chat ($took)"
+}
+
+# The index-freshness verdict, with the clock injected by the caller.
+export def index-verdict [date: DateText, now: Clock]: nothing -> CheckVerdict {
+    if ($date | is-empty) {
+        return {ok: false, detail: "no documents", hint: "run agent-brain index (corpus.txt)"}
+    }
+    let age: Age = ($now - ($date | into datetime))
+    {ok: ($age < 7day), detail: $"last update ($date)", hint: "run agent-brain index (corpus.txt)"}
 }
 
 # each check answers the uniform {ok, detail, hint} payload; the check
@@ -65,7 +102,7 @@ export def checks []: nothing -> LayerChecks {
                 }
                 let rows: AgentRows = ($l.stdout | lines | where {|row| $row =~ 'com\.zcode' } | parse "{pid}\t{exit}\t{label}")
                 let need: NeedLabels = ["com.zcode.colima", "com.zcode.stack-up", "com.zcode.agent-brain", "com.zcode.brain-mcp"]
-                let missing: MissingLabels = ($need | where {|n| ($rows | where label == $n | length) == 0 })
+                let missing: MissingLabels = (missing-labels $rows $need)
                 {ok: ($missing | is-empty), detail: (if ($missing | is-empty) { "4/4 agents" } else { $"missing: ($missing | str join ', ')" }), hint: "bootstrap with launchctl bootstrap gui/501 <plist>"}
             }
         }
@@ -87,7 +124,7 @@ export def checks []: nothing -> LayerChecks {
                 if $ps.exit_code != 0 {
                     return {ok: false, detail: "docker not answering", hint: "colima is down"}
                 }
-                let bad: ContainerRows = ($ps.stdout | lines | parse "{name}\t{status}" | where name =~ '^agent-brain' | where status !~ 'healthy')
+                let bad: ContainerRows = (unhealthy-containers ($ps.stdout | lines | parse "{name}\t{status}"))
                 {ok: ($bad | is-empty), detail: (if ($bad | is-empty) { "4/4 healthy" } else { $"bad: ($bad | get name | str join ', ')" }), hint: "docker compose -f ~/Projects/agent-brain/docker-compose.yml up -d --wait"}
             }
         }
@@ -118,16 +155,8 @@ export def checks []: nothing -> LayerChecks {
                 let took: Took = ((date now) - $t0)
                 # 15 s for an 8-token answer on a loaded box is already generous:
                 # healthy = sub-second, the 15/11 degradation measured 25-60 s.
-                let chat_ok: ChatOkFlag = ($probe.ok and ($took < 15sec))
-                # the detail classifier as a predicate table — precedence in
-                # row order, catch-all last (the mode-table law).
-                let detailRows: DetailRules = [
-                    {when: {|p: ChatProbe| not $p.ok}, render: {|p: ChatProbe| $"chat DOWN: ($p.answer | str substring 0..60)"}}
-                    {when: {|p: ChatProbe| not $chat_ok}, render: {|p: ChatProbe| $"chat SLOW: ($took) — degraded runner or queue (15/11: qwen starvation)"}}
-                    {when: {|p: ChatProbe| true}, render: {|p: ChatProbe| $"($t.models | length) models, chat ($took)"}}
-                ]
-                let hit: DetailRule = ($detailRows | where {|r| do $r.when $probe } | first)
-                let detail: DetailText = (do $hit.render $probe)
+                let chat_ok: ChatOkFlag = (chat-ok $probe $took)
+                let detail: DetailText = (chat-detail $probe $took ($t.models | length))
                 {ok: $chat_ok, detail: $detail, hint: "brew services restart ollama; if it persists: RAM pressure (idle daemons) — see ~/Library/Logs/agent-brain.log"}
             }
         }
@@ -161,11 +190,7 @@ export def checks []: nothing -> LayerChecks {
                     return {ok: false, detail: "psql did not answer", hint: "containers/pg layer"}
                 }
                 let d: DateText = ($q.stdout | lines | where {|l| ($l | str trim) != ""} | first | str trim)
-                if ($d | is-empty) {
-                    return {ok: false, detail: "no documents", hint: "run agent-brain index (corpus.txt)"}
-                }
-                let age: Age = ((date now) - ($d | into datetime))
-                {ok: ($age < 7day), detail: $"last update ($d)", hint: "run agent-brain index (corpus.txt)"}
+                index-verdict $d (date now)
             }
         }
     ]
