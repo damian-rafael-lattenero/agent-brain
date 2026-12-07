@@ -13,11 +13,31 @@
 use /Users/lattenero/Scripts/lib/deploy.nu [announce announce-loud]
 use /Users/lattenero/Scripts/lib/docker-event.nu await-healthy
 
-type ShellRun = record<exit_code: int, stdout: string, stderr: string>
-type TranslateReport = record<translated: int, batches: int, failedItems: int, backupTable: string>
+export type BinPath = string
+export type ContainerName = string
+export type TextLine = string
+export type SummaryLine = string
+export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+export type TranslateReport = record<translated: int, batches: int, failedItems: int, backupTable: string>
 
-const BIN: string = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
-const PG_CONTAINER: string = "agent-brain-pg"
+const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
+const PG_CONTAINER: ContainerName = "agent-brain-pg"
+
+# The one Telegram line on success: counts, batches, failures, backup table.
+# The failure count is CONCATENATED, not interpolated: `(failed items: …)`
+# inside an interpolated string parses as an external call to `failed` and
+# killed the announce at runtime (found by the unit test, 6/12).
+export def summary-line [report: TranslateReport]: nothing -> SummaryLine {
+    let head: TextLine = $"🌐 memory-translate: ($report.translated) memories translated in ($report.batches) batches"
+    let failures: TextLine = "(failed items: " + ($report.failedItems | into string) + ")"
+    let backup: TextLine = $" — backup in ($report.backupTable)"
+    $head + " " + $failures + $backup
+}
+
+# The one Telegram line on failure: bounded so a long stderr still fits the message.
+export def failure-line [stderrText: TextLine]: nothing -> SummaryLine {
+    $"🌐 <b>memory-translate FAILED</b> — ($stderrText | str substring 0..200)"
+}
 
 def main []: nothing -> nothing {
     print $"== memory-translate (date now | format date '%Y-%m-%d %H:%M') =="
@@ -33,9 +53,9 @@ def main []: nothing -> nothing {
     print $"translate-legacy: exit ($run.exit_code)"
     if $run.exit_code != 0 {
         print ($run.stderr | str substring 0..400)
-        announce-loud $"🌐 <b>memory-translate FAILED</b> — ($run.stderr | str substring 0..200)"
+        announce-loud (failure-line $run.stderr)
         exit 1
     }
     let report: TranslateReport = ($run.stdout | from json)
-    announce $"🌐 memory-translate: ($report.translated) memories translated in ($report.batches) batches (failed items: ($report.failedItems)) — backup in ($report.backupTable)"
+    announce (summary-line $report)
 }

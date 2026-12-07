@@ -13,10 +13,19 @@
 export type PgHost = string
 export type PgPort = int
 export type LabelText = string
+export type Labels = list<LabelText>
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
 
 const PG_HOST: PgHost = "127.0.0.1"
 const PG_PORT: PgPort = 5433
+
+# The one-shots that fired too early at login: the boot chain's contract.
+export const ONE_SHOTS: Labels = [
+    "com.zcode.agent-brain-index"
+    "com.zcode.bot-recorder"
+    "com.zcode.bot-comparator"
+    "com.zcode.bot-healer"
+]
 
 def kick [label: LabelText]: nothing -> nothing {
     let r: ShellRun = (^/bin/launchctl kickstart $"gui/501/($label)" | complete)
@@ -30,8 +39,5 @@ def main []: nothing -> nothing {
         exit 75
     }
     print "stack-up: pg ready; firing the one-shots"
-    kick "com.zcode.agent-brain-index"
-    kick "com.zcode.bot-recorder"
-    kick "com.zcode.bot-comparator"
-    kick "com.zcode.bot-healer"
+    $ONE_SHOTS | each {|label| kick $label } | ignore
 }
