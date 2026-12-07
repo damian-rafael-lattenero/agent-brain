@@ -45,7 +45,9 @@ import dev.lattenero.brain.memory.MemorySaveRequest
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemorySearchResponse
 import dev.lattenero.brain.memory.MemoryService
+import dev.lattenero.brain.memory.MemoryStore
 import dev.lattenero.brain.memory.MemoryStatus
+import dev.lattenero.brain.memory.checkMemoryLimit
 import dev.lattenero.brain.memory.QuarantineRow
 import dev.lattenero.brain.memory.WorkerReport
 import dev.lattenero.brain.memory.LegacyTranslation
@@ -683,62 +685,83 @@ private fun writeArtifact(dir: java.nio.file.Path, name: String, markdown: Strin
 
 private fun stamp(startedAt: String): String = startedAt.replace(":", "").replace("+", "_")
 
+/**
+ * A model-free read needs the store, not the model graph. The old path built
+ * the whole Brain (embedder + chat clients) before the query, so `memory
+ * recent` failed with "embed: opencode API key is not set" whenever the caller
+ * (the SessionStart hook) had no key in its environment. `eval latest` already
+ * reads the database this way; these commands join it.
+ */
+private fun <T> withMemoryStore(config: Config, block: suspend (MemoryStore) -> T): T =
+    Database(config).use { db -> runBlocking { block(MemoryStore(db)) } }
+
+/** `memory recent`: store-only, serialized exactly as the service path. */
+internal fun memoryRecent(config: Config, rest: List<String>): Int {
+    val limit = rest.optionValue("--k")?.toIntOrNull() ?: MemoryService.DEFAULT_K
+    checkMemoryLimit(limit)
+    val kind = rest.optionValue("--kind")?.let(MemoryKind::parse)
+    val rows = withMemoryStore(config) { store -> store.recent(limit, kind?.wire) }
+    printJson(responseJson.encodeToJsonElement(ListSerializer(Memory.serializer()), rows))
+    return EXIT_OK
+}
+
+/** `memory quarantine`: the same store-only read. */
+internal fun memoryQuarantine(config: Config, rest: List<String>): Int {
+    val limit = rest.optionValue("--k")?.toIntOrNull() ?: MemoryService.DEFAULT_K
+    val rows = withMemoryStore(config) { store -> store.quarantined(limit.coerceIn(1, MemoryService.MAX_K)) }
+    printJson(responseJson.encodeToJsonElement(ListSerializer(QuarantineRow.serializer()), rows))
+    return EXIT_OK
+}
+
 private fun memory(args: List<String>): Int {
     val sub = args.firstOrNull() ?: return usage()
     val rest = args.drop(1)
     val config = Config.load()
-    return withBrain(config) { brain ->
-        when (sub) {
-            "search" -> {
-                val k = rest.optionValue("--k")?.toIntOrNull() ?: MemorySearchRequest(query = "").k
-                val text = rest.withoutOption("--k").joinToString(" ")
-                if (text.isBlank()) {
-                    usage()
-                } else {
-                    val response = brain.memory.search(MemorySearchRequest(text, k))
-                    printJson(responseJson.encodeToJsonElement(MemorySearchResponse.serializer(), response))
+    return when (sub) {
+        "recent" -> memoryRecent(config, rest)
+        "quarantine" -> memoryQuarantine(config, rest)
+        else -> withBrain(config) { brain ->
+            when (sub) {
+                "search" -> {
+                    val k = rest.optionValue("--k")?.toIntOrNull() ?: MemorySearchRequest(query = "").k
+                    val text = rest.withoutOption("--k").joinToString(" ")
+                    if (text.isBlank()) {
+                        usage()
+                    } else {
+                        val response = brain.memory.search(MemorySearchRequest(text, k))
+                        printJson(responseJson.encodeToJsonElement(MemorySearchResponse.serializer(), response))
+                        EXIT_OK
+                    }
+                }
+                "save" -> {
+                    val wire = rest.firstOrNull()
+                    if (wire == null) {
+                        usage()
+                    } else {
+                        val kind = MemoryKind.parse(wire)
+                        val saved = brain.memory.save(MemorySaveRequest(kind, rest.drop(1).joinToString(" ")))
+                        printJson(responseJson.encodeToJsonElement(Memory.serializer(), saved))
+                        EXIT_OK
+                    }
+                }
+                "quarantine-stats" -> memoryQuarantineStats(brain)
+                "dedup" -> memoryDedup(brain, dryRun = "--dry-run" in rest)
+                "status" -> {
+                    printJson(responseJson.encodeToJsonElement(MemoryStatus.serializer(), brain.memory.status()))
                     EXIT_OK
                 }
-            }
-            "recent" -> {
-                val k = rest.optionValue("--k")?.toIntOrNull() ?: MemorySearchRequest(query = "").k
-                val list = brain.memory.recent(k, rest.optionValue("--kind")?.let(MemoryKind::parse))
-                printJson(responseJson.encodeToJsonElement(ListSerializer(Memory.serializer()), list))
-                EXIT_OK
-            }
-            "save" -> {
-                val wire = rest.firstOrNull()
-                if (wire == null) {
-                    usage()
-                } else {
-                    val kind = MemoryKind.parse(wire)
-                    val saved = brain.memory.save(MemorySaveRequest(kind, rest.drop(1).joinToString(" ")))
-                    printJson(responseJson.encodeToJsonElement(Memory.serializer(), saved))
+                "run" -> {
+                    brain.migrator.apply()
+                    if ("--once" in rest) {
+                        val report = brain.memoryWorker.processOnce()
+                        printJson(responseJson.encodeToJsonElement(WorkerReport.serializer(), report))
+                    } else {
+                        brain.memoryWorker.run(config.memoryPollMs.milliseconds)
+                    }
                     EXIT_OK
                 }
+                else -> usage()
             }
-            "quarantine" -> {
-                val rows = brain.memory.quarantined(MemorySearchRequest(query = "").k)
-                printJson(responseJson.encodeToJsonElement(ListSerializer(QuarantineRow.serializer()), rows))
-                EXIT_OK
-            }
-            "quarantine-stats" -> memoryQuarantineStats(brain)
-            "dedup" -> memoryDedup(brain, dryRun = "--dry-run" in rest)
-            "status" -> {
-                printJson(responseJson.encodeToJsonElement(MemoryStatus.serializer(), brain.memory.status()))
-                EXIT_OK
-            }
-            "run" -> {
-                brain.migrator.apply()
-                if ("--once" in rest) {
-                    val report = brain.memoryWorker.processOnce()
-                    printJson(responseJson.encodeToJsonElement(WorkerReport.serializer(), report))
-                } else {
-                    brain.memoryWorker.run(config.memoryPollMs.milliseconds)
-                }
-                EXIT_OK
-            }
-            else -> usage()
         }
     }
 }

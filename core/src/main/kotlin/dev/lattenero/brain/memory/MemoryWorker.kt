@@ -523,6 +523,13 @@ data class MemorySearchResponse(
 
 class MemoryRequestException(message: String) : IllegalArgumentException(message)
 
+/** One bound and one message for every memory-list read (service, CLI, HTTP). */
+internal fun checkMemoryLimit(limit: Int) {
+    if (limit !in 1..MemoryService.MAX_K) {
+        throw MemoryRequestException("limit must be between 1 and ${MemoryService.MAX_K}")
+    }
+}
+
 // The constructor is the dependency surface: store, embedder, extractor,
 // lifecycle knob, graph, edge builder and the verdict pass. A bundle object
 // would hide the wiring the composition root owns.
@@ -604,7 +611,7 @@ class MemoryService(
     }
 
     suspend fun recent(limit: Int, kind: MemoryKind?): List<Memory> {
-        if (limit !in 1..MAX_K) throw MemoryRequestException("limit must be between 1 and $MAX_K")
+        checkMemoryLimit(limit)
         return store.recent(limit, kind?.wire)
     }
 
