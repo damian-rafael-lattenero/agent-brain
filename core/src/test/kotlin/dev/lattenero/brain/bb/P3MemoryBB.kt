@@ -101,8 +101,17 @@ class P3MemoryBB {
             StandardOpenOption.CREATE, StandardOpenOption.APPEND,
         )
 
-        val status = await().alias("turn processed by the memory worker").atMost(Duration.ofSeconds(240)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
-            .until({ json.decodeFromString<MemoryStatus>(get("/memory/status").body()) }, { it.processedTurns >= 1 })
+        // Quiescence is the event the CLI/HTTP parity check needs: the cycle
+        // marks the turn processed BEFORE the reconciler's verdict pass, and
+        // a MergeIntoOld verdict deletes the provisional row — a snapshot on
+        // processedTurns alone can read N while the CLI reads N-1 (measured:
+        // PR run 47730476102, expected 4, was 3). Once every live row is
+        // judged and no turn is pending, no new row can appear: this is the
+        // only turn the test writes.
+        val status = await().alias("turn processed and memories settled by the memory worker").atMost(Duration.ofSeconds(240)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+            .until({ json.decodeFromString<MemoryStatus>(get("/memory/status").body()) }, { it ->
+                it.processedTurns >= 1 && it.pendingTurns == 0L && it.reconciliationsPending == 0L
+            })
         assertThat(status.quarantined).withFailMessage("the real model's output was quarantined: %s", get("/memory/quarantine").body()).isZero
         assertThat(status.memories).isGreaterThanOrEqualTo(1)
         assertThat(status.chatModel).isEqualTo(chatModel)
