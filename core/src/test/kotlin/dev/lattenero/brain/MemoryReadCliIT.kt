@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
@@ -75,8 +75,7 @@ class MemoryReadCliIT {
     @Test
     fun `recent keeps the shared limit law`() {
         val config = seeded("memread_bad", "a row")
-        assertThatThrownBy { memoryRecent(config, listOf("--k", "0")) }
-            .isInstanceOf(MemoryRequestException::class.java)
-            .hasMessage("limit must be between 1 and ${MemoryService.MAX_K}")
+        val thrown = assertThrows<MemoryRequestException> { memoryRecent(config, listOf("--k", "0")) }
+        assertThat(thrown.message).isEqualTo("limit must be between 1 and ${MemoryService.MAX_K}")
     }
 }
