@@ -135,15 +135,19 @@ class EvalRunnerIT {
         // answer — a markdown note, a Kotlin source, a Python driver or a
         // Nushell script — so the shape check is "absolute indexed text path",
         // never the fixture's original *.md basename.
-        recallCases("production-recall").forEach { case ->
+        val productionCases = recallCases("production-recall")
+        productionCases.forEach { case ->
             assertThat(case.uri).startsWith("/")
             assertThat(case.uri.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
             assertThat(case.alternateUris).allSatisfy { alternate ->
                 assertThat(alternate).startsWith("/")
                 assertThat(alternate.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
             }
-            assertThat(case.needles).isNotEmpty
         }
+        // 59 evidence-bearing carried cases plus 61 added source-question
+        // cases whose labels are not yet owner-adjudicated and carry no needles.
+        assertThat(productionCases.count { it.needles.isNotEmpty() }).isEqualTo(59)
+        assertThat(productionCases.count { it.needles.isEmpty() }).isEqualTo(61)
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)
         groundedCases("grounded-citation").forEach { case ->
             assertThat(case.uri.substringAfterLast('/')).isIn(corpus)

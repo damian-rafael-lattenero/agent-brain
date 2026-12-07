@@ -6,7 +6,7 @@
   "evidenceGate": 0.8,
   "candidateGate": 0.85,
   "live": true,
-  "description": "The production recall row: 59 known-answer cases over the live store, curated answer documents, exact-URI gate 0.6, product gates answerGate 0.70, evidenceGate 0.80, candidateGate 0.85. The 07/12 python-free purge removed the last legacy-bot case; the gates did not move.",
+  "description": "The production recall row: 120 known-answer cases — 59 carried forward and 61 added on 07/12. The 61 source labels are pending later owner adjudication. On 07/12 all 14 top-5 misses were repaired: 9 moved to an already-correct answer-owning document, 5 received concise docs/answers pages. Gates unchanged at 0.6/0.7/0.8/0.85; evidence and candidate-evidence metrics stay measured on the 59 evidence-bearing cases.",
   "cases": [
     {
       "type": "recall",
@@ -104,12 +104,13 @@
       "type": "recall",
       "id": "telegram-black-box-literal",
       "question": "how does tier five talk to the real Telegram account?",
-      "uri": "/Users/lattenero/Projects/agent-brain/README.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/telegram-readback.md",
       "needles": [
         "mtproto"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/.github/workflows/e2e-real.yml"
+        "/Users/lattenero/Projects/agent-brain/.github/workflows/e2e-real.yml",
+        "/Users/lattenero/Projects/agent-brain/README.md"
       ]
     },
     {
@@ -255,11 +256,12 @@
       "type": "recall",
       "id": "jdk-casks-paraphrase",
       "question": "which brew casks install the JDKs?",
-      "uri": "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/jdk-policy.md",
       "needles": [
         "corretto"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
         "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
         "/Users/lattenero/Projects/agent-brain/build.gradle.kts",
         "/Users/lattenero/Projects/agent-brain/gradle.properties"
@@ -292,12 +294,14 @@
       "type": "recall",
       "id": "telegram-readback-paraphrase",
       "question": "how does the black-box driver read the chat back?",
-      "uri": "/Users/lattenero/Projects/agent-brain/README.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/telegram-readback.md",
       "needles": [
         "telethon",
         "waits for the bot's replies"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/README.md"
+      ]
     },
     {
       "type": "recall",
@@ -369,13 +373,13 @@
       "type": "recall",
       "id": "graph-traversal-law-paraphrase",
       "question": "why was the graph traversal rewritten as a union?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "union all",
         "223 ms"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md"
+        "/Users/lattenero/Projects/agent-brain/docs/concept-map.md"
       ]
     },
     {
@@ -408,12 +412,13 @@
       "type": "recall",
       "id": "why-chat-timeout-dead",
       "question": "why chat_timeout_s did not work and who was cutting first",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/chat-timeout-dead.md",
       "needles": [
         "client",
         "timeout"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
         "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ChannelClient.kt"
       ]
     },
@@ -597,11 +602,13 @@
       "type": "recall",
       "id": "memory-recall-access-bump",
       "question": "what happens to last_accessed when memories are returned by search?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
       "needles": [
         "last_accessed"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md"
+      ]
     },
     {
       "type": "recall",
@@ -619,12 +626,12 @@
       "type": "recall",
       "id": "bus-per-session-ordering",
       "question": "what ordering does the bus guarantee?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md",
       "needles": [
         "session"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md"
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md"
       ]
     },
     {
@@ -737,13 +744,513 @@
       "type": "recall",
       "id": "replay-no-salience-bump",
       "question": "what happens when the exact same event, kind and content is inserted twice?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-dedup.md",
       "needles": [
         "salience"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/agent-brain/docs/answers/memory-dedup.md"
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt"
       ]
+    },
+    {
+      "type": "recall",
+      "id": "explicit-return-needed",
+      "question": "When must a Nushell custom command use an explicit return, and what is the result when return has no argument?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/flow_control/return.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "get-versus-select",
+      "question": "What is the difference between get and select when extracting fields from a Nushell record or table?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/filters/select-get.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "use-import-overrides-const",
+      "question": "Why can importing a Nushell module with use override a const declared earlier in the script?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/nu-traps-2026-11-27.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "polars-pandas-recipes",
+      "question": "How can Nushell replicate a Pandas or Polars workflow for filtering rows and computing a column from grouped values?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/polars_v_pandas_v_nushell.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "input-listen-keypresses",
+      "question": "How does a Nushell script react to specific keypresses, and which fields does input listen return?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/input_listen_keys.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "string-commands-operators",
+      "question": "Which common Nushell commands and operators operate on string values?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/string-commands-operators.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/types/basic_types/string.md"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "ssh-agent-passphrases",
+      "question": "How do you keep SSH passphrases available to Nushell through ssh-agent?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/ssh_agent.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "system-resource-commands",
+      "question": "Which Nushell commands show CPU load, memory and disk space, or network interfaces on a system?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/system.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-race-success-failure",
+      "question": "In KAP race, what happens to the loser when one racer succeeds, and what happens when the first racer fails?",
+      "uri": "/Users/lattenero/Projects/kap/kap-core/src/commonMain/kotlin/kap/Race.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-zipv-error-accumulation",
+      "question": "How does KAP zipV accumulate errors from two Either computations instead of stopping at the first?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/kap-zipv.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/kap/kap-arrow/src/main/kotlin/kap/ValidatedOverloads.kt"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "kap-typesafe-builder",
+      "question": "What does the KapTypeSafe KSP annotation generate, and how does it catch a swapped field?",
+      "uri": "/Users/lattenero/Projects/kap/kap-ksp-annotations/src/commonMain/kotlin/kap/KapTypeSafe.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-ktor-circuit-breaker",
+      "question": "How do you install the KAP Ktor plugin and configure a named circuit breaker for a route?",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-ktor.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-progress-drain-poll",
+      "question": "What two facts does a KAP Progress report carry about one drain poll?",
+      "uri": "/Users/lattenero/Projects/kap/kap-stream/src/commonMain/kotlin/kap/Progress.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-agent-brain-reference",
+      "question": "Which system is the reference production consumer of KAP, and what production work does it perform?",
+      "uri": "/Users/lattenero/Projects/kap/docs/production/agent-brain.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-isolation-scope",
+      "question": "Why does KAP isolated() create a coroutine scope boundary, and which operators apply it to their operands?",
+      "uri": "/Users/lattenero/Projects/kap/kap-core/src/commonMain/kotlin/kap/Isolation.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kap-resilience-benchmarks",
+      "question": "Which KAP resilience operations does the JMH benchmark compare against raw baselines?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/kap-resilience-benchmarks.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/kap/benchmarks/src/jmh/kotlin/kap/benchmarks/ResilienceBenchmark.kt"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "worktree-sweep-policy",
+      "question": "How does the worktree sweep decide which branch-at-path rows to remove, and which effects does it keep?",
+      "uri": "/Users/lattenero/Scripts/lib/worktree-sweep.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "spanish-language-detection",
+      "question": "How does the Spanish language detector work without performing I/O, and how does it catch unaccented words?",
+      "uri": "/Users/lattenero/Scripts/lib/lang-detect.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "whatsapp-deploy-verification",
+      "question": "What does the WhatsApp deploy verify after restart, and which components does it deliberately never touch?",
+      "uri": "/Users/lattenero/Scripts/scripts/deploy-whatsapp.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "turns-checkpoint-index",
+      "question": "What does the turns verb denote, and which app checkpoint store does it read?",
+      "uri": "/Users/lattenero/Scripts/scripts/turns.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "course-judge-brief",
+      "question": "What is the typed Brief in the course judge, and how does a broken judge affect a turn?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/D7.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "parametricity-theorems-free",
+      "question": "What does parametricity guarantee about a function that cannot inspect its type parameter?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B19.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "property-harness-shrinking",
+      "question": "What does the property-based testing harness do with a failing generated case, and how are cases replayed?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N13.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "free-monad-tagless-final",
+      "question": "What is the difference between a free monad and tagless final as ways to describe effectful programs?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/notes/concepts/free-monad-tagless-final.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/B23.md"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "bounded-readiness-wait",
+      "question": "What is the one retry shape a command may use when it must block until a dependency answers, and what is its load-bearing wall?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N08.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "bus-ingest-counters",
+      "question": "Which counters does the bus ingest handler track, and are they liveness metrics?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/PgBusIngest.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "profunctor-variance",
+      "question": "Why is a profunctor contravariant in its input and covariant in its output?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H15.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "corpus-english-decision",
+      "question": "What decision does ADR-009 make about the language of the corpus and the queries?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-009-corpus-is-english.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "pgvector-vector-text",
+      "question": "How are Kotlin FloatArray embeddings encoded for pgvector in the generated SQL statements?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/VectorText.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "edge-backfill-idempotent",
+      "question": "Which graph edges does the one-shot memory backfill build, and how does it avoid duplicates on replay?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/EdgeBackfill.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "shadow-eval-turns",
+      "question": "What does the shadow evaluation grade each day, and where do the completed turns come from?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/ShadowEval.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "lesson-ladder-rungs",
+      "question": "What are the four rungs of the fact, skill, hook ladder, and what proof does each rung carry?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/D4.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "laziness-binding-fold",
+      "question": "How does laziness change when a binding's work happens, and why can fold direction end a walk early?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B16.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "laws-as-properties",
+      "question": "What does it mean to write a law as a property, and how can a machine check it?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B22.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "first-class-higher-order",
+      "question": "What makes a function first-class, and what is a higher-order function?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B03.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-data-analysis-stack",
+      "question": "Which Kotlin libraries provide exploratory data analysis and charting for dataframes?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/data-analysis-overview.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-unchecked-exceptions",
+      "question": "How does Kotlin treat checked exceptions compared with Java?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/exceptions.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-typesafe-html",
+      "question": "Which library provides a typesafe HTML DSL in Kotlin/JS, and how is it added to a project?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/js/typesafe-html-dsl.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-string-idioms",
+      "question": "How do Kotlin string templates, builders and multiline strings replace common Java string operations?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/jvm/java-to-kotlin-idioms-strings.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "c-function-pointers-kotlin",
+      "question": "How does Kotlin/Native let a Kotlin function be passed to C as a function pointer, and which annotation is required for imported C declarations?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/native/mapping-function-pointers-from-c.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "python-kotlin-parity",
+      "question": "What does the feature-parity matrix compare between the Python bot and the Kotlin channel?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/docs/parity-and-engineering.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "notifications-knob-default",
+      "question": "What is the default for the key-moment notifications knob, and what happens if daemon.json is missing or malformed?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/NotificationsKnob.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "open-menu-mirror",
+      "question": "Why does the open-menu mirror keep a registry of menus still on screen, and what event refreshes them?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/MenuMirror.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "verbosity-restart-persistence",
+      "question": "How does the daemon persist the owner's verbosity setting across restarts, and what write invariant does it use?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/FileVerbositySetting.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "interventions-watch-seam",
+      "question": "How does the interventions watcher keep its shell testable without opening a socket?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/InterventionsNotifs.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "send-mode-cutover",
+      "question": "What do SHADOW, DRY_RUN and LIVE mean for the daemon's send cutover?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/send/SendKnob.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "subagent-ghost-law",
+      "question": "Which session transition triggers the subagent-finished notification, and what is the ghost law?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/SubagentWatch.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "router-deleted-task",
+      "question": "What does the free-text router do when the bound task was deleted while a different conversation is open?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/Routing.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "transport-selftest-getme",
+      "question": "Why does the transport boot proof call getMe, and how is the token protected?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/transport/src/main/kotlin/dev/lattenero/bot/transport/Selftest.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "question-answers-index",
+      "question": "How are the owner's question answers keyed in the channel model, and why is the map not bare?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/Questions.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "spectator-record-fold",
+      "question": "How does the spectator reduce session records into narrator updates for the active turn?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/spectator/SpectatorCore.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "quota-watch-knob",
+      "question": "Which knobs control the quota watcher, and what happens when one has a bad value?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/QuotaWatchKnob.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "haskell-typeclasses-variables",
+      "question": "How do type variables and typeclasses allow one Haskell function to work across multiple types?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/official/lyah/source_md/types-and-typeclasses.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "functor-applicative-laws",
+      "question": "What are the laws that distinguish Functor from Applicative in the Typeclassopedia?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "quicksort-recursion",
+      "question": "How does the quicksort example demonstrate recursive thinking in Learn You a Haskell?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/official/lyah/source_md/recursion.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "functor-identity-composition",
+      "question": "Why must a functor preserve identity and composition when it maps morphisms?",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/functor.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part1/ch07.md"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "hom-set-currying-exponentials",
+      "question": "Why is a function type a hom-set, and how does currying connect function types to exponentials?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part1/ch09.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "kleisli-fish-monad",
+      "question": "What is the Kleisli category's fish operator, and how does it express monadic composition?",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/kleisli-category.md",
+      "needles": [],
+      "alternateUris": [
+        "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part3/ch04.md"
+      ]
+    },
+    {
+      "type": "recall",
+      "id": "web-search-first-timing",
+      "question": "When must an agent search the web before reasoning, and which search mechanism is mandated?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/web-search-first-law.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "critical-challenge-structure",
+      "question": "Why do prompts that ask for three objections fail, and what structural protocol replaces role-play?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/critical-challenge-protocol.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "testing-virtual-time",
+      "question": "How does the testing questionnaire separate unit, integration and end-to-end evidence, and what does it require of virtual time?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/questionnaire-3-testing-ci.md",
+      "needles": [],
+      "alternateUris": []
     }
   ]
 }

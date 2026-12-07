@@ -103,8 +103,8 @@ class EvalSuitesTest {
         assertThat(production.answerGate).isEqualTo(0.7)
         assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
-        // Drift guard: 34 cases carry curated alternates after the 05/12 suite expansion.
-        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(34)
+        // Drift guard: 42 cases carry curated alternates after the 07/12 repair pass.
+        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(42)
         val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
@@ -135,8 +135,9 @@ class EvalSuitesTest {
     @Test
     fun `only the measured production shapes change their coverage vocabulary`() {
         val cases = recallCases("production-recall")
-        // 60 - the python-era message-storm paraphrase, removed with its purged document.
-        assertThat(cases).hasSize(59)
+        // 59 carried from the python-free suite plus 61 source-question cases added 07/12.
+        assertThat(cases).hasSize(120)
+        assertThat(cases.drop(59)).hasSize(61)
         val intended = setOf(
             "memory-lifecycle-literal",
             "circuit-breaker-open-paraphrase",
@@ -144,7 +145,9 @@ class EvalSuitesTest {
             "migrator-race-paraphrase",
             "memory-lifecycle-paraphrase",
         )
-        val (changed, unchanged) = cases.partition { it.id in intended }
+        // The vocabulary-drift guard belongs to the carried 59; the added
+        // questions were never part of that measured contract.
+        val (changed, unchanged) = cases.take(59).partition { it.id in intended }
         assertThat(changed.map { it.id }).containsExactlyInAnyOrderElementsOf(intended)
         changed.forEach { case ->
             assertThat(QueryExpansion.coverageText(case.question)).isNotEqualTo(case.question)
