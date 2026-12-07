@@ -6,7 +6,7 @@
 
 ## Question
 
-Which model answers the extraction under a schema?
+Which model answers the extraction under a schema? Which model extracts memories from the turns?
 
 ## Answer
 

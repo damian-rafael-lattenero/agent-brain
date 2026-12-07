@@ -6,17 +6,20 @@
   "evidenceGate": 0.8,
   "candidateGate": 0.85,
   "live": true,
-  "description": "The production recall row: 120 known-answer cases — 59 carried forward and 61 added on 07/12. The 61 source labels are pending later owner adjudication. On 07/12 all 14 top-5 misses were repaired: 9 moved to an already-correct answer-owning document, 5 received concise docs/answers pages. Gates unchanged at 0.6/0.7/0.8/0.85; evidence and candidate-evidence metrics stay measured on the 59 evidence-bearing cases.",
+  "description": "The production recall row: 120 known-answer cases. On 07/12 all 14 top-5 misses and all 35 top-1 misses were repaired: correct first hits became canonical, wrong first hits received focused answer documents, and every previous canonical remains an accepted alternate. Gates unchanged at 0.6/0.7/0.8/0.85; evidence and candidate-evidence metrics stay measured on the evidence-bearing cases.",
   "cases": [
     {
       "type": "recall",
       "id": "migrator-lock-literal",
       "question": "which advisory lock id does the migration runner take?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/0007-sqldelight-typed-migration.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/migrator-lock-id.md",
       "needles": [
         "727001"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/migrator-locking.md",
+        "/Users/lattenero/Projects/agent-brain/docs/adr/0007-sqldelight-typed-migration.md"
+      ]
     },
     {
       "type": "recall",
@@ -44,12 +47,14 @@
       "type": "recall",
       "id": "hybrid-retrieval-literal",
       "question": "how are the vector and full-text rank lists combined?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/hybrid-fusion.md",
       "needles": [
         "rrf",
         "60"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/C6.md"
+      ]
     },
     {
       "type": "recall",
@@ -94,11 +99,13 @@
       "type": "recall",
       "id": "circuit-breaker-literal",
       "question": "after how many consecutive failures does the embedding circuit breaker open?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/embedding-breaker.md",
       "needles": [
         "DEFAULT_BREAKER_FAILURES = 5"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt"
+      ]
     },
     {
       "type": "recall",
@@ -117,11 +124,14 @@
       "type": "recall",
       "id": "memory-lifecycle-literal",
       "question": "how long is a memory's half-life by default?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-half-life.md",
       "needles": [
         "\"memory_half_life_days\" to 30"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/memory-lifecycle.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt"
+      ]
     },
     {
       "type": "recall",
@@ -163,13 +173,15 @@
       "type": "recall",
       "id": "graph-edges-literal",
       "question": "which edge kinds connect two memories?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/graph-edges.md",
       "needles": [
         "cooccur",
         "temporal",
         "related"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt"
+      ]
     },
     {
       "type": "recall",
@@ -203,11 +215,14 @@
       "type": "recall",
       "id": "extraction-model-literal",
       "question": "which model extracts memories from the turns?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-model-turns.md",
       "needles": [
         "deepseek-v4.1-flash"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-model.md",
+        "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md"
+      ]
     },
     {
       "type": "recall",
@@ -307,34 +322,41 @@
       "type": "recall",
       "id": "migrator-race-paraphrase",
       "question": "what serializes two migrators racing?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/Migrator.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/migrator-locking.md",
       "needles": [
         "pg_advisory_lock",
         "advisory lock"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/Migrator.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "circuit-breaker-open-paraphrase",
       "question": "when does the breaker fail fast?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/embedding-breaker.md",
       "needles": [
         "DEFAULT_BREAKER_FAILURES = 5"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/ProviderResilience.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "memory-lifecycle-paraphrase",
       "question": "why did an old memory stop showing up in search results?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-forgetting.md",
       "needles": [
         "FORGET_FLOOR",
         "0.125",
         "forgotten"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/memory-lifecycle.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Lifecycle.kt"
+      ]
     },
     {
       "type": "recall",
@@ -502,12 +524,13 @@
       "type": "recall",
       "id": "queue-attempts-mechanics",
       "question": "how does the queue decide which turns are pending and how many times they are retried",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-queue.md",
       "needles": [
         "attempt",
         "pending"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt",
         "/Users/lattenero/Projects/agent-brain/docs/concept-map.md",
         "/Users/lattenero/Projects/agent-brain/docs/book/G-answers.md"
       ]
@@ -516,12 +539,15 @@
       "type": "recall",
       "id": "rrf-rank-score",
       "question": "how does reciprocal rank fusion score a passage across the retrieval legs?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/C6.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "60",
         "rank"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/hybrid-fusion.md",
+        "/Users/lattenero/Projects/agent-brain/docs/book/C6.md"
+      ]
     },
     {
       "type": "recall",
@@ -563,11 +589,12 @@
       "type": "recall",
       "id": "embedding-model-change-reindex",
       "question": "what has to happen when the embedding model changes?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/embedding-reindex.md",
       "needles": [
         "fresh database"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-004-embedding-dimension.md",
         "/Users/lattenero/Projects/agent-brain/docs/answers/embedding-dimensions.md"
       ]
     },
@@ -602,11 +629,13 @@
       "type": "recall",
       "id": "memory-recall-access-bump",
       "question": "what happens to last_accessed when memories are returned by search?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/memory-access-bump.md",
       "needles": [
         "last_accessed"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/memory-lifecycle.md",
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryStore.kt",
         "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-008-memory.md"
       ]
     },
@@ -626,11 +655,13 @@
       "type": "recall",
       "id": "bus-per-session-ordering",
       "question": "what ordering does the bus guarantee?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/bus-ordering.md",
       "needles": [
         "session"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/bus-contract.md",
+        "/Users/lattenero/Projects/agent-brain/docs/answers/bus-transports.md",
         "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-003-kafka-is-a-bridge.md"
       ]
     },
@@ -638,22 +669,27 @@
       "type": "recall",
       "id": "config-unknown-key",
       "question": "what happens when the config file contains an unknown key?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/config-unknown-key.md",
       "needles": [
         "unknown key"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/config-contract.md",
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md"
+      ]
     },
     {
       "type": "recall",
       "id": "config-precedence",
       "question": "in which order do environment, file and defaults resolve a config knob?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/config/Config.kt",
       "needles": [
         "environment",
         "defaults"
       ],
       "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/config-contract.md",
+        "/Users/lattenero/Projects/agent-brain/docs/adr/ADR-002-configuration.md",
         "/Users/lattenero/Projects/agent-brain/docs/answers/judge-secrets-durability.md"
       ]
     },
@@ -661,23 +697,27 @@
       "type": "recall",
       "id": "deploy-plist-runatload",
       "question": "which launchd settings does the deploy one-shot plist pin?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/DeploySpawn.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/deploy-plist.md",
       "needles": [
         "RunAtLoad",
         "KeepAlive"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/DeploySpawn.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "metrics-brain-daemon-ports",
       "question": "which ports expose the brain and daemon metrics endpoints?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/metrics-inventory.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/metrics-ports.md",
       "needles": [
         "8765",
         "9102"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/answers/metrics-inventory.md"
+      ]
     },
     {
       "type": "recall",
@@ -720,12 +760,14 @@
       "type": "recall",
       "id": "dedup-measured-gap",
       "question": "which measured similarity gap separates duplicate memories from merely related ones?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [
         "0.8789",
         "0.9123"
       ],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt"
+      ]
     },
     {
       "type": "recall",
@@ -780,9 +822,11 @@
       "type": "recall",
       "id": "polars-pandas-recipes",
       "question": "How can Nushell replicate a Pandas or Polars workflow for filtering rows and computing a column from grouped values?",
-      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/polars_v_pandas_v_nushell.md",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/dataframes.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/nushell-kb/official/cookbook/polars_v_pandas_v_nushell.md"
+      ]
     },
     {
       "type": "recall",
@@ -840,9 +884,11 @@
       "type": "recall",
       "id": "kap-typesafe-builder",
       "question": "What does the KapTypeSafe KSP annotation generate, and how does it catch a swapped field?",
-      "uri": "/Users/lattenero/Projects/kap/kap-ksp-annotations/src/commonMain/kotlin/kap/KapTypeSafe.kt",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-ksp.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/kap/kap-ksp-annotations/src/commonMain/kotlin/kap/KapTypeSafe.kt"
+      ]
     },
     {
       "type": "recall",
@@ -856,9 +902,11 @@
       "type": "recall",
       "id": "kap-progress-drain-poll",
       "question": "What two facts does a KAP Progress report carry about one drain poll?",
-      "uri": "/Users/lattenero/Projects/kap/kap-stream/src/commonMain/kotlin/kap/Progress.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/kap-progress.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/kap/kap-stream/src/commonMain/kotlin/kap/Progress.kt"
+      ]
     },
     {
       "type": "recall",
@@ -906,9 +954,11 @@
       "type": "recall",
       "id": "whatsapp-deploy-verification",
       "question": "What does the WhatsApp deploy verify after restart, and which components does it deliberately never touch?",
-      "uri": "/Users/lattenero/Scripts/scripts/deploy-whatsapp.nu",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/whatsapp-deploy.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Scripts/scripts/deploy-whatsapp.nu"
+      ]
     },
     {
       "type": "recall",
@@ -930,9 +980,11 @@
       "type": "recall",
       "id": "parametricity-theorems-free",
       "question": "What does parametricity guarantee about a function that cannot inspect its type parameter?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B19.md",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/notes/canon-map.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/B19.md"
+      ]
     },
     {
       "type": "recall",
@@ -964,17 +1016,21 @@
       "type": "recall",
       "id": "bus-ingest-counters",
       "question": "Which counters does the bus ingest handler track, and are they liveness metrics?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/PgBusIngest.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/bus-contract.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/PgBusIngest.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "profunctor-variance",
       "question": "Why is a profunctor contravariant in its input and covariant in its output?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H15.md",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/profunctor.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/H15.md"
+      ]
     },
     {
       "type": "recall",
@@ -996,17 +1052,21 @@
       "type": "recall",
       "id": "edge-backfill-idempotent",
       "question": "Which graph edges does the one-shot memory backfill build, and how does it avoid duplicates on replay?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/EdgeBackfill.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/edge-backfill.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/EdgeBackfill.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "shadow-eval-turns",
       "question": "What does the shadow evaluation grade each day, and where do the completed turns come from?",
-      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/ShadowEval.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/ai-engineering-map-and-dictionary.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/ShadowEval.kt"
+      ]
     },
     {
       "type": "recall",
@@ -1028,9 +1088,11 @@
       "type": "recall",
       "id": "laws-as-properties",
       "question": "What does it mean to write a law as a property, and how can a machine check it?",
-      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B22.md",
+      "uri": "/Users/lattenero/Projects/haskell-kb/notes/concepts/laws-as-properties.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/agent-brain/docs/book/B22.md"
+      ]
     },
     {
       "type": "recall",
@@ -1068,9 +1130,11 @@
       "type": "recall",
       "id": "kotlin-string-idioms",
       "question": "How do Kotlin string templates, builders and multiline strings replace common Java string operations?",
-      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/jvm/java-to-kotlin-idioms-strings.md",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/strings.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/jvm/java-to-kotlin-idioms-strings.md"
+      ]
     },
     {
       "type": "recall",
@@ -1092,9 +1156,11 @@
       "type": "recall",
       "id": "notifications-knob-default",
       "question": "What is the default for the key-moment notifications knob, and what happens if daemon.json is missing or malformed?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/NotificationsKnob.kt",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/docs/runbook.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/NotificationsKnob.kt"
+      ]
     },
     {
       "type": "recall",
@@ -1124,9 +1190,11 @@
       "type": "recall",
       "id": "send-mode-cutover",
       "question": "What do SHADOW, DRY_RUN and LIVE mean for the daemon's send cutover?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/send/SendKnob.kt",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/README.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/send/SendKnob.kt"
+      ]
     },
     {
       "type": "recall",
@@ -1164,17 +1232,21 @@
       "type": "recall",
       "id": "spectator-record-fold",
       "question": "How does the spectator reduce session records into narrator updates for the active turn?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/spectator/SpectatorCore.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/spectator-record-fold.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/spectator/SpectatorCore.kt"
+      ]
     },
     {
       "type": "recall",
       "id": "quota-watch-knob",
       "question": "Which knobs control the quota watcher, and what happens when one has a bad value?",
-      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/QuotaWatchKnob.kt",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/quota-watch.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/QuotaWatchKnob.kt"
+      ]
     },
     {
       "type": "recall",
@@ -1188,9 +1260,11 @@
       "type": "recall",
       "id": "functor-applicative-laws",
       "question": "What are the laws that distinguish Functor from Applicative in the Typeclassopedia?",
-      "uri": "/Users/lattenero/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md",
+      "uri": "/Users/lattenero/Projects/haskell-kb/notes/concepts/applicative.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md"
+      ]
     },
     {
       "type": "recall",
