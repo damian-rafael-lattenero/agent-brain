@@ -135,7 +135,8 @@ class EvalSuitesTest {
     @Test
     fun `only the measured production shapes change their coverage vocabulary`() {
         val cases = recallCases("production-recall")
-        assertThat(cases).hasSize(60)
+        // 60 - the python-era message-storm paraphrase, removed with its purged document.
+        assertThat(cases).hasSize(59)
         val intended = setOf(
             "memory-lifecycle-literal",
             "circuit-breaker-open-paraphrase",
