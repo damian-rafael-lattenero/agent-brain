@@ -3,9 +3,12 @@
 # The hook moved to the fleet hub on 24/11 (the hub is the single home for
 # machine scripts); this test follows it.
 # Run: nu tests/test_write_guard.nu   (or via the repo test gate)
+# kind: unit
 
 use std/assert
 use /Users/lattenero/Scripts/scripts/hooks/write-guard.nu *
+
+type GuardMessage = string
 
 # --- resolve-path -----------------------------------------------------------
 
@@ -36,16 +39,16 @@ assert equal (decide true true true 1000 1) 'deny_partial'
 
 # --- message ----------------------------------------------------------------
 
-let not_read: string = (message 'deny_not_read' '/x/y.md' 'Edit')
+let not_read: GuardMessage = (message 'deny_not_read' '/x/y.md' 'Edit')
 assert ($not_read | str contains '/x/y.md')
 assert ($not_read | str contains 'Edit')
 assert ($not_read | str contains 'File has not been read yet')
 assert ($not_read | str contains 'resend')
 
-let stale: string = (message 'deny_stale' '/x/y.md' 'Write')
+let stale: GuardMessage = (message 'deny_stale' '/x/y.md' 'Write')
 assert ($stale | str contains 'File has been modified since read')
 
-let partial: string = (message 'deny_partial' '/x/y.md' 'Edit')
+let partial: GuardMessage = (message 'deny_partial' '/x/y.md' 'Edit')
 assert ($partial | str contains 'full Read')
 
 assert equal (message 'allow' '/x/y.md' 'Edit') ''
