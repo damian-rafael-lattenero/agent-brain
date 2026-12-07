@@ -6,7 +6,7 @@
   "evidenceGate": 0.0,
   "candidateGate": 0.0,
   "live": true,
-  "description": "FROZEN 240-question answerable-only blind probe, sampled 2026-12-05 from cached Doc2Query. Every URI is disjoint from holdout-150 and holdout-150-v2, so neither earlier sample nor its misses is reused. No needles or alternates are curated. Diagnose misses before any repair; only proven content gaps may receive a new entry.",
+  "description": "FROZEN 240-question answerable-only blind probe, sampled 2026-12-05 from cached Doc2Query. Every URI is disjoint from holdout-150 and holdout-150-v2, so neither earlier sample nor its misses is reused. No needles or alternates are curated. Diagnose misses before any repair; only proven content gaps may receive a new entry. 2026-12-07: the 3 python-era cases left with the python-free corpus; 237 cases remain.",
   "cases": [
     {
       "type": "recall",
@@ -410,14 +410,6 @@
     },
     {
       "type": "recall",
-      "id": "holdout-240-051",
-      "question": "What is the KAP-first migration order and which phases follow K0?",
-      "uri": "/Users/lattenero/Projects/bot/docs/kap-first-migration.md",
-      "needles": [],
-      "alternateUris": []
-    },
-    {
-      "type": "recall",
       "id": "holdout-240-052",
       "question": "What does `term size` return for columns and rows?",
       "uri": "/Users/lattenero/Projects/nushell-kb/official/book/terminal.md",
@@ -637,14 +629,6 @@
       "id": "holdout-240-079",
       "question": "What version is set for kotlin in the [versions] section of gradle/libs.versions.toml?",
       "uri": "/Users/lattenero/Projects/agent-brain/gradle/libs.versions.toml",
-      "needles": [],
-      "alternateUris": []
-    },
-    {
-      "type": "recall",
-      "id": "holdout-240-080",
-      "question": "What does the F-code convention look like in comments, such as `# F42: <explanation>` or a trailing `(F42)`?",
-      "uri": "/Users/lattenero/Projects/bot/docs/F-CODES.md",
       "needles": [],
       "alternateUris": []
     },
@@ -1221,14 +1205,6 @@
       "id": "holdout-240-152",
       "question": "How do I create a Kotlin console application project in IntelliJ IDEA?",
       "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/jvm/jvm-get-started.md",
-      "needles": [],
-      "alternateUris": []
-    },
-    {
-      "type": "recall",
-      "id": "holdout-240-153",
-      "question": "What does ADR-015 decide about how the turn end is consumed, and what remains as fallback?",
-      "uri": "/Users/lattenero/Projects/bot/docs/adr/ADR-015-event-based-turn-end.md",
       "needles": [],
       "alternateUris": []
     },

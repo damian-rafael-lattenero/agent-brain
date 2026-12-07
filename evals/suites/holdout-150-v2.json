@@ -6,7 +6,7 @@
   "evidenceGate": 0.0,
   "candidateGate": 0.0,
   "live": true,
-  "description": "FROZEN second blind generalization probe, sampled 2026-12-05 from cached Doc2Query questions and disjoint from holdout-150 URIs. No corpus changes followed the v1 miss audit: all 12 v1 misses were ranking problems. No needles or alternates are curated. Do not edit corpus or labels in response to misses.",
+  "description": "FROZEN second blind generalization probe, sampled 2026-12-05 from cached Doc2Query questions and disjoint from holdout-150 URIs. No corpus changes followed the v1 miss audit: all 12 v1 misses were ranking problems. No needles or alternates are curated. Do not edit corpus or labels in response to misses. 2026-12-07: the 1 python-era case left with the python-free corpus; 149 cases remain.",
   "cases": [
     {
       "type": "recall",
@@ -781,14 +781,6 @@
       "id": "holdout-v2-097",
       "question": "Which Lombok annotations does the Kotlin Lombok compiler plugin support, such as @Getter, @Builder, and @Data?",
       "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/compiler-plugins/lombok.md",
-      "needles": [],
-      "alternateUris": []
-    },
-    {
-      "type": "recall",
-      "id": "holdout-v2-098",
-      "question": "What does ADR-013 decide about consuming the tool lifecycle from the event stream?",
-      "uri": "/Users/lattenero/Projects/bot/docs/adr/ADR-013-live-action-stream.md",
       "needles": [],
       "alternateUris": []
     },

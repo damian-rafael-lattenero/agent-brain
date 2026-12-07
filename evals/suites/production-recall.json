@@ -6,7 +6,7 @@
   "evidenceGate": 0.8,
   "candidateGate": 0.85,
   "live": true,
-  "description": "DRAFT ground truth of the production row (the brain-instrument unit): the 41 known-answer questions of recall-core and real-questions, meant to run LIVE (kind recall, nothing seeded — the EvalRunner live branch keeps the production query log real traffic). The 30/11 first live run scored 0/41 because the expected FIXTURE basenames never existed in the production corpus; the 01/12 remap in scripts/gen-production-suite.nu rewrites every case uri to the production document that carries the same knowledge. The 01/12 audit (scripts/audit-production-suite.nu) verifies all 41 targets exist and own every needle; its 11 corrections are encoded as per-case overrides here. The 02/12 audit classified 11 exact-URI misses as valid alternative answers; alternateUris records those documents, while the canonical uri remains the exact gate. The 02/12 Qwen evidence trace added seven more valid alternates already inside the top five. Product gates answerGate 0.70 (multi-URI answer@5) and evidenceGate 0.80 (a supporting hit in the top five) are the primary product metrics; candidateGate 0.85 grades evidence-bearing candidates at depth 50. None of them changes the canonical 0.6 gate, and the CLI requires every declared gate. No test fixture is a target; gates move only as a reviewable diff, never a silent relaxation. The 03/12 py-free corpus purge removed message-storm-literal (its only source was reasoning.py) and re-pointed the two tier-5 driver cases to README.md: 41 cases -> 40 cases, no gate change. The 03/12 questions-on audit added seven evidence-bearing alternates it found inside the top five (bootstrap.nu, the e2e-real workflow, the Grafana dashboard, ProviderResilience.kt, the AI-engineering map, MemoryWorker.kt).",
+  "description": "The production recall row: 59 known-answer cases over the live store, curated answer documents, exact-URI gate 0.6, product gates answerGate 0.70, evidenceGate 0.80, candidateGate 0.85. The 07/12 python-free purge removed the last legacy-bot case; the gates did not move.",
   "cases": [
     {
       "type": "recall",
@@ -278,17 +278,6 @@
     },
     {
       "type": "recall",
-      "id": "message-storm-postmortem-paraphrase",
-      "question": "what did the postmortem of the message storm fix?",
-      "uri": "/Users/lattenero/Projects/bot/docs/F-CODES.md",
-      "needles": [
-        "storm of the unstable list-index key",
-        "regression-pinned"
-      ],
-      "alternateUris": []
-    },
-    {
-      "type": "recall",
       "id": "extraction-schema-paraphrase",
       "question": "which model answers the extraction under a schema?",
       "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/extraction-model.md",
@@ -425,8 +414,7 @@
         "timeout"
       ],
       "alternateUris": [
-        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ChannelClient.kt",
-        "/Users/lattenero/Projects/bot/README.md"
+        "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ChannelClient.kt"
       ]
     },
     {

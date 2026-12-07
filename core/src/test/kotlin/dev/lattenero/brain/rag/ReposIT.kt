@@ -25,7 +25,7 @@ import kotlin.time.Duration.Companion.seconds
 @Tag("integration")
 class ReposIT {
     private val dim = 768
-    private val repos = listOf("kap", "bot")
+    private val repos = listOf("kap", "zcode-bot-kotlin")
 
     @TempDir
     lateinit var projects: Path
@@ -63,8 +63,8 @@ class ReposIT {
         TestEnv.needPostgres()
         write("kap/docs/kafka.md", "# Kafka\nConsumer groups rebalance partitions.")
         write("kap/src/main/kotlin/App.kt", "fun main() = println(\"hello\")")
-        write("bot/README.md", "# Bot\nTelegram bot wiring.")
-        write("bot/docs/ops.md", "# Ops\nRestart the bot.")
+        write("zcode-bot-kotlin/README.md", "# Bot\nTelegram bot wiring.")
+        write("zcode-bot-kotlin/docs/ops.md", "# Ops\nRestart the bot.")
         Database(TestDatabase.config("repos")).use { db ->
             runBlocking {
                 Migrator(db, dim).apply()
@@ -99,7 +99,7 @@ class ReposIT {
         TestEnv.needPostgres()
         write("kap/a.md", "# A\nalpha")
         write("kap/b.md", "# B\nbravo")
-        write("bot/c.md", "# C\ncharlie")
+        write("zcode-bot-kotlin/c.md", "# C\ncharlie")
         Database(TestDatabase.config("repos")).use { db ->
             runBlocking {
                 Migrator(db, dim).apply()
@@ -117,7 +117,7 @@ class ReposIT {
                 val ids = idsByUri(db)
                 assertThat(ids.keys).noneMatch { it.endsWith("kap/b.md") }
                 assertThat(ids.keys).anyMatch { it.endsWith("kap/a.md") }
-                    .anyMatch { it.endsWith("bot/c.md") }
+                    .anyMatch { it.endsWith("zcode-bot-kotlin/c.md") }
                 val stats = store.stats()
                 assertThat(stats.documents).isEqualTo(2)
                 assertThat(stats.bySource.values).containsExactly(1L, 1L)
@@ -129,7 +129,7 @@ class ReposIT {
     fun `a vanished repository root is reported but its indexed documents are not pruned`() {
         TestEnv.needPostgres()
         write("kap/a.md", "# A\nalpha")
-        write("bot/c.md", "# C\ncharlie")
+        write("zcode-bot-kotlin/c.md", "# C\ncharlie")
         Database(TestDatabase.config("repos")).use { db ->
             runBlocking {
                 Migrator(db, dim).apply()

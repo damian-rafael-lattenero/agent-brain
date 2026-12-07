@@ -49,7 +49,7 @@ class IndexReposCliTest {
     fun `the dry run scans and reports per repository without a database`() {
         write("kap/a.md", "12345")
         write("kap/src/App.kt", "fun main() {}")
-        write("bot/b.md", "abc")
+        write("zcode-bot-kotlin/b.md", "abc")
         val (exit, out) = captureStdout { indexRepos(listOf("--dry-run"), Repos(tmp)) }
         assertThat(exit).isEqualTo(EXIT_OK)
         val json = report(out)
@@ -58,19 +58,19 @@ class IndexReposCliTest {
         assertThat(json["bytes"]!!.jsonPrimitive.long).isEqualTo(5L + "fun main() {}".length + 3L)
         assertThat(json["projectsDir"]!!.jsonPrimitive.content).isEqualTo(tmp.toString())
         val repos = json["repos"]!!.jsonArray.map { it.jsonObject }
-        assertThat(repos.map { it["name"]!!.jsonPrimitive.content }).containsExactly("kap", "bot", "zcode-bot-kotlin", "agent-brain")
-        assertThat(repos.first { it["name"]!!.jsonPrimitive.content == "kap" }["documents"]!!.jsonPrimitive.int).isEqualTo(2)
-        assertThat(repos.first { it["name"]!!.jsonPrimitive.content == "bot" }["documents"]!!.jsonPrimitive.int).isEqualTo(1)
+        assertThat(repos.map { it["name"]?.jsonPrimitive?.content }).containsExactly("kap", "zcode-bot-kotlin", "agent-brain")
+        assertThat(repos.first { it["name"]?.jsonPrimitive?.content == "kap" }["documents"]?.jsonPrimitive?.int).isEqualTo(2)
+        assertThat(repos.first { it["name"]?.jsonPrimitive?.content == "zcode-bot-kotlin" }["documents"]?.jsonPrimitive?.int).isEqualTo(1)
     }
 
     @Test
     fun `--repo keeps only the selected repositories`() {
         write("kap/a.md")
-        write("bot/b.md")
-        val (exit, out) = captureStdout { indexRepos(listOf("--dry-run", "--repo", "bot"), Repos(tmp)) }
+        write("zcode-bot-kotlin/b.md")
+        val (exit, out) = captureStdout { indexRepos(listOf("--dry-run", "--repo", "zcode-bot-kotlin"), Repos(tmp)) }
         assertThat(exit).isEqualTo(EXIT_OK)
-        val repos = report(out)["repos"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
-        assertThat(repos).containsExactly("bot")
+        val repos = report(out)["repos"]?.jsonArray.orEmpty().map { it.jsonObject["name"]?.jsonPrimitive?.content }
+        assertThat(repos).containsExactly("zcode-bot-kotlin")
     }
 
     @Test
