@@ -34,9 +34,19 @@ const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/a
 const ARTIFACTS: ArtifactsPath = "/Users/lattenero/Projects/agent-brain/evals/artifacts"
 
 # pure
-def why-line [errText: ErrorText]: nothing -> WhyText {
+export def why-line [errText: ErrorText]: nothing -> WhyText {
     if ($errText | is-empty) { return "no stderr" }
     ($errText | lines | last)
+}
+
+# The one honest line: what the pass scanned, judged and merged, and where the
+# report lives. Pure: the artifact is reduced to its basename, nothing is read.
+export def dream-line [report: DreamReport, mode: ModeText, artifact: ArtifactPath]: nothing -> LineText {
+    (
+        $"😴 dream ($mode): scanned ($report.scanned) · clusters ($report.clusters) · " +
+        $"judged ($report.judged) · invalidated ($report.invalidated) · merged ($report.merged) · " +
+        $"distinct ($report.distinct) · artifact ($artifact | path basename)"
+    )
 }
 
 # Max COOLING memories examined per pass.
@@ -63,11 +73,7 @@ def main [
     # The report is the artifact AND the summary: judged/invalidated/merged per cluster.
     $run.stdout | save -f $artifact
     let report: DreamReport = ($run.stdout | from json)
-    let line: LineText = (
-        $"😴 dream ($mode): scanned ($report.scanned) · clusters ($report.clusters) · " +
-        $"judged ($report.judged) · invalidated ($report.invalidated) · merged ($report.merged) · " +
-        $"distinct ($report.distinct) · artifact ($artifact | path basename)"
-    )
+    let line: LineText = (dream-line $report $mode $artifact)
     announce $line
     print $line
     # The full report rides the artifact; the console gets the one line and the

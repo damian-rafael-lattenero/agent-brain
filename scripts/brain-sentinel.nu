@@ -48,6 +48,7 @@ export type LayerNames = list<LayerName>
 export type LayerVerdict = record<layer: string, check: string, ok: bool, detail: string, hint: string>
 export type LayerVerdicts = list<LayerVerdict>
 export type DownState = record<down: LayerNames>
+export type Transition = record<bad: LayerVerdicts, nowDown: LayerNames, downs: LayerVerdicts, ups: LayerNames>
 export type DetailRule = record<when: closure, render: closure>
 export type DetailRules = list<DetailRule>
 
@@ -90,7 +91,7 @@ def tg-send [text: Message]: nothing -> nothing {
 # The detail-shape classifier as a predicate table (the mode-table law —
 # the branch chain DIES, not relocates): predicate → render closure in the
 # same row, precedence in row order, catch-all last.
-def normalize-detail [d: RawDetail]: nothing -> DetailText {
+export def normalize-detail [d: RawDetail]: nothing -> DetailText {
     let shapes: DetailRules = [
         {when: {|x: RawDetail| ($x | describe) == "string"}, render: {|x: RawDetail| $x}}
         {when: {|x: RawDetail| ($x | describe) == "list<string>"}, render: {|x: RawDetail| $x | str join "; "}}
@@ -98,6 +99,19 @@ def normalize-detail [d: RawDetail]: nothing -> DetailText {
     ]
     let hit: DetailRule = ($shapes | where {|s| do $s.when $d } | first)
     do $hit.render $d
+}
+
+# The alert-fatigue law as data: the rows that are down now, and the CHANGES
+# against the previous pass — a message fires on a transition, never per pass.
+export def transitions [prevDown: LayerNames, rows: LayerVerdicts]: nothing -> Transition {
+    let bad: LayerVerdicts = ($rows | where {|r| not $r.ok})
+    let nowDown: LayerNames = ($bad | get layer)
+    {
+        bad: $bad
+        nowDown: $nowDown
+        downs: ($bad | where {|r| $r.layer not-in $prevDown})
+        ups: ($prevDown | where {|l| $l not-in $nowDown})
+    }
 }
 
 def run-layers []: nothing -> LayerVerdicts {
@@ -142,19 +156,16 @@ def main [--dry-run(-d), --status(-s)]: nothing -> nothing {
         return
     }
     let rows: LayerVerdicts = (run-layers)
-    let bad: LayerVerdicts = ($rows | where {|r| not $r.ok})
     let prev: DownState = (load-state)
-    let nowDown: LayerNames = ($bad | get layer)
-    let newDowns: LayerVerdicts = ($bad | where {|r| $r.layer not-in $prev.down})
-    let newUps: LayerNames = ($prev.down | where {|l| $l not-in $nowDown})
+    let moved: Transition = (transitions $prev.down $rows)
 
     let stamp: Stamp = (date now | format date "%Y-%m-%d %H:%M:%S")
     if not ($dry_run) {
-        send-transitions $newDowns $newUps
-        save-state $nowDown
-        heartbeat-if-green $bad $stamp
+        send-transitions $moved.downs $moved.ups
+        save-state $moved.nowDown
+        heartbeat-if-green $moved.bad $stamp
     }
-    let verdict: VerdictText = (if ($bad | is-empty) { "ALL GREEN" } else { $"($bad | length) down: ($nowDown | str join ', ')" })
+    let verdict: VerdictText = (if ($moved.bad | is-empty) { "ALL GREEN" } else { $"($moved.bad | length) down: ($moved.nowDown | str join ', ')" })
     print $"($stamp) ($verdict)(if $dry_run { ' [dry-run]' } else { '' })"
-    if ($bad | is-empty) { exit 0 } else { exit 1 }
+    if ($moved.bad | is-empty) { exit 0 } else { exit 1 }
 }
