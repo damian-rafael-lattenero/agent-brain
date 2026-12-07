@@ -814,9 +814,11 @@
       "type": "recall",
       "id": "use-import-overrides-const",
       "question": "Why can importing a Nushell module with use override a const declared earlier in the script?",
-      "uri": "/Users/lattenero/Projects/nushell-kb/notes/nu-traps-2026-11-27.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/use-import-overrides-const.md",
       "needles": [],
-      "alternateUris": []
+      "alternateUris": [
+        "/Users/lattenero/Projects/nushell-kb/notes/nu-traps-2026-11-27.md"
+      ]
     },
     {
       "type": "recall",

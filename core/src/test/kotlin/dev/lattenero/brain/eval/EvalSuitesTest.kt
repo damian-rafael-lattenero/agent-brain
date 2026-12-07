@@ -103,8 +103,8 @@ class EvalSuitesTest {
         assertThat(production.answerGate).isEqualTo(0.7)
         assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
-        // Drift guard: 72 cases carry curated alternates after the 07/12 top-1 repair pass.
-        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(72)
+        // Drift guard: 73 cases carry curated alternates after the 07/12 top-1 repair pass.
+        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(73)
         val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
