@@ -16,6 +16,27 @@ source ($HERE | path join lib.nu)
 const DEFAULT_BASE = "http://127.0.0.1:8765"
 # The tailer may re-read the one line it was mid-batch on; more is a bug.
 const MAX_REINGESTED = 1
+# A fresh loop's heartbeat must be this recent; older means the loop is not alive.
+const MAX_HEARTBEAT_AGE_S = 60.0
+
+type EventCount = int
+type AliveFlag = bool
+type AgeSeconds = float
+
+# The persisted-offset law: events re-ingested across the restart.
+export def reingest-delta [before: EventCount, after: EventCount]: nothing -> EventCount {
+    $after - $before
+}
+
+# At most MAX_REINGESTED may come back; more means the offset was not resumed.
+export def within-reingest-budget [before: EventCount, after: EventCount]: nothing -> AliveFlag {
+    (reingest-delta $before $after) <= $MAX_REINGESTED
+}
+
+# The fresh process's loop is alive when its heartbeat is younger than the budget.
+export def heartbeat-alive [age: AgeSeconds]: nothing -> AliveFlag {
+    $age < $MAX_HEARTBEAT_AGE_S
+}
 
 def main [
     --health-url: string = $DEFAULT_BASE
@@ -26,10 +47,9 @@ def main [
     --budget-seconds: int = 180
     --dry-run
 ]: nothing -> nothing {
-    let has_label = (not ($label | is-empty))
-    let has_pid = ($pid > 0)
-    if $has_label == $has_pid {
-        error make { msg: "give exactly one of --label (launchd job) or --pid (bare process)" }
+    let selector = (selector-check $label $pid)
+    if not $selector.ok {
+        error make { msg: $selector.message }
     }
 
     note $"before: the brain answers at ($health_url) and exposes at ($metrics_url)"
@@ -54,6 +74,7 @@ def main [
     }
 
     note "cut: killing the brain (the tailer's host)"
+    let has_label: AliveFlag = (not ($label | is-empty))
     if $has_label {
         stop-label $label $domain
     } else {
@@ -71,9 +92,9 @@ def main [
     let drained = (retry-probe $budget_seconds {|| (http-json $"($health_url)/bus/status").body.lagBytes == 0 })
     require $drained $"the tailer did not drain to lag 0 within ($budget_seconds)s after the restart"
     let bus_after = (http-json $"($health_url)/bus/status").body
-    let reingested = ($bus_after.duplicates - $bus_before.duplicates)
+    let reingested = (reingest-delta $bus_before.duplicates $bus_after.duplicates)
     let inserted = ($bus_after.inserted - $bus_before.inserted)
-    require ($reingested <= $MAX_REINGESTED) $"($reingested) events were re-ingested after the restart — the tailer did not resume from its persisted offset"
+    require (within-reingest-budget $bus_before.duplicates $bus_after.duplicates) $"($reingested) events were re-ingested after the restart — the tailer did not resume from its persisted offset"
     note $"after: offset=($bus_after.offset) fileBytes=($bus_after.fileBytes) lag=($bus_after.lagBytes)"
     note $"after: duplicates delta=($reingested), at most ($MAX_REINGESTED) allowed; inserted delta=($inserted) — the stream resumed, nothing was replayed"
 
@@ -82,7 +103,7 @@ def main [
     let heartbeat_after = (metric-value $metrics_after "brain_bus_heartbeat_age_seconds{transport=\"file\"}")
     let restarts_after = (metric-value $metrics_after "brain_bus_restarts_total{transport=\"file\"}")
     require ($lag_after == 0.0) $"brain_bus_lag_bytes reads ($lag_after) after recovery"
-    require ($heartbeat_after < 60.0) $"the fresh process's heartbeat is ($heartbeat_after)s old — the loop is not alive"
+    require (heartbeat-alive $heartbeat_after) $"the fresh process's heartbeat is ($heartbeat_after)s old — the loop is not alive"
     note $"after: brain_bus_lag_bytes=($lag_after) heartbeat_age=($heartbeat_after)s restarts=($restarts_after) — a new process starts at 0, so the gauge is the CURRENT loop's count, not history"
     note "PASS: bus cut was observable, honest and recovered without re-ingesting the stream"
 }

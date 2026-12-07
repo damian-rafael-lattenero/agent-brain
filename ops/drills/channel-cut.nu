@@ -16,6 +16,34 @@ source ($HERE | path join lib.nu)
 const DEFAULT_METRICS = "http://127.0.0.1:9102/metrics"
 const DEFAULT_STATE = "~/.zcode/bot-kotlin/state/zconn.json"
 const PUMP_WARMUP_S = 30
+# The sentinel a missing gauge reads: absent, never invented.
+const ABSENT_GAUGE = -1.0
+
+type Exposition = string
+type Series = string
+type Gauge = float
+type Counter = float
+type DownFlag = bool
+type ResetFlag = bool
+
+# The persisted machine's truth, projected onto the gauge: down -> 1, up -> 0.
+export def expected-gauge [down: DownFlag]: nothing -> Gauge {
+    if $down { 1.0 } else { 0.0 }
+}
+
+# A restart is visible when the counter came back BELOW its pre-cut value.
+export def counter-reset [before: Counter, after: Counter]: nothing -> ResetFlag {
+    $after < $before
+}
+
+# A series the exposition does not carry reads the sentinel, never a number.
+export def optional-metric [body: Exposition, series: Series, absent: Gauge]: nothing -> Gauge {
+    try {
+        metric-value $body $series
+    } catch {|_e|
+        $absent
+    }
+}
 
 def main [
     --metrics-url: string = $DEFAULT_METRICS
@@ -25,10 +53,9 @@ def main [
     --budget-seconds: int = 90
     --dry-run
 ]: nothing -> nothing {
-    let has_label = (not ($label | is-empty))
-    let has_pid = ($pid > 0)
-    if $has_label == $has_pid {
-        error make { msg: "give exactly one of --label (launchd job) or --pid (bare process)" }
+    let selector = (selector-check $label $pid)
+    if not $selector.ok {
+        error make { msg: $selector.message }
     }
 
     note $"before: the channel pump is running at ($metrics_url)"
@@ -47,7 +74,7 @@ def main [
     if (($state_path | path type) == "file") {
         let truth = (open $state_path | get down)
         let gauge = (metric-value $before_body "bot_zconn_down")
-        let expected = (if $truth { 1.0 } else { 0.0 })
+        let expected: Gauge = (expected-gauge $truth)
         require ($gauge == $expected) $"bot_zconn_down is ($gauge) but the persisted machine says down=($truth)"
         note $"honest projection: bot_zconn_down = ($gauge) == state/zconn.json down=($truth)"
     } else {
@@ -64,6 +91,7 @@ def main [
     }
 
     note "cut: killing the channel's owner"
+    let has_label: DownFlag = (not ($label | is-empty))
     if $has_label {
         stop-label $label $domain
     } else {
@@ -83,10 +111,10 @@ def main [
     require $pumping "the restarted daemon answers but never completed a poller cycle — the channel is not pumping"
     let after_body = (scrape $metrics_url)
     let cycles_after = (metric-value $after_body "bot_poller_cycles_total")
-    require ($cycles_after < $before_cycles) $"the counter did NOT reset: ($cycles_after) >= ($before_cycles) — the numbers are stale, not a new process"
+    require (counter-reset $before_cycles $cycles_after) $"the counter did NOT reset: ($cycles_after) >= ($before_cycles) — the numbers are stale, not a new process"
     note $"recovery observed: the pump is back at cycle ($cycles_after), below the pre-cut ($before_cycles) — a visible reset, not a fabricated continuation"
 
-    let zconn_after = (try { metric-value $after_body "bot_zconn_down" } catch {|_e| -1.0 })
+    let zconn_after: Gauge = (optional-metric $after_body "bot_zconn_down" $ABSENT_GAUGE)
     note $"after: bot_zconn_down = ($zconn_after) — the machine's own persisted state, re-read at scrape"
     note "PASS: channel cut was observable, honest and recovered"
 }
