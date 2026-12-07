@@ -186,9 +186,9 @@ object SuiteMetricsCalculator {
             evidenceSupported = evidenceChecked?.let { cases.count { case -> case.supportedAtK == true } },
             answerChecked = recallChecked,
             answerSupportedAt5 = recallChecked?.let { cases.count { case -> case.answerAtK == true } },
-            candidateChecked = recallChecked,
+            candidateChecked = evidenceChecked,
             candidateTargetAt50 = recallChecked?.let { cases.count { case -> case.candidateRank != null } },
-            candidateEvidenceAt50 = recallChecked?.let { cases.count { case -> case.evidenceCandidateRank != null } },
+            candidateEvidenceAt50 = evidenceChecked?.let { cases.count { case -> case.evidenceCandidateRank != null } },
             abstentionChecked = abstentionChecked,
             staleAnswers = abstentionChecked?.let { cases.count { case -> case.abstained == true && !case.ok } },
             retrieval = when (kind) {

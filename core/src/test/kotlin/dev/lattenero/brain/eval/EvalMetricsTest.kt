@@ -166,6 +166,7 @@ class EvalMetricsTest {
                 answerAtK = true,
                 candidateRank = 1,
                 evidenceCandidateRank = 1,
+                supportedAtK = true,
             ),
             CaseResult(
                 id = "alternate",
@@ -173,6 +174,7 @@ class EvalMetricsTest {
                 durationMs = 10,
                 answerRank = 3,
                 answerAtK = true,
+                supportedAtK = false,
             ),
             CaseResult(
                 id = "evidence",
@@ -182,6 +184,16 @@ class EvalMetricsTest {
                 answerAtK = false,
                 candidateRank = 12,
                 evidenceCandidateRank = 8,
+                supportedAtK = true,
+            ),
+            CaseResult(
+                id = "no-needles",
+                ok = true,
+                durationMs = 10,
+                rank = 5,
+                answerRank = 5,
+                answerAtK = true,
+                candidateRank = 5,
             ),
         )
         val metrics = SuiteMetricsCalculator.of(
@@ -192,10 +204,12 @@ class EvalMetricsTest {
             0,
         )
 
-        assertThat(metrics.answerChecked).isEqualTo(3)
-        assertThat(metrics.answerSupportedAt5).isEqualTo(2)
+        assertThat(metrics.answerChecked).isEqualTo(4)
+        assertThat(metrics.answerSupportedAt5).isEqualTo(3)
+        // The candidate product column grades evidence-bearing cases, like the
+        // evidence gate; a needle-free case never enters its denominator.
         assertThat(metrics.candidateChecked).isEqualTo(3)
-        assertThat(metrics.candidateTargetAt50).isEqualTo(2)
+        assertThat(metrics.candidateTargetAt50).isEqualTo(3)
         assertThat(metrics.candidateEvidenceAt50).isEqualTo(2)
     }
 }
