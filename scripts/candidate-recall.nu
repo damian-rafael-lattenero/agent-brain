@@ -28,9 +28,6 @@ export type QueryHit = any
 
 export type MatchRow = record<index: int, item: QueryHit>
 export type MatchRows = list<MatchRow>
-
-export type MatchRow = record<index: int, item: QueryHit>
-export type MatchRows = list<MatchRow>
 export type UriText = string
 export type HitRows = list<QueryHit>
 export type AbsentRow = record<id: string, expected: string>
