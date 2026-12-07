@@ -34,12 +34,14 @@ export def key-relay [raw: ApiKey]: nothing -> KeyRelay {
 # file so the launchd plist never carries it. A missing or blank file leaves
 # both variables unset; optional legs degrade, while a configured remote
 # embedder refuses to construct without its key.
-def load-key [key_file: KeyPath]: nothing -> nothing {
-    if not ($key_file | path exists) { return }
-    let relay: KeyRelay = (key-relay (open --raw $key_file))
-    if not $relay.set { return }
-    $env.JUDGE_API_KEY = $relay.key
-    $env.OPENCODE_API_KEY = $relay.key
+#
+# The assignment happens in MAIN, not in a def: a def's scope does not leak
+# `$env` to its caller (measured 7/12 — launchd started the brain without the
+# key and the remote embedder refused to construct; the old load-key looked
+# set but the exec never saw it).
+def read-key [key_file: KeyPath]: nothing -> KeyRelay {
+    if not ($key_file | path exists) { return {set: false, key: ''} }
+    key-relay (open --raw $key_file)
 }
 
 def main []: nothing -> nothing {
@@ -48,6 +50,10 @@ def main []: nothing -> nothing {
         print $"agent-brain: Postgres ($PG_HOST):($PG_PORT) is down; waiting for colima + make up"
         exit 75
     }
-    load-key $KEY_FILE
+    let relay: KeyRelay = (read-key $KEY_FILE)
+    if $relay.set {
+        $env.JUDGE_API_KEY = $relay.key
+        $env.OPENCODE_API_KEY = $relay.key
+    }
     exec $BIN serve
 }
