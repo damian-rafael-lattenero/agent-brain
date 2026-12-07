@@ -73,6 +73,26 @@ def die [msg: MessageText]: nothing -> nothing {
     exit 1
 }
 
+# One database's dump file under the backup dir: <db>-<stamp>.dump.
+export def dump-path [outDir: OutDir, db: DbName, ts: Stamp]: nothing -> DumpPath {
+    $outDir | path join $"($db)-($ts).dump"
+}
+
+# An empty dump is not a backup: it never counts, never rotates over the old one.
+export def dump-usable [size: Size]: nothing -> UpFlag {
+    $size > 0
+}
+
+# The restore drill's law: a backup may not miss a single pre-existing row.
+export def lost-rows [restored: Count, before: Count]: nothing -> UpFlag {
+    $restored < $before
+}
+
+# One table's pre-dump count from the sampled rows.
+export def pre-dump-count [before: TableCounts, table: TableName]: nothing -> Count {
+    ($before | where table == $table | get 0.count)
+}
+
 def docker-bin []: nothing -> DockerPath {
     # launchd starts with a minimal PATH; every external must resolve anyway.
     $env.PATH = ($env.PATH | append [/opt/homebrew/bin /usr/local/bin])
@@ -96,7 +116,7 @@ def dump-one [src: SourceDb, out_dir: OutDir, ts: Stamp]: nothing -> DumpPath {
     let container: ContainerName = ($src.container | into string)
     let user: UserName = ($src.user | into string)
     let in_box: BoxPath = $"/tmp/($db).dump"
-    let dest: DumpPath = ($out_dir | path join $"($db)-($ts).dump")
+    let dest: DumpPath = (dump-path $out_dir $db $ts)
     let d: ShellRun = (^$DOCKER exec $container pg_dump -U $user -d $db -Fc -f $in_box | complete)
     if $d.exit_code != 0 {
         die $"pg_dump ($db) exit ($d.exit_code): ($d.stderr | str trim | str substring 0..200)"
@@ -108,7 +128,7 @@ def dump-one [src: SourceDb, out_dir: OutDir, ts: Stamp]: nothing -> DumpPath {
     let removed: ShellRun = (^$DOCKER exec $container rm -f $in_box | complete)
     if $removed.exit_code != 0 { print -e $"⚠ could not remove ($in_box) inside the container" }
     let size: Size = (ls $dest | get 0.size | into int)
-    if $size <= 0 {
+    if not (dump-usable $size) {
         rm -f $dest
         die $"EMPTY dump for ($db) — nothing saved, nothing rotated"
     }
@@ -175,8 +195,8 @@ def drill [out_dir: OutDir, before: TableCounts]: nothing -> nothing {
     }
     for table in $DRILL_TABLES {
         let restored: Count = ((psql-count agent-brain-pg brain $DRILL_SCRATCH $table) | into int)
-        let preDump: Count = ($before | where table == $table | get 0.count)
-        if $restored < $preDump {
+        let preDump: Count = (pre-dump-count $before $table)
+        if (lost-rows $restored $preDump) {
             psql-admin $"DROP DATABASE IF EXISTS ($DRILL_SCRATCH)"
             die $"drill: ($table) restored=($restored) but pre-dump had ($preDump) — the dump LOST rows"
         }
