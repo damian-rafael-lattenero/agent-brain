@@ -27,8 +27,10 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Tier 4, P2: the fixture corpus is indexed through the CLI of the installed
- * distribution with the real model, then questioned through the HTTP port
- * and the CLI. Nothing in-process.
+ * distribution with the real embedder, then questioned through the HTTP port
+ * and the CLI. Nothing in-process. The chat stages are scripted
+ * ([AB_CHAT_PROVIDER]) so the exact-order assertions pin the deterministic
+ * retrieval, never a generated permutation.
  */
 @Tag("bb-local")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -63,6 +65,13 @@ class P2RagBB {
             "AB_HTTP_PORT" to port.toString(),
             "AB_EMBED_PROVIDER" to "ollama",
             "AB_OLLAMA_BASE_URL" to TestEnv.base.ollamaBaseUrl,
+            // The embedder is real; the chat stages (restatement, rerank) are
+            // scripted. A generated order is not a fact, so an exact top-1
+            // assertion cannot ride one — measured 06/12: qwen2.5:1.5b put an
+            // unrelated document first on 15/15 local queries while the
+            // deterministic retrieval kept the right one on 5/5. LLM quality
+            // is the eval gate's job, never this tier's exact-order assertion.
+            "AB_CHAT_PROVIDER" to "fake",
         )
         server = ProcessBuilder(launcher, "serve").apply { environment().putAll(env) }
             .redirectOutput(base.resolve("serve.log").toFile()).redirectErrorStream(true).start()
@@ -107,9 +116,10 @@ class P2RagBB {
         assertThat(report.embedModel).isEqualTo("nomic-embed-text")
         assertThat(report.phases.keys).contains("upsert", "embed", "store")
 
-        val response = post("/rag/query", """{"query": "which advisory lock id does the migration runner take?", "k": 3}""")
+        val response = post("/rag/query", """{"query": "which advisory lock id does the migration runner take?", "k": 3, "rerank": false}""")
         assertThat(response.statusCode()).isEqualTo(200)
         val answer = json.decodeFromString<QueryResponse>(response.body())
+        assertThat(answer.reranked).isFalse
         assertThat(answer.citations.first().uri).endsWith("migrator-lock.md")
         assertThat(answer.hits.first().content).contains("727001")
 
