@@ -18,6 +18,7 @@ import kap.evalGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -160,6 +161,9 @@ class EvalRunner(
     private val legs: MemoryEvalLegs = MemoryEvalLegs(),
 ) {
 
+    /** Per-case progress on stderr: a long run announces every graded case, so silence is the alarm. */
+    private val log = LoggerFactory.getLogger("agent-brain.eval")
+
     /** The admin connection through the same kap bracket as everything else (plan B2): close in NonCancellable. */
     private suspend fun <T> withAdminConnection(block: (Connection) -> T): T =
         bracket(
@@ -289,8 +293,9 @@ class EvalRunner(
     }
 
     /** Canonical rank@5 at production depth, then the same query at candidate depth 50 for reach. */
-    private suspend fun recallCases(brain: Brain): List<CaseResult> =
-        suite.cases.mapNotNull { it.recallOrNull() }.map { case ->
+    private suspend fun recallCases(brain: Brain): List<CaseResult> {
+        val cases = suite.cases.mapNotNull { it.recallOrNull() }
+        return cases.mapIndexed { index, case ->
             val mark = options.timeSource.markNow()
             val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
             val request = QueryRequest(
@@ -318,8 +323,18 @@ class EvalRunner(
                     durationMs = durationMs,
                     evidenceDocuments = evidenceDocs,
                 ),
-            )
+            ).also { result ->
+                log.info(
+                    "eval {}: case {}/{} rank={} {} ms",
+                    suite.name,
+                    index + 1,
+                    cases.size,
+                    result.rank ?: "-",
+                    result.durationMs,
+                )
+            }
         }
+    }
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
     private suspend fun groundedCases(brain: Brain): List<CaseResult> =

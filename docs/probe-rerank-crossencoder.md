@@ -127,3 +127,17 @@ abort the measurement):
 0 chat failures; 9 top-1 fixed vs 6 broken against listwise (net +3). The
 ordering stage earns its keep on a better five: +4 top-5 and +3 top-1 over
 the shipped path, +1 top-1 over the CE's own order. Dev gate cleared again.
+
+The product path through `agent-brain eval --rerank` (`rerankStage =
+cross_then_listwise`, same suite) confirms the mechanism at **118/120 top-5,
+100/120 top-1, MRR 0.900, p50 15.3 s, p95 24.0 s, exit 0** — better than the
+offline probe on membership (118 vs 116) and equal on top-1. The eval now
+logs one line per graded case (`eval <suite>: case n/N rank=r ms`), so a long
+run announces itself and a silent log is the stall signal.
+
+The product path itself answered `reranked=true` with five hits on a live
+query (`cross_then_listwise`, 33.6 s cold). Two `agent-brain eval` attempts
+died before the first case: the OpenCode embeddings endpoint answered HTTP 429
+"inference service is overloaded" (14:31 and 14:49), an infrastructure
+failure, not a stage failure — which is why the mechanism measurement above
+runs the chat leg only and leaves every embedding to the existing corpus.
