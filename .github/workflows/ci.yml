@@ -30,7 +30,8 @@ jobs:
       AB_OLLAMA_BASE_URL: http://127.0.0.1:11434
       # Services are present here, so an unreachable one is a failure, never a skip.
       AB_REQUIRE_SERVICES: "1"
-      GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+      # The eval gate is LOCAL ONLY (owner, 08/12): it spends model tokens, so
+      # it never runs in GitHub. `make eval` is the local gate.
       # The bot repo provides the REAL bus publisher for the P1 black-box scenario
       # (the test skips with a visible reason until bus.py is on its master).
       AB_BOT_REPO: ${{ github.workspace }}/bot
@@ -83,8 +84,8 @@ jobs:
       - name: "Tier 4: black-box local (installed distribution, real services)"
         run: ./gradlew --no-daemon bbLocal
 
-      - name: "Eval gate: 20 recall questions, real model, gate 0.9"
-        run: ./gradlew --no-daemon :core:installDist && core/build/install/agent-brain/bin/agent-brain eval
+      # NO eval step: the eval gate is local only (owner, 08/12) — it spends
+      # model tokens, so `make eval`/`agent-brain eval` never runs in GitHub.
 
       - name: Test reports
         if: always()

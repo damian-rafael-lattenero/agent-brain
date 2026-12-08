@@ -350,11 +350,11 @@ answer the answer states the fact; extraction has no support column because its 
   Switching would also force a re-index and an embed-dim schema change (384 vs 768) for a measured LOSS.
 
 The **matrix is explicit, not on every push**: it pulls a second model and runs 22 model calls
-(~70 s locally, more on a CI runner), while the gate is one model and ~1.5 s. `make eval` runs on every
-push and nightly (`.github/workflows/evals.yml`); the matrix is run on demand by a human deciding a model
-(`.github/workflows/eval-matrix.yml` is a manual workflow that uploads the artifact). The matrix also
-**reports instead of gating** — a model below the gate is a finding in the table, not a red build;
-`eval --matrix ... --strict` makes it fail when that is what you want.
+(~70 s locally), while the gate is one model and ~1.5 s. Both run **locally only** (owner, 08/12 —
+the eval spends model tokens, so GitHub never runs it): `make eval` is the local gate,
+`make eval-matrix` is run on demand by a human deciding a model, and neither has a GitHub
+workflow. The matrix also **reports instead of gating** — a model below the gate is a finding in
+the table, not a red build; `eval --matrix ... --strict` makes it fail when that is what you want.
 
 ### Usage eval (application-specific)
 

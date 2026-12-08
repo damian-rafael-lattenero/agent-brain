@@ -55,7 +55,7 @@ plugin:             ## build the ZCode plugin (brain-mcp) into brain-mcp/build/p
 	./gradlew --quiet :brain-mcp:plugin
 	@echo "plugin ready: $(CURDIR)/brain-mcp/build/plugin (add it as a local marketplace in ZCode, then install brain-mcp)"
 
-eval:               ## the cheap CI gate: recall-core (20 questions, gate 0.9) → eval_runs + evals/artifacts/latest.{md,json}
+eval:               ## the LOCAL eval gate (never in GitHub — it spends tokens): recall-core (20 questions, gate 0.9) → eval_runs + evals/artifacts/latest.{md,json}
 	./gradlew --quiet :core:installDist
 	$(BIN) eval
 
