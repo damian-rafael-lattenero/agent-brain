@@ -2,6 +2,7 @@ package dev.lattenero.brain.bus
 
 import kap.RestartPolicy
 import kap.evalGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -98,9 +99,10 @@ class ProcessRestartTest {
     @Test
     fun `the handle reports a live heartbeat while the body runs`() = runBlocking<Unit> {
         val tailer = FileTailer.open(busFile, tmp.resolve("state")).evalGraph()
-        val handle = tailer.process(10.milliseconds, {}).startIn(this)
+        val firstBeat = CompletableDeferred<Unit>()
+        val handle = tailer.process(10.milliseconds, {}, onHeartbeat = { firstBeat.complete(Unit) }).startIn(this)
         try {
-            withTimeout(5.seconds) { handle.beats.first() }
+            withTimeout(5.seconds) { firstBeat.await() }
             assertThat(handle.heartbeatAge()).isLessThan(5.seconds)
             assertThat(handle.isAlive).isTrue
             assertThat(handle.restarts.value).isZero

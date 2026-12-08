@@ -9,7 +9,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
@@ -64,9 +64,10 @@ class BusStatusTest {
         Brain.resource(config, FakeProvider(config.embedDim)).use { brain ->
             brain.migrator.apply()
             supervisorScope {
-                val handle = brain.bus.process().startIn(this)
+                val firstBeat = CompletableDeferred<Unit>()
+                val handle = brain.bus.process(onHeartbeat = { firstBeat.complete(Unit) }).startIn(this)
                 try {
-                    withTimeout(10.seconds) { handle.beats.first() }
+                    withTimeout(10.seconds) { firstBeat.await() }
                     val live = brain.bus.status(handle)
                     assertThat(live.restarts).isZero
                     assertThat(live.heartbeatAgeMs).isNotNull

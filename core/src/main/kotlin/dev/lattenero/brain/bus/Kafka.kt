@@ -291,12 +291,16 @@ class KafkaBusConsumer private constructor(
      * The supervised consume loop: a fresh consumer per body execution, closed
      * on failure and on cancellation; a failure restarts the body per policy.
      */
-    fun process(restart: RestartPolicy = defaultRestart()): Process<Int> =
+    fun process(
+        restart: RestartPolicy = defaultRestart(),
+        onHeartbeat: () -> Unit = {},
+    ): Process<Int> =
         Kap { consume() }
             .process(
                 name = PROCESS_NAME,
                 restart = restart,
                 heartbeatEvery = HEARTBEAT_EVERY,
+                onHeartbeat = onHeartbeat,
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
                         "kafka consumer failed (restart {} in {}): {}",

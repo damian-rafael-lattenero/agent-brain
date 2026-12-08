@@ -46,13 +46,13 @@ class BusPipeline private constructor(
      * tailer's process drains its [FileTailer.stream] (the body never
      * completes); the Kafka consumer keeps its own cycle value.
      */
-    fun process(): Process<*> {
+    fun process(onHeartbeat: () -> Unit = {}): Process<*> {
         val kafka = transport.kafkaConsumer
         if (kafka != null) {
             KafkaTopics.ensure(config)
-            return kafka.process()
+            return kafka.process(onHeartbeat = onHeartbeat)
         }
-        return tailer.process(config.busPollMs.milliseconds, handler = { handle(it) })
+        return tailer.process(config.busPollMs.milliseconds, handler = { handle(it) }, onHeartbeat = onHeartbeat)
     }
 
     /** Runs the loop for the caller's lifetime (CLI `ingest`); cancellation stops it. */

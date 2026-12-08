@@ -169,6 +169,7 @@ class FileTailer private constructor(
         interval: Duration,
         handler: suspend (List<BusEvent>) -> Unit,
         restart: RestartPolicy = defaultRestart(interval),
+        onHeartbeat: () -> Unit = {},
     ): Process<Unit> {
         require(interval > Duration.ZERO) { "poll interval must be strictly positive, was $interval" }
         return Kap {
@@ -177,6 +178,7 @@ class FileTailer private constructor(
             name = PROCESS_NAME,
             restart = restart,
             heartbeatEvery = HEARTBEAT_EVERY,
+            onHeartbeat = onHeartbeat,
             onRestart = { attempt, error, nextDelay ->
                 log.warn(
                     "tailer failed (restart {} in {}): {}",
