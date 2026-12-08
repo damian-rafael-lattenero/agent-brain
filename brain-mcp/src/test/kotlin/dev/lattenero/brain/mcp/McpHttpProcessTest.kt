@@ -20,7 +20,12 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -35,6 +40,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.slf4j.LoggerFactory
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
@@ -49,6 +55,7 @@ import java.util.concurrent.TimeUnit
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class McpHttpProcessTest {
+    private val log = LoggerFactory.getLogger(McpHttpProcessTest::class.java)
     private val json = Json { ignoreUnknownKeys = true }
     private val token = "process-token-abcdef-0123456789"
     private lateinit var launcher: File
@@ -199,14 +206,51 @@ class McpHttpProcessTest {
 
     private fun tempBase(): String = Files.createTempDirectory("brain-mcp-http-e2e").toString()
 
+    /**
+     * Whatever stderr has already reached the pipe: a failure report must never
+     * block on a live process, whose stream only ends when the process does.
+     */
+    private fun stderrTail(): String {
+        val stream = process.errorStream
+        val ready = stream.available()
+        if (ready <= 0) return "no stderr yet"
+        val buffer = ByteArray(ready.coerceAtMost(500))
+        return String(buffer, 0, stream.read(buffer, 0, buffer.size), Charsets.UTF_8)
+    }
+
+    /**
+     * The readiness EVENT: /health answering OK. The repeated probe is a Flow
+     * retry under an explicit deadline — the pause between attempts is the
+     * schedule's own, never a blind wait guessing when the server is up.
+     */
     private suspend fun awaitHealth() {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
-        while (System.nanoTime() < deadline) {
-            val response = runCatching { client.get("http://127.0.0.1:$port${McpHttp.HEALTH_PATH}") }.getOrNull()
-            if (response?.status == HttpStatusCode.OK) return
-            Thread.sleep(100)
+        val up = withTimeoutOrNull(HEALTH_WAIT_MS) {
+            flow {
+                log.debug("health probe: GET {}", McpHttp.HEALTH_PATH)
+                val response = runCatching { client.get(url(McpHttp.HEALTH_PATH)) }.getOrNull()
+                if (response?.status != HttpStatusCode.OK) error("/health not up yet")
+                emit(Unit)
+            }
+                .retryWhen { _, attempt ->
+                    log.debug("health probe {} missed — retrying in {}ms", attempt + 1, HEALTH_PROBE_MS)
+                    delay(HEALTH_PROBE_MS)
+                    true
+                }
+                .first()
         }
-        error("the endpoint never answered /health; stderr: ${process.errorStream.bufferedReader().readText().take(500)}")
+        if (up != null) {
+            log.info("brain-mcp /health answered")
+            return
+        }
+        error("the endpoint never answered /health; stderr so far: ${stderrTail()}")
+    }
+
+    private companion object {
+        /** The probe budget: the server's readiness deadline. */
+        const val HEALTH_WAIT_MS = 60_000L
+
+        /** The retry schedule's pause between probes. */
+        const val HEALTH_PROBE_MS = 100L
     }
 
     private suspend fun post(body: String, token: String?, sessionId: String? = null): HttpResponse =

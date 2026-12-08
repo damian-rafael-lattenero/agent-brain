@@ -30,7 +30,10 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.net.ServerSocket
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * The REAL installed plugin binary over the REAL MCP stdio protocol:
@@ -170,6 +173,41 @@ class BrainMcpStdioTest {
         fake.stop(1_000, 5_000)
     }
 
+    /**
+     * Runs [onLine] over stdout on its own virtual thread until it answers true
+     * — the completion event — or the stream ends. A blocking readLine cannot
+     * be cancelled, so the deadline is the future's own wait: a per-line check
+     * would never fire when the server parks with nothing to send, which is
+     * exactly what a correct stdio server does between requests.
+     */
+    private fun awaitLines(
+        process: Process,
+        timeoutMs: Long,
+        what: String,
+        onLine: (String) -> Boolean,
+    ) {
+        val reached = CompletableFuture<Boolean>()
+        Thread.ofVirtual().name("mcp-stdio-reader").start {
+            try {
+                val lines = BufferedReader(InputStreamReader(process.inputStream))
+                    .lineSequence()
+                    .filter { it.isNotBlank() }
+                reached.complete(lines.any(onLine))
+            } catch (e: Throwable) {
+                reached.completeExceptionally(e)
+            }
+        }
+        try {
+            if (!reached.get(timeoutMs, TimeUnit.MILLISECONDS)) {
+                fail<String>("$what: stdout closed before the event arrived")
+            }
+        } catch (e: TimeoutException) {
+            fail<String>("$what did not arrive within $timeoutMs ms")
+        } catch (e: ExecutionException) {
+            fail<String>("$what failed: ${e.cause?.message ?: e.cause}")
+        }
+    }
+
     /** Sends the requests; collects responses UNTIL every json-rpc id has an answer (notifications get none). */
     private fun session(requests: List<String>): Map<Int, JsonObject> {
         val process = ProcessBuilder(launcher.absolutePath, "--ab-base", java.nio.file.Files.createTempDirectory("brain-mcp-t").toFile().absolutePath)
@@ -189,15 +227,12 @@ class BrainMcpStdioTest {
                 json.parseToJsonElement(r).jsonObject["id"]?.jsonPrimitive?.content?.toIntOrNull()
             }.toSet()
             val got = HashMap<Int, JsonObject>()
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
-            while (got.keys != wanted) {
-                if (System.nanoTime() > deadline) fail<String>("expected responses for $wanted, got ${got.keys}")
-                val line = reader.readLine() ?: break
-                if (line.isBlank()) continue
+            awaitLines(process, TimeUnit.SECONDS.toMillis(60), "responses for $wanted") { line ->
                 val obj = json.parseToJsonElement(line).jsonObject
                 obj["id"]?.jsonPrimitive?.content?.toIntOrNull()?.let { got[it] = obj }
+                got.keys == wanted
             }
+            if (got.keys != wanted) fail<String>("expected responses for $wanted, got ${got.keys}")
             writer.close()
             return got
         } finally {
@@ -346,15 +381,9 @@ class BrainMcpStdioTest {
             // The park is armed only after initialize answers: signal after it.
             val writer = java.io.PrintWriter(process.outputStream, true)
             writer.println(initialize)
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
-            var answered = false
-            while (!answered) {
-                if (System.nanoTime() > deadline) fail<String>("no initialize answer before the deadline")
-                val line = reader.readLine() ?: break
-                answered = line.contains("\"id\":1")
+            awaitLines(process, TimeUnit.SECONDS.toMillis(30), "the initialize answer") { line ->
+                line.contains("\"id\":1")
             }
-            assertThat(answered).isTrue
 
             process.destroy()   // SIGTERM: the hook resumes the park, main releases the Brain
             assertThat(process.waitFor(15, TimeUnit.SECONDS)).isTrue
