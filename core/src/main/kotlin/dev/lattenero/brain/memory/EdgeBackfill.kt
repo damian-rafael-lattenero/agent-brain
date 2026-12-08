@@ -17,11 +17,9 @@ import dev.lattenero.brain.db.Database
 class EdgeBackfill(private val db: Database) {
     suspend fun backfill(halfLifeDays: Int, batchSize: Int = BATCH): EdgeBackfillReport {
         val scanned = db.withDriver { it.edgeBackfillQueries.backfillCount().executeAsOne() }.toInt()
-        var offset = 0
-        var related = 0
-        while (offset < scanned) {
-            related += relatedBatch(halfLifeDays, batchSize, offset)
-            offset += batchSize
+        // The batch offsets are a fixed progression: the fold is the scan.
+        val related = (0 until scanned step batchSize).fold(0) { total, offset ->
+            total + relatedBatch(halfLifeDays, batchSize, offset)
         }
         val cooccur = db.withDriver {
             it.edgeBackfillQueries.backfillCoocur(halfLifeDays, Lifecycle.FORGET_FLOOR).value.toInt()

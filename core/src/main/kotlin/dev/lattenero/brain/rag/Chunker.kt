@@ -63,36 +63,43 @@ class Chunker(
             val body = text.trim()
             return if (body.isEmpty()) emptyList() else listOf(Piece(title.trim(), body))
         }
-        val out = ArrayList<Piece>()
-        val chain = ArrayDeque<String>()
-        var heading = title.trim()
-        val body = StringBuilder()
-        var inFence = false
-        fun flush() {
-            val trimmed = body.toString().trim()
-            if (trimmed.isNotEmpty()) out += Piece(heading, trimmed)
-            body.setLength(0)
-        }
-        for (line in text.lineSequence()) {
-            val trimmed = line.trimStart()
-            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-                inFence = !inFence
-                body.append(line).append('\n')
-                continue
+        return text.lineSequence()
+            .fold(SectionState()) { state, line -> state.step(line, title) }
+            .flush(title)
+            .out
+    }
+
+    /** The fold step: a fence toggles, a body line accumulates, a heading closes the open section. */
+    private fun SectionState.step(line: String, title: String): SectionState {
+        val trimmed = line.trimStart()
+        return when {
+            trimmed.startsWith("```") || trimmed.startsWith("~~~") -> copy(inFence = !inFence, body = body + line)
+            else -> when (val level = if (inFence) null else headingLevel(trimmed)) {
+                null -> copy(body = body + line)
+                else -> {
+                    val label = trimmed.drop(level).trim().trimEnd('#').trim()
+                    flush(title).copy(chain = chain.take(level - 1) + label)
+                }
             }
-            val level = if (inFence) null else headingLevel(trimmed)
-            if (level == null) {
-                body.append(line).append('\n')
-                continue
-            }
-            flush()
-            val label = trimmed.drop(level).trim().trimEnd('#').trim()
-            while (chain.size >= level) chain.removeLast()
-            chain.addLast(label)
-            heading = (listOf(title.trim()) + chain).filter { it.isNotEmpty() }.joinToString(" > ")
         }
-        flush()
-        return out
+    }
+
+    /** The heading chain and the open section; a heading replaces every chain entry at its level or deeper. */
+    private data class SectionState(
+        val chain: List<String> = emptyList(),
+        val inFence: Boolean = false,
+        val body: List<String> = emptyList(),
+        val out: List<Piece> = emptyList(),
+    ) {
+        /** Closes the open section (when it has text) into [out]. */
+        fun flush(title: String): SectionState {
+            val text = body.joinToString("\n").trim()
+            val section = if (text.isEmpty()) emptyList() else listOf(Piece(heading(title), text))
+            return copy(body = emptyList(), out = out + section)
+        }
+
+        private fun heading(title: String): String =
+            (listOf(title.trim()) + chain).filter { it.isNotEmpty() }.joinToString(" > ")
     }
 
     private fun headingLevel(trimmed: String): Int? {
@@ -129,15 +136,9 @@ class Chunker(
 
     private fun windows(heading: String, para: String): List<Piece> {
         val step = targetChars - overlapChars
-        val out = ArrayList<Piece>()
-        var start = 0
-        while (start < para.length) {
-            val end = minOf(start + targetChars, para.length)
-            out += Piece(heading, para.substring(start, end))
-            if (end == para.length) break
-            start += step
-        }
-        return out
+        return generateSequence(0) { start -> (start + step).takeIf { it < para.length } }
+            .map { start -> Piece(heading, para.substring(start, minOf(start + targetChars, para.length))) }
+            .toList()
     }
 
     private fun overlapTail(content: String): String {

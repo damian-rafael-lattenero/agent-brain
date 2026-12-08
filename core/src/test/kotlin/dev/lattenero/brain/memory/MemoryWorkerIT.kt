@@ -90,9 +90,9 @@ class MemoryWorkerIT {
             st.executeQuery("SELECT source_event_id, kind, content FROM memories ORDER BY source_event_id, kind, content").use { rs ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 var n = 0
-                while (rs.next()) {
+                generateSequence { if (rs.next()) rs else null }.forEach { row ->
                     n += 1
-                    for (i in 1..3) digest.update((rs.getString(i) ?: "").toByteArray())
+                    for (i in 1..3) digest.update((row.getString(i) ?: "").toByteArray())
                 }
                 "$n:" + digest.digest().joinToString("") { "%02x".format(it) }
             }

@@ -138,16 +138,9 @@ class FileTailerTest {
         val tailer = runBlocking { FileTailer.open(tmp.resolve("bus.jsonl"), tmp.resolve("state"), maxReadBytes = 64).evalGraph() }
         val big = (1..12).joinToString("") { line("e$it") }
         append(big)
-        var total = 0
-        var polls = 0
-        while (true) {
-            val n = poll(tailer, mutableListOf())
-            if (n == 0) break
-            total += n
-            polls += 1
-        }
-        assertThat(total).isEqualTo(12)
-        assertThat(polls).isGreaterThan(1)
+        val counts = generateSequence { poll(tailer, mutableListOf()).takeIf { it > 0 } }.toList()
+        assertThat(counts.sum()).isEqualTo(12)
+        assertThat(counts.size).isGreaterThan(1)
         assertThat(tailer.offset).isEqualTo(big.toByteArray(Charsets.UTF_8).size.toLong())
     }
 }

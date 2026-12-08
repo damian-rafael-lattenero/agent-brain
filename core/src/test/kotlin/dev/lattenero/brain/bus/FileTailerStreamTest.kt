@@ -2,14 +2,15 @@ package dev.lattenero.brain.bus
 
 import kap.evalGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -71,6 +72,7 @@ class FileTailerStreamTest {
         append(line("a") + line("b") + line("c"))
         val tailer = FileTailer.open(tmp.resolve("bus.jsonl"), tmp.resolve("state")).evalGraph()
         val gate = CompletableDeferred<Unit>()
+        val firstPoll = CompletableDeferred<Unit>()
         val delivered = mutableListOf<String>()
         var polls = 0
 
@@ -78,11 +80,14 @@ class FileTailerStreamTest {
             tailer.stream(10.milliseconds) { events ->
                 polls += 1
                 delivered += events.map { it.id }
+                firstPoll.complete(Unit)
                 gate.await() // the drain is busy until the test says otherwise
             }.asFlow().take(2).toList()
         }
         try {
-            withTimeout(10.seconds) { while (polls == 0) yield() }
+            // Real time bound to the poll event: the poll does blocking file IO, which
+            // virtual time cannot drive (auto-advance would fire the deadline first).
+            withContext(Dispatchers.Default) { withTimeout(10.seconds) { firstPoll.await() } }
             // Many cadence ticks pass while the drain holds the batch: the
             // exact policy keeps the poller suspended; nothing runs ahead.
             advanceTimeBy(10.seconds)

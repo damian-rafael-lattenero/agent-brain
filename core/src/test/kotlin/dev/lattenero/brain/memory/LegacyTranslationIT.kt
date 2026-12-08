@@ -90,7 +90,7 @@ class LegacyTranslationIT {
             val backup = f.db.pool.connection.use { conn ->
                 conn.createStatement().use { st ->
                     st.executeQuery("SELECT content FROM ${report.backupTable} ORDER BY id").use { rs ->
-                        buildList { while (rs.next()) add(rs.getString(1)) }
+                        generateSequence { if (rs.next()) rs.getString(1) else null }.toList()
                     }
                 }
             }

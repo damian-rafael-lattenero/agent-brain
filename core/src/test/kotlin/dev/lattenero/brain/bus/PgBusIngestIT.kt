@@ -120,12 +120,11 @@ class PgBusIngestIT {
         database.withConnection { conn ->
             conn.createStatement().use { st ->
                 st.executeQuery("SELECT id, ts, kind, sid, turn, source, payload::text FROM bus_events ORDER BY id").use { rs ->
-                    val ids = ArrayList<String>()
                     val digest = MessageDigest.getInstance("SHA-256")
-                    while (rs.next()) {
-                        ids += rs.getString(1)
-                        for (i in 1..7) digest.update((rs.getString(i) ?: "").toByteArray())
-                    }
+                    val ids = generateSequence { if (rs.next()) rs else null }.map { row ->
+                        for (i in 1..7) digest.update((row.getString(i) ?: "").toByteArray())
+                        row.getString(1)
+                    }.toList()
                     ids to digest.digest().joinToString("") { "%02x".format(it) }
                 }
             }

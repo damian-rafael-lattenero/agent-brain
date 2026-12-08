@@ -55,7 +55,7 @@ import java.util.concurrent.TimeUnit
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class McpHttpProcessTest {
-    private val log = LoggerFactory.getLogger(McpHttpProcessTest::class.java)
+    private val log = LoggerFactory.getLogger("agent-brain.mcp.test")
     private val json = Json { ignoreUnknownKeys = true }
     private val token = "process-token-abcdef-0123456789"
     private lateinit var launcher: File

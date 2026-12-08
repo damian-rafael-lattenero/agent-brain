@@ -2,7 +2,7 @@ package dev.lattenero.brain.bus
 
 import kap.RestartPolicy
 import kap.evalGraph
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
@@ -60,7 +60,8 @@ class ProcessRestartTest {
             .startIn(this)
         try {
             withTimeout(10.seconds) {
-                while (handle.restarts.value < 1 || tailer.offset < Files.size(busFile)) delay(5.milliseconds)
+                handle.restarts.first { it >= 1 }
+                tailer.offsetUpdates().asFlow().first { committed -> committed >= Files.size(busFile) }
             }
         } finally {
             handle.stop()
@@ -99,9 +100,7 @@ class ProcessRestartTest {
         val tailer = FileTailer.open(busFile, tmp.resolve("state")).evalGraph()
         val handle = tailer.process(10.milliseconds, {}).startIn(this)
         try {
-            withTimeout(5.seconds) {
-                while (!handle.heartbeatAge().isFinite()) delay(1.milliseconds)
-            }
+            withTimeout(5.seconds) { handle.beats.first() }
             assertThat(handle.heartbeatAge()).isLessThan(5.seconds)
             assertThat(handle.isAlive).isTrue
             assertThat(handle.restarts.value).isZero

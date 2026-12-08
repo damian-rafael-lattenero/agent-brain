@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -29,6 +28,9 @@ class CountingTracerTest {
         const val PHASE = "embed"
         const val THREADS = 8
         const val PER_THREAD = 1_000
+
+        /** Suffices to overlap the 8 × 1,000 writes; the sampler never spins on a condition. */
+        const val SNAPSHOT_READS = 1_000_000
         val DURATION: Duration = 2.milliseconds
     }
 
@@ -40,16 +42,15 @@ class CountingTracerTest {
         val phase = tracer.phases.getValue(PHASE)
 
         val start = CountDownLatch(1)
-        val done = AtomicBoolean(false)
         val torn = AtomicReference<PhaseCounters?>(null)
+        // Bounded sampling: long enough to overlap the writers, no condition to spin on.
         val watcher = Thread {
             start.await()
-            while (!done.get()) {
+            repeat(SNAPSHOT_READS) {
                 val snapshot = phase.snapshot()
                 val consistent = snapshot.totalMillis == snapshot.count * DURATION.inWholeMilliseconds &&
                     snapshot.failures <= snapshot.count
                 if (!consistent) torn.compareAndSet(null, snapshot)
-                Thread.onSpinWait()
             }
         }.apply { isDaemon = true; start() }
 
@@ -70,7 +71,6 @@ class CountingTracerTest {
         start.countDown()
         pool.shutdown()
         assertThat(pool.awaitTermination(30, TimeUnit.SECONDS)).isTrue()
-        done.set(true)
         watcher.join()
 
         val events = 1L + THREADS * PER_THREAD

@@ -55,6 +55,16 @@ class LegacyTranslation(
 
     data class BatchResult(val size: Int, val translated: Int, val parseFailed: Boolean)
 
+    /** One pass's fold state: the report's counters plus whether the queue still yields rows. */
+    private data class PassState(
+        val batches: Int = 0,
+        val translated: Int = 0,
+        val failedBatches: Int = 0,
+        val failedItems: Int = 0,
+        val runs: List<BatchResult> = emptyList(),
+        val active: Boolean = true,
+    )
+
     /** The backup table the pass created (created once, rows = originals). */
     fun ensureBackup(): String {
         val table = "memories_pre_translation_backup_" + LocalDate.now().toString().replace("-", "")
@@ -77,27 +87,31 @@ class LegacyTranslation(
         require(maxItems > 0) { "maxItems must be > 0" }
         require(batchSize in 1..MAX_BATCH) { "batchSize must be within 1..$MAX_BATCH" }
         val backupTable = ensureBackup()
-        val batchesRun = mutableListOf<BatchResult>()
-        var translated = 0
-        var failedBatches = 0
-        var failedItems = 0
-        var batches = 0
-        var remaining = maxItems
-        while (remaining > 0) {
-            val size = minOf(batchSize, remaining)
-            val rows = db.withDriver { brainDb ->
-                brainDb.memoriesQueries.untranslatedBatch(size.toLong()).executeAsList()
+        // The batch count is bounded up front; an empty queue is the early exit.
+        val maxBatches = (maxItems + batchSize - 1) / batchSize
+        val state = (1..maxBatches).fold(PassState()) { state, batch ->
+            if (!state.active) {
+                state
+            } else {
+                val size = minOf(batchSize, maxItems - (batch - 1) * batchSize)
+                val rows = db.withDriver { brainDb ->
+                    brainDb.memoriesQueries.untranslatedBatch(size.toLong()).executeAsList()
+                }
+                if (rows.isEmpty()) {
+                    state.copy(active = false)
+                } else {
+                    val result = translateBatch(rows.map { it.id to it.content }, dryRun)
+                    state.copy(
+                        batches = state.batches + 1,
+                        translated = state.translated + result.translated,
+                        failedBatches = state.failedBatches + (if (result.parseFailed) 1 else 0),
+                        failedItems = state.failedItems + (result.size - result.translated),
+                        runs = state.runs + result,
+                    )
+                }
             }
-            if (rows.isEmpty()) break
-            batches++
-            val result = translateBatch(rows.map { it.id to it.content }, dryRun)
-            batchesRun.add(result)
-            translated += result.translated
-            if (result.parseFailed) failedBatches++
-            failedItems += result.size - result.translated
-            remaining -= size
         }
-        return Report(batches, translated, failedBatches, failedItems, backupTable, batchesRun)
+        return Report(state.batches, state.translated, state.failedBatches, state.failedItems, backupTable, state.runs)
     }
 
     /**

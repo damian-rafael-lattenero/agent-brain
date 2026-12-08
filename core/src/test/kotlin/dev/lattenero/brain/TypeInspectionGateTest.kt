@@ -66,80 +66,95 @@ class TypeInspectionGateTest {
 
     /**
      * Keeps executable characters and line boundaries; removes comments,
-     * string/char literals, raw strings and backticked test names.
+     * string/char literals, raw strings and backticked test names. The lexer
+     * is a tail-recursive fold over the source: one state record and one step
+     * per token, no mutable cursor.
      */
     private fun executableText(source: String): String {
         val out = StringBuilder(source.length)
-        var i = 0
-        var blockDepth = 0
-        var lineComment = false
-        var string = false
-        var rawString = false
-        var character = false
-        var backtick = false
-        while (i < source.length) {
+        lex(source, LexState(), out)
+        return out.toString()
+    }
+
+    private tailrec fun lex(source: String, state: LexState, out: StringBuilder) {
+        if (state.i >= source.length) return
+        val next = state.step(source, out)
+        lex(source, next, out)
+    }
+
+    /** The lexer's position and open construct; the index advances by the token just consumed. */
+    private data class LexState(
+        val i: Int = 0,
+        val blockDepth: Int = 0,
+        val lineComment: Boolean = false,
+        val string: Boolean = false,
+        val rawString: Boolean = false,
+        val character: Boolean = false,
+        val backtick: Boolean = false,
+    ) {
+        fun step(source: String, out: StringBuilder): LexState {
             val c = source[i]
             val one = source.getOrNull(i + 1)
             val two = source.getOrNull(i + 2)
-            when {
+            return when {
                 lineComment -> if (c == '\n') {
-                    lineComment = false
                     out.append('\n')
-                    i += 1
+                    copy(i = i + 1, lineComment = false)
                 } else {
-                    i += 1
+                    copy(i = i + 1)
                 }
                 blockDepth > 0 -> when {
-                    c == '/' && one == '*' -> { blockDepth += 1; i += 2 }
+                    c == '/' && one == '*' -> copy(i = i + 2, blockDepth = blockDepth + 1)
                     c == '*' && one == '/' -> {
-                        blockDepth -= 1
-                        i += 2
-                        if (blockDepth == 0) out.append(' ')
+                        if (blockDepth == 1) out.append(' ')
+                        copy(i = i + 2, blockDepth = blockDepth - 1)
                     }
                     else -> {
                         if (c == '\n') out.append('\n')
-                        i += 1
+                        copy(i = i + 1)
                     }
                 }
                 rawString -> when {
-                    c == '"' && one == '"' && two == '"' -> { rawString = false; i += 3 }
+                    c == '"' && one == '"' && two == '"' -> copy(i = i + 3, rawString = false)
                     else -> {
                         if (c == '\n') out.append('\n')
-                        i += 1
+                        copy(i = i + 1)
                     }
                 }
                 string -> when {
-                    c == '\\' -> i += 2
-                    c == '"' -> { string = false; i += 1 }
+                    c == '\\' -> copy(i = i + 2)
+                    c == '"' -> copy(i = i + 1, string = false)
                     else -> {
                         if (c == '\n') out.append('\n')
-                        i += 1
+                        copy(i = i + 1)
                     }
                 }
                 character -> when {
-                    c == '\\' -> i += 2
-                    c == '\'' -> { character = false; i += 1 }
-                    else -> i += 1
+                    c == '\\' -> copy(i = i + 2)
+                    c == '\'' -> copy(i = i + 1, character = false)
+                    else -> copy(i = i + 1)
                 }
                 backtick -> when {
-                    c == '`' -> { backtick = false; i += 1 }
+                    c == '`' -> copy(i = i + 1, backtick = false)
                     else -> {
                         if (c == '\n') out.append('\n')
-                        i += 1
+                        copy(i = i + 1)
                     }
                 }
                 else -> when {
-                    c == '/' && one == '/' -> { lineComment = true; i += 2 }
-                    c == '/' && one == '*' -> { blockDepth = 1; i += 2 }
-                    c == '"' && one == '"' && two == '"' -> { rawString = true; i += 3 }
-                    c == '"' -> { string = true; i += 1 }
-                    c == '\'' -> { character = true; i += 1 }
-                    c == '`' -> { backtick = true; i += 1 }
-                    else -> { out.append(c); i += 1 }
+                    c == '/' && one == '/' -> copy(i = i + 2, lineComment = true)
+                    c == '/' && one == '*' -> copy(i = i + 2, blockDepth = 1)
+                    c == '"' && one == '"' && two == '"' -> copy(i = i + 3, rawString = true)
+                    c == '"' -> copy(i = i + 1, string = true)
+                    c == '\'' -> copy(i = i + 1, character = true)
+                    c == '`' -> copy(i = i + 1, backtick = true)
+                    else -> {
+                        out.append(c)
+                        copy(i = i + 1)
+                    }
                 }
             }
         }
-        return out.toString()
     }
 
     private companion object {

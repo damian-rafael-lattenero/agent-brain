@@ -83,9 +83,9 @@ class KafkaTransportIT {
             st.executeQuery("SELECT id, ts, kind, sid, turn, source, payload::text FROM bus_events ORDER BY id").use { rs ->
                 val digest = MessageDigest.getInstance("SHA-256")
                 var n = 0
-                while (rs.next()) {
+                generateSequence { if (rs.next()) rs else null }.forEach { row ->
                     n += 1
-                    for (i in 1..7) digest.update((rs.getString(i) ?: "").toByteArray())
+                    for (i in 1..7) digest.update((row.getString(i) ?: "").toByteArray())
                 }
                 "$n:" + digest.digest().joinToString("") { "%02x".format(it) }
             }

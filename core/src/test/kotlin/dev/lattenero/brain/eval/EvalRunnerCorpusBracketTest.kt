@@ -1,15 +1,17 @@
 package dev.lattenero.brain.eval
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The corpus bracket's laws (plan E7): the fixture corpus is materialized on
@@ -55,18 +57,17 @@ class EvalRunnerCorpusBracketTest {
         val failedPath = requireNotNull(failed) { "the temp corpus was never created before the failure" }
         assertThat(Files.exists(failedPath)).isFalse
 
-        var cancelled: Path? = null
         runBlocking {
+            val started = CompletableDeferred<Path>()
             val job = launch {
                 EvalRunner.evalCorpus().use { corpus ->
-                    cancelled = corpus
+                    started.complete(corpus)
                     awaitCancellation()
                 }
             }
-            while (cancelled == null) yield()
+            val cancelledDir = withTimeout(10.seconds) { started.await() }
             job.cancelAndJoin()
+            assertThat(Files.exists(cancelledDir)).isFalse
         }
-        val cancelledDir = requireNotNull(cancelled) { "the temp corpus was never created before cancellation" }
-        assertThat(Files.exists(cancelledDir)).isFalse
     }
 }

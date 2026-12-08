@@ -21,11 +21,11 @@ class HttpClientsTest {
         // A server that accepts the connection and NEVER answers: the only
         // way out is the request timeout itself.
         val server = ServerSocket(0)
-        val staller = thread(isDaemon = true) {
-            while (!server.isClosed) {
-                runCatching { server.accept().use { socket -> socket.getInputStream().read() } }
-            }
+        // One accepted connection at a time until the server closes; accept() is the event, not a spin.
+        val comeAndStall = generateSequence {
+            runCatching { server.accept().use { socket -> socket.getInputStream().read() } }.getOrNull()
         }
+        val staller = thread(isDaemon = true) { comeAndStall.count() }
         try {
             val client = HttpClients.create(1)
             val elapsed = measureTime {

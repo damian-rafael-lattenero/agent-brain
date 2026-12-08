@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kap.Backpressure
+import kap.Behavior
 import kap.Kap
 import kap.KapStream
 import kap.Process
@@ -98,17 +99,22 @@ class FileTailer private constructor(
     val stats: TailStats,
 ) {
     /**
-     * The live byte cursor. Single-writer: only the coroutine inside [poll]
+     * The live byte cursor as a kap [Behavior]: readable without suspension
+     * ([offset], the status surface) and observable as commits
+     * ([offsetUpdates]). Single-writer: only the coroutine inside [poll]
      * advances it (sequential by stream/process construction); a second
      * poll() caller would interleave writes and corrupt the at-least-once
-     * floor the offset file guarantees (ADR-003). The RMW is confined to that
-     * single writer by construction — the rule's concurrent-update scenario
-     * cannot exist here, hence the suppression with the ADR as the reason.
+     * floor the offset file guarantees (ADR-003). One writer is why a plain
+     * [Behavior.set] is the whole RMW story — there is no concurrent update
+     * to lose, hence no compare-and-set and no volatile read-modify-write.
      */
-    @Suppress("VolatileReadModifyWrite")
-    @Volatile
-    var offset: Long = offsets.load()
-        private set
+    private val cursor = Behavior.of(offsets.load())
+
+    /** The current byte cursor. */
+    val offset: Long get() = cursor.current
+
+    /** Offset commits as events: the current cursor first, then one emission per accepted batch. */
+    fun offsetUpdates(): KapStream<Long> = cursor.updates()
 
     /** One poll. Returns the number of events handed to the handler. */
     suspend fun poll(handler: suspend (List<BusEvent>) -> Unit): Int {
@@ -117,8 +123,9 @@ class FileTailer private constructor(
         val (events, consumedBytes, badLines) = read
         if (consumedBytes == 0L) return 0
         if (events.isNotEmpty()) handler(events)
-        offset += consumedBytes
-        offsets.save(offset)
+        val next = offset + consumedBytes
+        cursor.set(next)
+        offsets.save(next)
         stats.add(events.size + badLines, badLines, consumedBytes)
         return events.size
     }
@@ -197,7 +204,7 @@ class FileTailer private constructor(
         var shrank = false
         if (size < offset) {
             log.warn("bus file shrank ({} < {}): truncated or rotated, restarting from 0", size, offset)
-            offset = 0
+            cursor.set(0)
             offsets.save(0)
             shrank = true
         }
@@ -249,13 +256,19 @@ class FileTailer private constructor(
         val buffer = ByteBuffer.allocate(count)
         FileChannel.open(file, StandardOpenOption.READ).use { channel ->
             channel.position(offset)
-            while (buffer.hasRemaining()) {
-                if (channel.read(buffer) < 0) break
-            }
+            fill(channel, buffer)
         }
         buffer.flip()
         return ByteArray(buffer.remaining()).also { buffer.get(it) }
     }
+
+    /** Reads into [buffer] until it is full or the channel ends (blocking IO, no suspension). */
+    private tailrec fun fill(channel: FileChannel, buffer: ByteBuffer): Unit =
+        when {
+            !buffer.hasRemaining() -> Unit
+            channel.read(buffer) < 0 -> Unit
+            else -> fill(channel, buffer)
+        }
 
     companion object {
         const val PROCESS_NAME = "bus-tailer"

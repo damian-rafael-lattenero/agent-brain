@@ -19,8 +19,8 @@ mcp-kotlin-sdk = "0.16.0"
 # carries the 2026-11-08 self-audit fixes (traverseSettled honors Law 1 —
 # this repo's MemoryWorker folds over traverseSettled). 5.4.0 (16/11) adds
 # KapProcess, Signal, the Meter SPI and the reusable law suites — additive,
-# no API removed.
-kap = "5.8.0"
+# no API removed. 5.10.0 adds ProcessHandle.beats, the heartbeat as events.
+kap = "5.10.0"
 ksp = "2.3.12"
 arrow = "2.1.2"
 detekt = "2.0.0-alpha.6"

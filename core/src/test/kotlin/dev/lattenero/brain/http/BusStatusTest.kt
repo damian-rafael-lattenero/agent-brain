@@ -9,7 +9,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import java.nio.file.Files
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @Tag("e2e")
@@ -67,9 +66,7 @@ class BusStatusTest {
             supervisorScope {
                 val handle = brain.bus.process().startIn(this)
                 try {
-                    withTimeout(10.seconds) {
-                        while (!handle.heartbeatAge().isFinite()) delay(5.milliseconds)
-                    }
+                    withTimeout(10.seconds) { handle.beats.first() }
                     val live = brain.bus.status(handle)
                     assertThat(live.restarts).isZero
                     assertThat(live.heartbeatAgeMs).isNotNull

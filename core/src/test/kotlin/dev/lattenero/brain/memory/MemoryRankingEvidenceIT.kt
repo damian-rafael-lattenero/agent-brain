@@ -166,8 +166,8 @@ class MemoryRankingEvidenceIT {
 
     private fun ranks(rs: java.sql.ResultSet): MutableMap<Long, Int> {
         val out = mutableMapOf<Long, Int>()
-        var rank = 1
-        while (rs.next()) out[rs.getLong(1)] = rank++
+        generateSequence { if (rs.next()) rs.getLong(1) else null }
+            .forEach { id -> out[id] = out.size + 1 }
         return out
     }
 

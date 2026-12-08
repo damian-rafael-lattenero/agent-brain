@@ -134,8 +134,8 @@ class MemorySearchEquivalenceIT {
 
     private fun rankMap(rs: java.sql.ResultSet): MutableMap<Long, Int> {
         val ranks = mutableMapOf<Long, Int>()
-        var rank = 1
-        while (rs.next()) ranks[rs.getLong(1)] = rank++
+        generateSequence { if (rs.next()) rs.getLong(1) else null }
+            .forEach { id -> ranks[id] = ranks.size + 1 }
         return ranks
     }
 
