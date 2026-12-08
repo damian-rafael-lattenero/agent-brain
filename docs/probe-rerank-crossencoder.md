@@ -103,3 +103,27 @@ Verdict: the mechanism clears the dev gate that was fixed before the run
 `rag_rerank_stage = listwise | cross | cross_then_listwise` (default
 `listwise`); the curated 240 suite and the one-shot frozen-holdout
 verification decide the product config.
+
+## 2026-12-08 — CE membership + listwise order (the hybrid), dev-120
+
+The CE-only holdout read exposed the split: on `holdout-240` the CE lifted
+top-5 to 96.6% (229/237, frozen listwise 220) but dropped top-1 to 70.0%
+(166, frozen listwise 188). Membership and ordering want different
+instruments, so the pre-declared hybrid gives each one its own: the CE picks
+the five out of 20 candidates (diversity cap intact), then the shipped
+listwise rerank permutes those five — it can only reorder, never replace, so
+top-5 keeps the CE's lift.
+
+Offline probe (CE int8 local + the product `Rerank` prompt on
+`deepseek-v4.1-flash`, temperature 0; no embeddings leg, so a 429 cannot
+abort the measurement):
+
+| order | top-5 | top-1 | MRR |
+|---|---:|---:|---:|
+| shipped listwise (k=5) | 112/120 | 97/120 | 0.860 |
+| CE over top 20 alone | 116/120 | 99/120 | 0.881 |
+| **CE five → listwise order** | **116/120** | **100/120** | **0.895** |
+
+0 chat failures; 9 top-1 fixed vs 6 broken against listwise (net +3). The
+ordering stage earns its keep on a better five: +4 top-5 and +3 top-1 over
+the shipped path, +1 top-1 over the CE's own order. Dev gate cleared again.
