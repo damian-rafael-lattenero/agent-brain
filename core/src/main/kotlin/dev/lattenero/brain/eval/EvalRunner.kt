@@ -115,6 +115,8 @@ data class EvalReport(
     val matrixId: String? = null,
     val chatModel: String? = null,
     val rerank: Boolean = false,
+    /** Which second stage rode: listwise | cross | cross_then_listwise. */
+    val rerankStage: String? = null,
 )
 
 /**
@@ -130,6 +132,8 @@ data class EvalOptions(
     val timeSource: TimeSource = TimeSource.Monotonic,
     val wallClock: () -> Instant = Instant::now,
     val rerank: Boolean = false,
+    /** The second stage the config named when the run started; null on chat-free lanes. */
+    val rerankStage: String? = null,
     /** Adds the HyDE hypothesis leg to every recall query; chat-free lanes ignore it. */
     val hyde: Boolean = false,
     /** The deterministic lane: no restatement, decomposition or reranker model call. */
@@ -446,6 +450,7 @@ class EvalRunner(
             durationMs = durationMs,
             matrixId = options.matrixId,
             rerank = options.rerank,
+            rerankStage = options.rerankStage,
         )
     }
 
@@ -489,7 +494,7 @@ class EvalRunner(
 
         /** The single-run artifact: header, gate, aggregates and the per-case table that matches the suite kind. */
         fun markdown(report: EvalReport): String = buildString {
-            val stage = if (report.rerank) " · rerank" else ""
+            val stage = if (report.rerank) " · rerank(${report.rerankStage ?: "listwise"})" else ""
             appendLine("# eval: ${report.suite} (${report.kind.label}) · ${report.model} (${report.provider})$stage")
             appendLine()
             val matrix = report.matrixId?.let { " · matrix $it" }.orEmpty()

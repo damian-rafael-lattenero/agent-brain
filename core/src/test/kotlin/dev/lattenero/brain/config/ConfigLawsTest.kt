@@ -57,6 +57,8 @@ class ConfigLawsTest {
         "kafka_bootstrap" to { c -> c.kafkaBootstrap },
         "kafka_topic" to { c -> c.kafkaTopic },
         "kafka_group" to { c -> c.kafkaGroup },
+        "rag_rerank_stage" to { c -> c.ragRerankStage },
+        "rag_cross_model" to { c -> c.ragCrossModel },
     )
 
     /** Every integer knob and the field it lands in. */
@@ -73,6 +75,9 @@ class ConfigLawsTest {
         "bus_poll_ms" to { c -> c.busPollMs },
         "index_doc_concurrency" to { c -> c.indexDocConcurrency },
         "rag_retrieval_depth" to { c -> c.ragRetrievalDepth },
+        "rag_cross_depth" to { c -> c.ragCrossDepth },
+        "rag_cross_max_tokens" to { c -> c.ragCrossMaxTokens },
+        "rag_cross_threads" to { c -> c.ragCrossThreads },
         "rag_context_concurrency" to { c -> c.ragContextConcurrency },
         "rag_context_per_minute" to { c -> c.ragContextPerMinute },
         "embed_concurrency" to { c -> c.embedConcurrency },

@@ -41,6 +41,7 @@ class BrainLifecycleTest {
         Brain.resource(config, FakeProvider(config.embedDim), FakeChatProvider(), releases::add)
 
     private val releaseOrder = listOf(
+        Brain.COMPONENT_CROSS_ENCODER,
         Brain.COMPONENT_CHAT,
         Brain.COMPONENT_PROVIDER,
         Brain.COMPONENT_CHAT_HTTP,

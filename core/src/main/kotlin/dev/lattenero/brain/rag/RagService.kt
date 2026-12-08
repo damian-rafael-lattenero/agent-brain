@@ -5,15 +5,17 @@ import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.ProviderException
 import kotlinx.serialization.Serializable
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.sql.SQLException
 
 /**
- * `rerank` is the product default: it asks the listwise second stage
- * ([Rerank]) to permute the already-selected top five. Membership never
- * changes, so top-5 answer and evidence coverage cannot regress; only their
- * order improves. A request that cannot spend a chat call sets `rerank=false`.
- * A chat failure mid-run degrades honestly to the fused order.
+ * `rerank` is the product default: the second stage named by the policy's
+ * [RerankStage] rides. LISTWISE asks [Rerank] to permute the selected five;
+ * CROSS lets the local [CrossEncoder] rank a wider window and select k;
+ * CROSS_THEN_LISTWISE lets the encoder choose the five and the listwise model
+ * order them. A stage that fails mid-run degrades to the order it received,
+ * and `reranked=false` says so.
  *
  * The default product path is document-first: candidates are grouped by
  * document, scored by hierarchical RRF (best rank per leg), and selected one
@@ -111,8 +113,12 @@ class RagService(
     private val chat: ChatProvider? = null,
     private val documentTexts: DocumentTextReader? = null,
     private val policy: RetrievalPolicy = RetrievalPolicy(),
+    crossEncoder: CrossEncoder? = null,
 ) {
     private val log = LoggerFactory.getLogger("agent-brain.rag")
+
+    /** The second-stage dispatch as one value: which mechanism rides, and the honest flag. */
+    private val dispatch = RerankDispatch(chat, crossEncoder, policy.rerankStage, log)
 
     /**
      * One degradation shape for every OPTIONAL chat stage (expansion,
@@ -142,10 +148,10 @@ class RagService(
         if (request.k !in 1..MAX_K) throw RagQueryException("k must be between 1 and $MAX_K")
         val queryLegs = QueryExpansion.legs(text, restate(text))
         // The reranker sees the document-level pool; a document is ranked once,
-        // never once per chunk. The public k cuts after that ranking.
-        // The legs may propose deeper than the public k: the near misses live at
-        // chunk rank 6-20, and selection still cuts at k (measured atlas).
-        val retrievalK = maxOf(request.k, policy.legDepth)
+        // never once per chunk. The public k cuts after that ranking. The legs
+        // may propose deeper than the public k, and the cross stage widens the
+        // selection window once more: the policy owns both depths.
+        val retrievalK = policy.retrievalDepth(request.k)
         val relaxed = request.relaxed || policy.relaxedByDefault
         val fused = if (request.iterate) {
             searchIterated(queryLegs, text, retrievalK, request.hyde, relaxed)
@@ -161,21 +167,24 @@ class RagService(
         ) { reason ->
             log.warn("document coverage: the read failed ({}); ranking falls back to the leg votes", reason)
         }
-        val selected = DocumentSelection.select(fused.documents, request.k, terms, coverage, exactTerms)
-        val rerankRequested: Boolean = request.rerank ?: (chat != null)
-        val (hits, reranked) = if (rerankRequested) {
-            val (ordered, applied) = rerank(text, selected)
-            ordered.take(request.k) to applied
-        } else {
-            selected to false
+        val selected = DocumentSelection.select(
+            fused.documents,
+            policy.selectionDepth(request.k),
+            terms,
+            coverage,
+            exactTerms,
+        )
+        val outcome = dispatch.apply(request, text, selected) { q, candidateHits ->
+            rerank(q, candidateHits)
         }
+        val hits = outcome.hits
         val topSim = hits.mapNotNull { it.similarity }.maxOrNull()
         val response = QueryResponse(
             query = text,
             embedModel = provider.model,
             hits = hits,
             citations = hits.map { Citation(it.uri, it.title, it.heading, it.ordinal, it.score) },
-            reranked = reranked,
+            reranked = outcome.reranked,
             topSimilarity = topSim,
             relevant = topSim != null && topSim >= CONFIDENCE_FLOOR,
             searched = queryLegs.primary,
@@ -183,8 +192,8 @@ class RagService(
         val trace = RetrievalTrace(
             legs = fused.legs,
             fused = TracedHit.of(fused.hits),
-            rerankRequested = rerankRequested,
-            reranked = reranked,
+            rerankRequested = outcome.requested,
+            reranked = outcome.reranked,
             final = TracedHit.of(hits),
         )
         return QueryExecution(response, trace)
@@ -323,8 +332,8 @@ class RagService(
     }
 
     /**
-     * The second stage. No chat wired = a config error, thrown loudly — a
-     * caller asking for a stage that cannot exist is a mistake, not weather.
+     * The listwise second stage. No chat wired = a config error, thrown loudly —
+     * a caller asking for a stage that cannot exist is a mistake, not weather.
      * A chat failure or an unparsable verdict mid-run degrades to the fused
      * order with `reranked = false` (the rerank is best-effort BY DESIGN: a
      * broken reranker must never break retrieval).
@@ -364,5 +373,64 @@ class RagService(
          * hit served on noise (the safe error direction).
          */
         const val CONFIDENCE_FLOOR = 0.55
+    }
+}
+
+/** The second stage's result: the served hits, whether it was asked for, and whether it rode. */
+private data class RerankOutcome(val hits: List<Hit>, val requested: Boolean, val reranked: Boolean)
+
+private class RerankDispatch(
+    private val chat: ChatProvider?,
+    private val crossEncoder: CrossEncoder?,
+    private val stage: RerankStage,
+    private val log: Logger,
+) {
+    suspend fun apply(
+        request: QueryRequest,
+        query: String,
+        selected: List<Hit>,
+        listwise: suspend (String, List<Hit>) -> Pair<List<Hit>, Boolean>,
+    ): RerankOutcome {
+        val crossStage = stage != RerankStage.LISTWISE
+        val requested = request.rerank ?: (chat != null || (crossStage && crossEncoder != null))
+        return if (!requested) {
+            RerankOutcome(selected.take(request.k), requested = false, reranked = false)
+        } else if (!crossStage) {
+            val (ordered, applied) = listwise(query, selected)
+            RerankOutcome(ordered.take(request.k), requested = true, reranked = applied)
+        } else {
+            val (ordered, applied) = crossRerank(query, selected, request.k, if (chat == null) null else listwise)
+            RerankOutcome(ordered, requested = true, reranked = applied)
+        }
+    }
+
+    /**
+     * The cross-encoder stage: score the whole window, order by score, select k
+     * with the product's diversity law. An inference failure degrades to the
+     * selection order with `reranked = false`; a cross stage without an encoder
+     * is a config error, thrown here. The hybrid hands the encoder's five to
+     * [listwise]; a chat failure leaves the encoder's order and `reranked = true`
+     * still tells the truth — the second stage did ride.
+     */
+    private suspend fun crossRerank(
+        query: String,
+        candidates: List<Hit>,
+        k: Int,
+        listwise: (suspend (String, List<Hit>) -> Pair<List<Hit>, Boolean>)?,
+    ): Pair<List<Hit>, Boolean> {
+        val wired = crossEncoder
+            ?: throw RagQueryException("cross rerank requested but no cross-encoder is wired")
+        val scores = try {
+            wired.score(query, candidates.map { it.content })
+        } catch (e: CrossEncoderException) {
+            log.warn("cross rerank: the model call failed ({}) — the selection order stands", e.message)
+            return candidates.take(k) to false
+        }
+        val ordered = CrossEncoderRerank.select(candidates, scores, k)
+        return if (stage == RerankStage.CROSS_THEN_LISTWISE && listwise != null) {
+            listwise(query, ordered).first to true
+        } else {
+            ordered to true
+        }
     }
 }

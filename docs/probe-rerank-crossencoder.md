@@ -72,3 +72,34 @@ never retrieved).
 - This probe adds the mechanism taxonomy to the runbook: listwise-LLM ✗ (×2),
   pointwise cross-encoder ✓ on curated candidates / ✗ on real queries (so far),
   bi-encoder second leg (the bilingual expansion) ✓ additive by construction.
+
+## 2026-12-08 — the bounded cross-encoder, second read (dev-120)
+
+Method: 120 fresh questions (`dev-120`, disjoint from every frozen holdout);
+the product retrieval's depth-50 candidate set exported per case from the
+in-process CLI with the live config; `BAAI/bge-reranker-base` scored every
+(question, chunk) pair; the order took the top five under the product's
+diversity cap. Baselines: the shipped listwise rerank report (k=5) and the
+depth-50 pool's own order.
+
+| order | top-5 | top-1 | MRR |
+|---|---:|---:|---:|
+| depth-50 pool, no rerank | 108/120 | 74/120 | 0.745 |
+| shipped listwise rerank (k=5) | 112/120 | 97/120 | 0.860 |
+| CE over top 5 | 108 | 96 | 0.836 |
+| CE over top 10 | 111 | 94 | 0.836 |
+| **CE over top 20, full content, 512 tokens** | **117** | **97** | **0.875** |
+| CE over top 20, 600-char snippets | 112 | 77 | 0.748 |
+| CE over top 20, title + 600-char snippets | 104 | 65 | 0.676 |
+
+The production artifact (int8 ONNX, 279 MB, `model-int8.onnx`) reproduces the
+mechanism on CPU: 116/99/MRR 0.881; fp32-to-int8 score correlation 0.983;
+20 pairs cost 4.3 s p50 at 512 tokens, 1.7 s at 256. Input shape matters more
+than model size here: truncating to the LLM's 600-char snippet destroys the
+top-1 lift, so the stage sees full chunk content up to 512 tokens.
+
+Verdict: the mechanism clears the dev gate that was fixed before the run
+(top-5 ≥ 114, top-1 ≥ 97) with the artifact that ships. It is integrated as
+`rag_rerank_stage = listwise | cross | cross_then_listwise` (default
+`listwise`); the curated 240 suite and the one-shot frozen-holdout
+verification decide the product config.

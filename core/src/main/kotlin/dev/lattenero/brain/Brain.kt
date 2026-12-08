@@ -40,10 +40,12 @@ import dev.lattenero.brain.rag.DocQuestionsGenerator
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.IndexerOptions
+import dev.lattenero.brain.rag.OnnxCrossEncoder
 import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
+import dev.lattenero.brain.rag.RerankStage
 import dev.lattenero.brain.rag.RetrievalPolicy
 import kap.CircuitBreaker
 import kap.RateLimiter
@@ -76,6 +78,8 @@ class Brain private constructor(
     val provider: EmbeddingProvider,
     val chat: ChatProvider,
     val bus: BusPipeline,
+    val rerankStage: RerankStage,
+    val crossEncoder: OnnxCrossEncoder?,
 ) {
     val migrator: Migrator = Migrator(db, config.embedDim)
     val readiness: Readiness = Readiness(config, db, migrator, provider)
@@ -106,7 +110,10 @@ class Brain private constructor(
         RetrievalPolicy(
             relaxedByDefault = config.ragRelaxedLexical,
             legDepth = config.ragRetrievalDepth,
+            rerankStage = rerankStage,
+            crossDepth = config.ragCrossDepth,
         ),
+        crossEncoder,
     )
 
     val answer: AnswerService = AnswerService(rag, chat)
@@ -308,6 +315,7 @@ class Brain private constructor(
         const val COMPONENT_CHAT_HTTP = "chat-http-client"
         const val COMPONENT_PROVIDER = "embedding-provider"
         const val COMPONENT_CHAT = "chat-provider"
+        const val COMPONENT_CROSS_ENCODER = "cross-encoder"
 
         /**
          * The whole composition as one [Resource]. Acquisition is ordered
@@ -364,12 +372,40 @@ class Brain private constructor(
                             acquire = { BusPipeline.of(config, db).evalGraph() },
                             release = { },
                         )
-                        Resource.zip(provider, chat, bus) { providerValue, chatValue, busPipeline ->
-                            Brain(config, db, client, chatClient, providerValue, chatValue, busPipeline)
+                        val rerankStage = RerankStage.parse(config.ragRerankStage)
+                        val crossEncoder = crossEncoderResource(config, rerankStage, onRelease)
+                        Resource.zip(provider, chat, bus, crossEncoder) {
+                                providerValue, chatValue, busPipeline, encoder ->
+                            Brain(
+                                config, db, client, chatClient, providerValue, chatValue, busPipeline,
+                                rerankStage, encoder,
+                            )
                         }
                     }
                 }
         }
+
+        /**
+         * The optional cross-encoder as one owned component: LISTWISE builds
+         * nothing; every other stage loads the artifact at acquisition, so a
+         * missing model fails startup loudly instead of every query.
+         */
+        private fun crossEncoderResource(
+            config: Config,
+            stage: RerankStage,
+            onRelease: (String) -> Unit,
+        ): Resource<OnnxCrossEncoder?> = component(
+            name = COMPONENT_CROSS_ENCODER,
+            onRelease = onRelease,
+            acquire = {
+                if (stage == RerankStage.LISTWISE) {
+                    null
+                } else {
+                    OnnxCrossEncoder.load(config.crossModelPath(), config.ragCrossMaxTokens, config.ragCrossThreads)
+                }
+            },
+            close = { it?.close() },
+        )
 
         /** One owned component: [close] always runs, the observer only records it. */
         private fun <A> component(

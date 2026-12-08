@@ -472,6 +472,7 @@ private fun evalSuite(invocation: EvalInvocation): Int {
             gate = gate,
             prices = invocation.prices,
             rerank = invocation.flags.rerank,
+            rerankStage = if (invocation.flags.rerank) invocation.config.ragRerankStage else null,
             hyde = invocation.flags.hyde,
             chatFree = invocation.flags.chatFree,
             relaxed = invocation.flags.relaxed,

@@ -26,6 +26,12 @@ dependencies {
     implementation(libs.kafka.clients)
     implementation(libs.bundles.logging)
     implementation(libs.bundles.kap)
+    // The local cross-encoder: the DJL ONNX engine runs the int8 model through
+    // its typed NDList API, the DJL tokenizer builds the pair inputs.
+    implementation(libs.onnxruntime)
+    implementation(libs.djl.api)
+    implementation(libs.djl.tokenizers)
+    implementation(libs.djl.onnxruntime)
     // The Meter SPI's exporter side (kap 5.4.0): the worker's cycle counters
     // ride the standard Meter and the Prometheus registry renders them into
     // the existing /metrics exposition.
@@ -78,7 +84,9 @@ application {
     // The corpus is held in memory during a scan. `index` reads a handful of
     // docs, but `index-repos` walks whole repositories (the ZCode checkout is
     // ~150 MB of text), so 256m ran out of heap on the default repo set.
-    applicationDefaultJvmArgs = listOf("-Xmx768m", "-XX:+UseSerialGC")
+    // The ONNX Runtime JNI load is a restricted method on JDK 25: grant it
+    // explicitly instead of riding a warning that a future JDK turns fatal.
+    applicationDefaultJvmArgs = listOf("-Xmx768m", "-XX:+UseSerialGC", "--enable-native-access=ALL-UNNAMED")
 }
 
 val serviceEnv = mapOf(

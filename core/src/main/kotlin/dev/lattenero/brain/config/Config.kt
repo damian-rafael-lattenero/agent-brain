@@ -125,6 +125,14 @@ data class Config(
     val ragRelaxedLexical: Boolean = false,
     /** Chunks each retrieval leg may propose before selection; 0 = tie to k (the old behavior). */
     val ragRetrievalDepth: Int = 0,
+    /** The second stage: listwise | cross | cross_then_listwise. */
+    val ragRerankStage: String = "listwise",
+    /** The cross-encoder's candidate window before it selects k. */
+    val ragCrossDepth: Int = 20,
+    /** The ONNX artifact directory, relative to [base] unless absolute. */
+    val ragCrossModel: String = "models/bge-reranker-base",
+    val ragCrossMaxTokens: Int = 512,
+    val ragCrossThreads: Int = 4,
     val embedConcurrency: Int,
     val embedBreakerFailures: Int,
     val embedBreakerResetS: Int,
@@ -141,6 +149,9 @@ data class Config(
     val logDir: Path get() = base.resolve("logs")
     val busFile: Path get() = base.resolve("bus-events.jsonl")
     val corpusFile: Path get() = base.resolve("corpus.txt")
+
+    /** The cross-encoder artifacts: an absolute knob stands, a relative one resolves under [base]. */
+    fun crossModelPath(): Path = Paths.get(ragCrossModel).let { if (it.isAbsolute) it else base.resolve(it) }
 
     /** The effective knobs with secrets redacted, for /health and the CLI. */
     fun snapshot(): JsonObject = buildJsonObject {
@@ -184,6 +195,11 @@ data class Config(
         put("rag_questions", ragQuestions)
         put("rag_relaxed_lexical", ragRelaxedLexical)
         put("rag_retrieval_depth", ragRetrievalDepth)
+        put("rag_rerank_stage", ragRerankStage)
+        put("rag_cross_depth", ragCrossDepth)
+        put("rag_cross_model", ragCrossModel)
+        put("rag_cross_max_tokens", ragCrossMaxTokens)
+        put("rag_cross_threads", ragCrossThreads)
         put("rag_context_concurrency", ragContextConcurrency)
         put("rag_context_per_minute", ragContextPerMinute)
         put("bus_file", busFile.toString())
@@ -222,6 +238,8 @@ data class Config(
             "kafka_bootstrap" to "127.0.0.1:19092",
             "kafka_topic" to "agent-brain.bus",
             "kafka_group" to "agent-brain",
+            "rag_rerank_stage" to "listwise", // listwise | cross | cross_then_listwise
+            "rag_cross_model" to "models/bge-reranker-base",
         )
 
         val INT_DEFAULTS: Map<String, Int> = linkedMapOf(
@@ -240,6 +258,11 @@ data class Config(
             "bus_poll_ms" to 500,
             "index_doc_concurrency" to 2,
             "rag_retrieval_depth" to 0,
+            // The cross-encoder window: 20 candidates, the measured dev ceiling.
+            "rag_cross_depth" to 20,
+            "rag_cross_max_tokens" to 512,
+            // The session's intra-op threads; one inference runs at a time.
+            "rag_cross_threads" to 4,
             // one in-flight call: a remote judge provider raises this in config.json.
             "rag_context_concurrency" to 1,
             // 0 = unbounded; the remote provider's measured per-minute admission cap.
@@ -276,13 +299,32 @@ data class Config(
             configPath: Path,
             env: Map<String, String>,
             fileCfg: JsonObject,
+        ): Config = assemble(base, configPath, env, ConfigReader(env, fileCfg))
+
+        /** The keys resolved once: secrets never land in the file, and the chat falls back to the judge. */
+        private data class ApiKeys(val judge: String, val chat: String, val opencode: String, val glm: String)
+
+        private fun apiKeys(env: Map<String, String>, base: Path): ApiKeys {
+            fun secret(name: String): String = env[name]?.trim().takeUnless { it.isNullOrEmpty() }.orEmpty()
+            val judge = secret("JUDGE_API_KEY").ifBlank { judgeKeyFile(base) }
+            return ApiKeys(
+                judge = judge,
+                chat = secret("OPENAI_API_KEY").ifBlank { judge },
+                opencode = opencodeKey(env),
+                glm = env["GLM_API_KEY"] ?: env["ZAI_API_KEY"] ?: "",
+            )
+        }
+
+        private fun assemble(
+            base: Path,
+            configPath: Path,
+            env: Map<String, String>,
+            reader: ConfigReader,
         ): Config {
-            val reader = ConfigReader(env, fileCfg)
             val str: (String) -> String = reader::text
             val int: (String) -> Int = reader::integer
             val bool: (String) -> Boolean = reader::flag
-            fun secret(name: String): String = env[name]?.trim().takeUnless { it.isNullOrEmpty() }.orEmpty()
-            val judgeKey: String = secret("JUDGE_API_KEY").ifBlank { judgeKeyFile(base) }
+            val keys = apiKeys(env, base)
             return Config(
                 base = base,
                 configPath = configPath,
@@ -298,18 +340,18 @@ data class Config(
                 ollamaModel = str("ollama_model"),
                 glmBaseUrl = str("glm_base_url"),
                 glmModel = str("glm_model"),
-                glmApiKey = env["GLM_API_KEY"] ?: env["ZAI_API_KEY"] ?: "",
-                opencode = OpencodeConfig(str("opencode_base_url"), str("opencode_model"), opencodeKey(env)),
+                glmApiKey = keys.glm,
+                opencode = OpencodeConfig(str("opencode_base_url"), str("opencode_model"), keys.opencode),
                 chatProvider = str("chat_provider"),
                 chatModel = str("chat_model"),
                 chatBaseUrl = str("chat_base_url"),
-                chatApiKey = secret("OPENAI_API_KEY").ifBlank { judgeKey },
+                chatApiKey = keys.chat,
                 glmChatModel = str("glm_chat_model"),
                 chatTimeoutS = int("chat_timeout_s"),
                 judgeProvider = str("judge_provider"),
                 judgeBaseUrl = str("judge_base_url"),
                 judgeModel = str("judge_model"),
-                judgeApiKey = judgeKey,
+                judgeApiKey = keys.judge,
                 judgeTimeoutS = int("judge_timeout_s"),
                 memoryWorker = bool("memory_worker"),
                 memoryPollMs = int("memory_poll_ms"),
@@ -323,6 +365,9 @@ data class Config(
                 ragQuestions = bool("rag_questions"),
                 ragRelaxedLexical = bool("rag_relaxed_lexical"),
                 ragRetrievalDepth = int("rag_retrieval_depth"),
+                ragRerankStage = str("rag_rerank_stage"), ragCrossDepth = int("rag_cross_depth"),
+                ragCrossModel = str("rag_cross_model"), ragCrossMaxTokens = int("rag_cross_max_tokens"),
+                ragCrossThreads = int("rag_cross_threads"),
                 ragContextConcurrency = int("rag_context_concurrency"),
                 ragContextPerMinute = int("rag_context_per_minute"),
                 embedConcurrency = int("embed_concurrency"),

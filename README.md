@@ -177,6 +177,10 @@ default. An unknown key in the file is a startup error. `OPENCODE_API_KEY`
 | `chat_provider` / `chat_model` / `glm_chat_model` / `chat_timeout_s` | `ollama` / `qwen2.5:1.5b` / `glm-4.5-flash` / `120` | the extraction model (structured JSON output) |
 | `memory_worker` / `memory_poll_ms` / `memory_half_life_days` | `true` / `2000` / `30` | extraction worker inside `serve`; recall decay half-life |
 | `embed_breaker_failures` / `embed_breaker_reset_s` | `5` / `30` | circuit breaker in front of the embedding provider |
+| `rag_relaxed_lexical` / `rag_retrieval_depth` | `false` / `0` | the OR-lexeme leg on every query; chunks each leg proposes before selection (`0` = public k) |
+| `rag_rerank_stage` | `listwise` | `listwise` (chat permutation of the five), `cross` (local ONNX cross-encoder over a wider window), `cross_then_listwise` (encoder selects, chat orders) |
+| `rag_cross_depth` / `rag_cross_max_tokens` / `rag_cross_threads` | `20` / `512` / `4` | the encoder's candidate window, truncation and ONNX intra-op threads |
+| `rag_cross_model` | `models/bge-reranker-base` | artifact directory (`model-int8.onnx` + `tokenizer.json`), relative to `AB_BASE` unless absolute |
 
 `AB_BASE` (default `~/.zcode/agent-brain`) moves every derived path: state,
 logs, the bus file, the config file.

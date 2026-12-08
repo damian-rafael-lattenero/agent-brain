@@ -11,9 +11,20 @@ data class RetrievalPolicy(
     val legDepth: LegDepth = 0,
     /** Independent base legs may retrieve together, bounded by this value. */
     val legConcurrency: LegConcurrency = 2,
+    /** The second stage: the shipped listwise rerank, the local cross-encoder, or both. */
+    val rerankStage: RerankStage = RerankStage.LISTWISE,
+    /** The cross-encoder's candidate window before it selects the public k. */
+    val crossDepth: CrossDepth = 20,
 ) {
     init {
         require(legDepth >= 0) { "leg depth must not be negative, got $legDepth" }
         require(legConcurrency > 0) { "leg concurrency must be positive, got $legConcurrency" }
+        require(crossDepth > 0) { "cross depth must be positive, got $crossDepth" }
     }
+
+    /** How many candidates selection keeps before the second stage cuts to k. */
+    fun selectionDepth(k: Int): Int = if (rerankStage == RerankStage.LISTWISE) k else maxOf(k, crossDepth)
+
+    /** How deep every leg proposes: never less than the selection window. */
+    fun retrievalDepth(k: Int): Int = maxOf(selectionDepth(k), legDepth)
 }
