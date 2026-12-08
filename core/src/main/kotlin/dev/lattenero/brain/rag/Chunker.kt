@@ -136,7 +136,12 @@ class Chunker(
 
     private fun windows(heading: String, para: String): List<Piece> {
         val step = targetChars - overlapChars
-        return generateSequence(0) { start -> (start + step).takeIf { it < para.length } }
+        // The next window starts only when THIS one does not already reach the
+        // end: `start + targetChars < length`. Testing `start + step < length`
+        // instead emits a short tail window the pre-fold chunker never made —
+        // a corpus change hiding inside a refactor (measured 2026-12-08: seven
+        // top-5 misses in the first 63 frozen cases).
+        return generateSequence(0) { start -> (start + step).takeIf { start + targetChars < para.length } }
             .map { start -> Piece(heading, para.substring(start, minOf(start + targetChars, para.length))) }
             .toList()
     }

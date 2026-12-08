@@ -109,6 +109,33 @@ class ChunkerTest {
         assertThat(chunks[0].content).endsWith(overlap)
     }
 
+    /**
+     * The window count law: a window that already reaches the end is the LAST
+     * one. Counting by "the next start still falls inside the text" instead
+     * emits a short tail window (measured 2026-12-08: a fold refactor did
+     * exactly that and changed the corpus; seven top-5 misses in the first 63
+     * frozen cases). A paragraph shorter than the target stays ONE piece.
+     */
+    @Test
+    fun `a paragraph shorter than the target is one window, never a tail piece`() {
+        val para = "x".repeat(85)
+        val chunks = Chunker(targetChars = 200, overlapChars = 60).chunk("T", para)
+        assertThat(chunks).hasSize(1)
+        assertThat(chunks.single().content).endsWith(para)
+    }
+
+    @Test
+    fun `windows stop at the one that reaches the end`() {
+        // 450 chars, target 200, overlap 60 (step 140): windows at 0, 140, 280 —
+        // the third reaches 450 and is the last. Counting by "next start is
+        // still inside the text" (start + step < length) would start a fourth
+        // at 420: a 30-char tail piece the corpus never had.
+        val para = "x".repeat(450)
+        val chunks = Chunker(targetChars = 200, overlapChars = 60).chunk("T", para)
+        assertThat(chunks).hasSize(3)
+        assertThat(chunks.last().content).endsWith(para.takeLast(20))
+    }
+
     @Test
     fun `deterministic and parameter-checked`() {
         val text = "# A\n" + "x ".repeat(500) + "\n# B\ny"
