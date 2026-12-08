@@ -13,6 +13,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
+import dev.lattenero.brain.chat.ChatException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -119,5 +120,37 @@ class HttpProvidersTest {
         assertThatThrownBy { kotlinx.coroutines.runBlocking { provider.embed(listOf("x")) } }
             .hasMessageContaining("3-dimensional")
             .hasMessageContaining("expects 2")
+    }
+
+    /**
+     * The transience contract (measured 2026-12-08: an OpenCode 429 window
+     * killed a 92-minute holdout suite). Overloaded and server-side statuses
+     * are retryable LATER by whoever owns the decision; a rejected key or a
+     * wrong shape fails identically forever. No timer lives in the provider.
+     */
+    @Test
+    fun `429 and 5xx are transient, a rejected key is not`() = runTest {
+        val openAi: (String, HttpStatusCode, String) -> ProviderException =
+            openAiErrors { message, transient -> ProviderException(message, transient = transient) }
+        assertThat(openAi("u", HttpStatusCode.TooManyRequests, "overloaded").transient).isTrue()
+        assertThat(openAi("u", HttpStatusCode.InternalServerError, "boom").transient).isTrue()
+        assertThat(openAi("u", HttpStatusCode.ServiceUnavailable, "down").transient).isTrue()
+        assertThat(openAi("u", HttpStatusCode.Unauthorized, "rejected").transient).isFalse()
+        assertThat(openAi("u", HttpStatusCode.NotFound, "nope").transient).isFalse()
+    }
+
+    @Test
+    fun `the chat wrapper keeps the vendor's words and the flag`() = runTest {
+        val chat: (String, HttpStatusCode, String) -> ProviderException =
+            openAiErrors { message, transient -> ChatException(message, transient = transient) }
+        val failure = chat("u", HttpStatusCode.TooManyRequests, "inference service is overloaded")
+        assertThat(failure.transient).isTrue()
+        assertThat(failure.message).contains("HTTP 429").contains("overloaded")
+    }
+
+    @Test
+    fun `a transport failure is transient while a dimension mismatch is not`() = runTest {
+        assertThat(ProviderUnavailable("timed out").transient).isTrue()
+        assertThat(DimensionMismatch("provider", "model", 4, 3).transient).isFalse()
     }
 }

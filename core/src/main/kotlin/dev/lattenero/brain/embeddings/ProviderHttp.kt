@@ -9,10 +9,25 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import org.slf4j.LoggerFactory
 import java.io.IOException
 
 /** How much of an error body a provider message previews. */
 const val PROVIDER_ERROR_TAIL = 200
+
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val HTTP_SERVER_ERROR = 500
+
+private val log = LoggerFactory.getLogger("dev.lattenero.brain.embeddings.ProviderHttp")
+
+/**
+ * Overloaded or failing server-side: the same request may succeed on a LATER
+ * attempt. No timer lives here (owner law 2026-12-08: waits are event-bound) —
+ * the flag rides the exception and the caller decides: the eval re-grades the
+ * case after the rest of the suite (spacing = work, not sleep), a live query
+ * fails fast and its caller retries.
+ */
+private fun HttpStatusCode.isTransient(): Boolean = value == HTTP_TOO_MANY_REQUESTS || value >= HTTP_SERVER_ERROR
 
 private fun providerHttpError(label: String, url: String, status: HttpStatusCode, tail: String): String =
     "$label $url -> HTTP ${status.value}: $tail"
@@ -26,6 +41,8 @@ private fun providerHttpError(label: String, url: String, status: HttpStatusCode
  * pulled" hint, the Z.ai 401/403 "rejected the key", see [ollamaErrors] and
  * [openAiErrors]) and fall back to the generic message otherwise. The error
  * body is read only on failure and previewed to [PROVIDER_ERROR_TAIL] chars.
+ * A transient failure is logged once, at the moment it is raised: the caller
+ * owns the retry decision.
  */
 suspend fun postForProvider(
     client: HttpClient,
@@ -38,7 +55,11 @@ suspend fun postForProvider(
     val status = response.status
     if (status == HttpStatusCode.OK) return response
     val tail = response.bodyAsText().take(PROVIDER_ERROR_TAIL)
-    throw onError(url, status, tail)
+    val failure = onError(url, status, tail)
+    if (failure.transient) {
+        log.warn("{}: transient provider failure, left to the caller ({})", transportLabel, failure.message)
+    }
+    throw failure
 }
 
 /** The transport edge: connection refused and timeouts are [ProviderUnavailable], never raw socket errors. */
@@ -66,19 +87,19 @@ private suspend fun postOrUnavailable(
  */
 fun ollamaErrors(
     model: String,
-    wrap: (String) -> ProviderException,
+    wrap: (String, Boolean) -> ProviderException,
 ): (String, HttpStatusCode, String) -> ProviderException =
     { url, status, tail ->
         val message = when (status) {
             HttpStatusCode.NotFound -> "ollama model '$model' is not pulled (ollama pull $model): $tail"
             else -> providerHttpError("ollama", url, status, tail)
         }
-        wrap(message)
+        wrap(message, status.isTransient())
     }
 
 /** The OpenAI-compatible error translation: 401/403 name the rejected key; every other status the generic message. */
 fun openAiErrors(
-    wrap: (String) -> ProviderException,
+    wrap: (String, Boolean) -> ProviderException,
 ): (String, HttpStatusCode, String) -> ProviderException =
     { url, status, tail ->
         val message = when (status) {
@@ -86,5 +107,5 @@ fun openAiErrors(
                 "the OpenAI-compatible provider rejected the key (HTTP ${status.value}): $tail"
             else -> providerHttpError("the OpenAI-compatible provider", url, status, tail)
         }
-        wrap(message)
+        wrap(message, status.isTransient())
     }

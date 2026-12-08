@@ -57,7 +57,9 @@ class OpenAiEmbedProvider(
 
     private suspend fun call(batch: List<String>): List<FloatArray> {
         val url = "$endpoint/embeddings"
-        val response = postForProvider(client, url, spec.providerName, openAiErrors(::ProviderException)) {
+        val response = postForProvider(client, url, spec.providerName, openAiErrors { message, transient ->
+            ProviderException(message, transient = transient)
+        }) {
             bearerAuth(apiKey)
             setBody(Request(spec.model, batch, spec.dim))
         }

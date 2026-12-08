@@ -27,7 +27,9 @@ class OllamaProvider(
 
     private suspend fun call(batch: List<String>): List<FloatArray> {
         val url = "$baseUrl/api/embed"
-        val response = postForProvider(client, url, "ollama", ollamaErrors(model, ::ProviderException)) {
+        val response = postForProvider(client, url, "ollama", ollamaErrors(model) { message, transient ->
+            ProviderException(message, transient = transient)
+        }) {
             setBody(Request(model, batch))
         }
         val body: Response = response.body()

@@ -50,7 +50,11 @@ data class ChatResult(
     val truncated: Boolean = false,
 )
 
-class ChatException(message: String, cause: Throwable? = null) : ProviderException(message, cause)
+class ChatException(
+    message: String,
+    cause: Throwable? = null,
+    transient: Boolean = false,
+) : ProviderException(message, cause, transient)
 
 object ChatProviders {
 

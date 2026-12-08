@@ -4,6 +4,7 @@ import dev.lattenero.brain.Brain
 import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.embeddings.ProviderException
 import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
 import dev.lattenero.brain.rag.AnswerEvidence
@@ -161,9 +162,6 @@ class EvalRunner(
     private val legs: MemoryEvalLegs = MemoryEvalLegs(),
 ) {
 
-    /** Per-case progress on stderr: a long run announces every graded case, so silence is the alarm. */
-    private val log = LoggerFactory.getLogger("agent-brain.eval")
-
     /** The admin connection through the same kap bracket as everything else (plan B2): close in NonCancellable. */
     private suspend fun <T> withAdminConnection(block: (Connection) -> T): T =
         bracket(
@@ -293,48 +291,7 @@ class EvalRunner(
     }
 
     /** Canonical rank@5 at production depth, then the same query at candidate depth 50 for reach. */
-    private suspend fun recallCases(brain: Brain): List<CaseResult> {
-        val cases = suite.cases.mapNotNull { it.recallOrNull() }
-        return cases.mapIndexed { index, case ->
-            val mark = options.timeSource.markNow()
-            val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
-            val request = QueryRequest(
-                case.question,
-                k = RECALL_K,
-                rerank = !options.chatFree && options.rerank,
-                iterate = !options.chatFree && suite.iterate,
-                hyde = !options.chatFree && options.hyde,
-                relaxed = options.relaxed,
-            )
-            val canonical = retrieval.execute(request)
-            val durationMs = mark.elapsedNow().inWholeMilliseconds
-            // Candidate reach is a generation metric: the reranker grades the
-            // canonical top-five path, never the depth-50 pool it is measured against.
-            val candidate = retrieval.execute(request.copy(k = CANDIDATE_K, relaxed = true, rerank = false))
-            val evidenceDocs = brain.ragDocuments.contents(
-                (canonical.response.hits + candidate.response.hits).map { it.docId.value }.toSet(),
-            )
-            recallCase(
-                case,
-                RecallInputs(
-                    canonicalHits = canonical.response.hits,
-                    trace = canonical.trace,
-                    candidateHits = candidate.response.hits,
-                    durationMs = durationMs,
-                    evidenceDocuments = evidenceDocs,
-                ),
-            ).also { result ->
-                log.info(
-                    "eval {}: case {}/{} rank={} {} ms",
-                    suite.name,
-                    index + 1,
-                    cases.size,
-                    result.rank ?: "-",
-                    result.durationMs,
-                )
-            }
-        }
-    }
+    private suspend fun recallCases(brain: Brain): List<CaseResult> = RecallGrader(suite, options).grade(brain)
 
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
     private suspend fun groundedCases(brain: Brain): List<CaseResult> =
@@ -702,6 +659,113 @@ private data class RecallInputs(
     val durationMs: Long,
     val evidenceDocuments: Map<Long, String>,
 )
+
+/** One recall grading outcome: graded now, or deferred to the second pass by a transient provider failure. */
+private sealed interface RecallGrade {
+    fun <R> fold(onGraded: (Graded) -> R, onDeferred: (Deferred) -> R): R
+
+    data class Graded(val index: Int, val result: CaseResult) : RecallGrade {
+        override fun <R> fold(onGraded: (Graded) -> R, onDeferred: (Deferred) -> R): R = onGraded(this)
+    }
+
+    data class Deferred(val index: Int, val case: RecallCase, val error: ProviderException) : RecallGrade {
+        override fun <R> fold(onGraded: (Graded) -> R, onDeferred: (Deferred) -> R): R = onDeferred(this)
+    }
+}
+
+/**
+ * The recall legs. Every case is graded once; a case the provider failed
+ * TRANSIENTLY (429/5xx/transport) is graded a SECOND time after the suite's
+ * other cases, so the spacing is the suite's own work — no timer, no sleep
+ * (owner law 2026-12-08). A second failure grades the case as failed with the
+ * provider's words; nothing is ever silently dropped.
+ */
+private class RecallGrader(private val suite: EvalSuite, private val options: EvalOptions) {
+    private val log = LoggerFactory.getLogger("agent-brain.eval.recall")
+
+    suspend fun grade(brain: Brain): List<CaseResult> {
+        val cases = suite.cases.mapNotNull { it.recallOrNull() }
+        val graded = mutableMapOf<Int, CaseResult>()
+        val deferred = mutableListOf<Int>()
+        cases.forEachIndexed { index, case ->
+            gradeOne(brain, case, index, cases.size).fold(
+                onGraded = { graded[it.index] = it.result },
+                onDeferred = { deferred += it.index },
+            )
+        }
+        for (index in deferred) {
+            val case = cases[index]
+            gradeOne(brain, case, index, cases.size).fold(
+                onGraded = { graded[index] = it.result },
+                onDeferred = { failure ->
+                    graded[index] = CaseResult(
+                        id = case.id,
+                        ok = false,
+                        durationMs = 0,
+                        question = case.question,
+                        expectedUri = case.uri,
+                        failure = "transient provider failure on both passes: ${failure.error.message}",
+                    )
+                },
+            )
+        }
+        return cases.indices.map { graded.getValue(it) }
+    }
+
+    /** One recall case, or the transient provider failure that defers it to the second pass. */
+    private suspend fun gradeOne(brain: Brain, case: RecallCase, index: Int, total: Int): RecallGrade =
+        try {
+            val result = recallCase(case, inputs(brain, case))
+            log.info(
+                "eval {}: case {}/{} rank={} {} ms",
+                suite.name,
+                index + 1,
+                total,
+                result.rank ?: "-",
+                result.durationMs,
+            )
+            RecallGrade.Graded(index, result)
+        } catch (e: ProviderException) {
+            if (!e.transient) throw e
+            log.warn(
+                "eval {}: case {}/{} deferred (transient provider failure): {}",
+                suite.name,
+                index + 1,
+                total,
+                e.message,
+            )
+            RecallGrade.Deferred(index, case, e)
+        }
+
+    /** The two retrievals one recall case needs, at production depth and at candidate depth. */
+    private suspend fun inputs(brain: Brain, case: RecallCase): RecallInputs {
+        val mark = options.timeSource.markNow()
+        val retrieval = if (options.chatFree) brain.kernelRag else brain.rag
+        val request = QueryRequest(
+            case.question,
+            k = EvalRunner.RECALL_K,
+            rerank = !options.chatFree && options.rerank,
+            iterate = !options.chatFree && suite.iterate,
+            hyde = !options.chatFree && options.hyde,
+            relaxed = options.relaxed,
+        )
+        val canonical = retrieval.execute(request)
+        val durationMs = mark.elapsedNow().inWholeMilliseconds
+        // Candidate reach is a generation metric: the reranker grades the
+        // canonical top-five path, never the depth-50 pool it is measured against.
+        val candidate = retrieval.execute(request.copy(k = EvalRunner.CANDIDATE_K, relaxed = true, rerank = false))
+        val evidenceDocs = brain.ragDocuments.contents(
+            (canonical.response.hits + candidate.response.hits).map { it.docId.value }.toSet(),
+        )
+        return RecallInputs(
+            canonicalHits = canonical.response.hits,
+            trace = canonical.trace,
+            candidateHits = candidate.response.hits,
+            durationMs = durationMs,
+            evidenceDocuments = evidenceDocs,
+        )
+    }
+}
 
 /** One recall case as a pure projection of production-depth and candidate-depth hits. */
 private fun recallCase(

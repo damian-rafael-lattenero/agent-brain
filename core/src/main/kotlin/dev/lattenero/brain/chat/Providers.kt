@@ -81,7 +81,9 @@ class OllamaChatProvider(
                 put("num_ctx", numCtx)
             })
         }
-        val response = postForProvider(client, url, "ollama chat", ollamaErrors(model, ::ChatException)) {
+        val response = postForProvider(client, url, "ollama chat", ollamaErrors(model) { message, transient ->
+            ChatException(message, transient = transient)
+        }) {
             setBody(body)
         }
         val parsed: Response = response.body()
@@ -172,7 +174,7 @@ class OpenAiChatProvider(
             client,
             url,
             "openai chat",
-            openAiErrors(::ChatException),
+            openAiErrors { message, transient -> ChatException(message, transient = transient) },
         ) {
             headers.append("Authorization", "Bearer $apiKey")
             extraHeaders.forEach { (name, value) -> headers.append(name, value) }

@@ -6,10 +6,24 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
-open class ProviderException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+/**
+ * A provider failure. [transient] answers one question: may the SAME request
+ * succeed later? Transport failures, 429 and 5xx say yes; a rejected key, a
+ * malformed body or a wrong dimension say no — they fail identically on every
+ * attempt. The provider edge retries only transient failures, and a subclass
+ * keeps its own type (the chat layer degrades on [dev.lattenero.brain.chat.ChatException]).
+ */
+open class ProviderException(
+    message: String,
+    cause: Throwable? = null,
+    val transient: Boolean = false,
+) : RuntimeException(message, cause)
 
 /** The provider could not be reached at all (connection refused, timeout). */
-class ProviderUnavailable(message: String, cause: Throwable? = null) : ProviderException(message, cause)
+class ProviderUnavailable(
+    message: String,
+    cause: Throwable? = null,
+) : ProviderException(message, cause, transient = true)
 
 class DimensionMismatch(provider: String, model: String, val expected: Int, val got: Int) : ProviderException(
     "$provider/$model returned $got-dimensional vectors, the database expects $expected: " +
