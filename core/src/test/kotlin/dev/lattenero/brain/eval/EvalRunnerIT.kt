@@ -144,10 +144,10 @@ class EvalRunnerIT {
                 assertThat(alternate.substringAfterLast('.')).isIn(Corpus.TEXT_EXTENSIONS)
             }
         }
-        // 59 evidence-bearing carried cases plus 61 added source-question
-        // cases whose labels are not yet owner-adjudicated and carry no needles.
+        // 59 evidence-bearing carried cases plus 181 source-question cases
+        // whose labels carry no evidence needles.
         assertThat(productionCases.count { it.needles.isNotEmpty() }).isEqualTo(59)
-        assertThat(productionCases.count { it.needles.isEmpty() }).isEqualTo(61)
+        assertThat(productionCases.count { it.needles.isEmpty() }).isEqualTo(181)
         assertThat(suites.first { it.name == "recall-core" }.cases).hasSize(33)
         groundedCases("grounded-citation").forEach { case ->
             assertThat(case.uri.substringAfterLast('/')).isIn(corpus)

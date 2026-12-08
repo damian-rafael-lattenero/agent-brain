@@ -103,8 +103,8 @@ class EvalSuitesTest {
         assertThat(production.answerGate).isEqualTo(0.7)
         assertThat(production.evidenceGate).isEqualTo(0.8)
         assertThat(production.candidateGate).isEqualTo(0.85)
-        // Drift guard: 73 cases carry curated alternates after the 07/12 top-1 repair pass.
-        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(73)
+        // Drift guard: 118 cases carry curated alternates after the 07/12 240-case expansion.
+        assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(118)
         val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
@@ -135,9 +135,9 @@ class EvalSuitesTest {
     @Test
     fun `only the measured production shapes change their coverage vocabulary`() {
         val cases = recallCases("production-recall")
-        // 59 carried from the python-free suite plus 61 source-question cases added 07/12.
-        assertThat(cases).hasSize(120)
-        assertThat(cases.drop(59)).hasSize(61)
+        // 59 carried evidence cases plus 181 needle-free source-question cases.
+        assertThat(cases).hasSize(240)
+        assertThat(cases.drop(59)).hasSize(181)
         val intended = setOf(
             "memory-lifecycle-literal",
             "circuit-breaker-open-paraphrase",
