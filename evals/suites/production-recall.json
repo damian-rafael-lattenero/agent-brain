@@ -2240,9 +2240,10 @@
       "type": "recall",
       "id": "more-104",
       "question": "How do you define an extern for the ssh command with a signature in Nushell?",
-      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/extern.md",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/answers/extern-ssh-signature.md",
       "needles": [],
       "alternateUris": [
+        "/Users/lattenero/Projects/nushell-kb/official/commands/docs/extern.md",
         "/Users/lattenero/Projects/nushell-kb/official/book/externs.md"
       ]
     },
