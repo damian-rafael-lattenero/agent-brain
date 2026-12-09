@@ -12,8 +12,8 @@ import java.sql.SQLException
 /**
  * `rerank` is the product default: the second stage named by the policy's
  * [RerankStage] rides. LISTWISE asks [Rerank] to order the policy's bounded
- * candidate window before the public k cut; CROSS lets the local [CrossEncoder]
- * rank a wider window and select k;
+ * candidate window; its winner leads, while the original k hits keep every
+ * other slot. CROSS lets the local [CrossEncoder] rank a wider window and select k;
  * CROSS_THEN_LISTWISE lets the encoder choose the five and the listwise model
  * order them. A stage that fails mid-run degrades to the order it received,
  * and `reranked=false` says so.
@@ -411,7 +411,8 @@ private class RerankDispatch(
             RerankOutcome(selected.take(request.k), requested = false, reranked = false)
         } else if (!crossStage) {
             val (ordered, applied) = listwise(query, selected)
-            RerankOutcome(ordered.take(request.k), requested = true, reranked = applied)
+            val hits = Rerank.promoteWinner(ordered, selected.take(request.k), request.k)
+            RerankOutcome(hits, requested = true, reranked = applied)
         } else {
             val (ordered, applied) = crossRerank(query, selected, request.k, if (chat == null) null else listwise)
             RerankOutcome(ordered, requested = true, reranked = applied)

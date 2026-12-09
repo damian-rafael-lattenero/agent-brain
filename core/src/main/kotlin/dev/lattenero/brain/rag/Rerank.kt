@@ -45,6 +45,15 @@ object Rerank {
         return head + rest
     }
 
+    /**
+     * The wide model chooses rank 1; the original five own every other slot.
+     * An outside winner replaces exactly one member, never the whole selection.
+     */
+    fun <T> promoteWinner(ordered: List<T>, baseline: List<T>, k: Int): List<T> {
+        val winner = ordered.firstOrNull() ?: return baseline.take(k)
+        return (listOf(winner) + baseline.filterNot { it == winner }).take(k)
+    }
+
     /** The system prompt: order the numbered contexts by how well they answer the question. */
     fun systemPrompt(n: Int): String =
         "You rerank search results. You get one question and $n numbered context snippets, " +

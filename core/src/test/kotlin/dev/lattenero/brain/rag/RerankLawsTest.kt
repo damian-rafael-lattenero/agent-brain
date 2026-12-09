@@ -1,5 +1,10 @@
 package dev.lattenero.brain.rag
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.checkAll
+import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -26,6 +31,23 @@ class RerankLawsTest {
         assertThat(policy.retrievalDepth(5)).isEqualTo(20)
         assertThat(policy.selectionDepth(50)).isEqualTo(50)
         assertThat(RetrievalPolicy(rerankStage = RerankStage.CROSS).selectionDepth(5)).isEqualTo(20)
+    }
+
+    @Test
+    fun `winner promotion keeps the baseline five except for one outside winner`() {
+        val baseline = listOf("a", "b", "c", "d", "e")
+        assertThat(Rerank.promoteWinner(listOf("c"), baseline, 5)).containsExactly("c", "a", "b", "d", "e")
+        assertThat(Rerank.promoteWinner(emptyList(), baseline, 5)).isEqualTo(baseline)
+    }
+
+    @Test
+    fun `an outside winner replaces exactly one baseline slot`(): Unit = runBlocking {
+        checkAll(100, Arb.list(Arb.int(0..1000), 5..5), Arb.int(1001..2000)) { baseline, winner ->
+            val result = Rerank.promoteWinner(listOf(winner), baseline, 5)
+            assertThat(result).hasSize(5)
+            assertThat(result.first()).isEqualTo(winner)
+            assertThat(result.drop(1)).containsExactlyElementsOf(baseline.dropLast(1))
+        }
     }
 
     @Test
