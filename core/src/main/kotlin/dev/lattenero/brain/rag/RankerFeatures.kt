@@ -26,23 +26,24 @@ data class RankerFeatures(
     }
 }
 
+/** The ranks one candidate carries before listwise ordering. */
+data class CandidateRanks(
+    val fused: Int,
+    val leg: Int?,
+    val vector: Int?,
+    val text: Int?,
+)
+
 /** The one projection from query/candidate evidence to ranker features. */
 internal object RankerFeatureExtractor {
-    fun of(
-        query: String,
-        uri: String,
-        fusedRank: Int,
-        legRank: Int?,
-        vectorRank: Int?,
-        textRank: Int?,
-    ): RankerFeatures {
+    fun of(query: String, uri: String, ranks: CandidateRanks): RankerFeatures {
         val terms = relaxedTerms(query)
         val exactTerms = ExactQueryTerms.of(query)
         return RankerFeatures(
-            fused = inverse(fusedRank) ?: 0.0,
-            leg = inverse(legRank) ?: 0.0,
-            vector = inverse(vectorRank) ?: 0.0,
-            text = inverse(textRank) ?: 0.0,
+            fused = inverse(ranks.fused) ?: 0.0,
+            leg = inverse(ranks.leg) ?: 0.0,
+            vector = inverse(ranks.vector) ?: 0.0,
+            text = inverse(ranks.text) ?: 0.0,
             uriTerms = fraction(lexicalCoverage(uri, terms), terms.size),
             exact = fraction(ExactQueryTerms.score(exactTerms, "", uri), exactTerms.size),
         )
@@ -51,10 +52,12 @@ internal object RankerFeatureExtractor {
     fun of(query: String, hit: Hit, fusedRank: Int): RankerFeatures = of(
         query = query,
         uri = hit.uri,
-        fusedRank = fusedRank,
-        legRank = minOfNullable(hit.vectorRank, hit.textRank),
-        vectorRank = hit.vectorRank,
-        textRank = hit.textRank,
+        ranks = CandidateRanks(
+            fused = fusedRank,
+            leg = minOfNullable(hit.vectorRank, hit.textRank),
+            vector = hit.vectorRank,
+            text = hit.textRank,
+        ),
     )
 
     private fun inverse(rank: Int?): RankFeature? =

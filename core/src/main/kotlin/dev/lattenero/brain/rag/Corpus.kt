@@ -115,14 +115,18 @@ class Corpus(
         val lines = content.lineSequence().take(MAX_FRONTMATTER_LINES).toList()
         if (lines.firstOrNull()?.trim() != FRONTMATTER_FENCE) return null
         val close = lines.drop(1).indexOfFirst { it.trim() == FRONTMATTER_FENCE }
-        if (close < 0) return null
-        return lines.subList(1, close + 1)
-            .firstOrNull { it.trimStart().startsWith(TITLE_FIELD) }
-            ?.trimStart()
-            ?.removePrefix(TITLE_FIELD)
-            ?.trim()
-            ?.trim('"', '\'')
-            ?.takeIf { it.isNotEmpty() }
+        return if (close < 0) {
+            null
+        } else {
+            lines.subList(1, close + 1)
+                .firstOrNull { it.trimStart().startsWith(TITLE_FIELD) }
+                ?.trimStart()
+                ?.removePrefix(TITLE_FIELD)
+                ?.trim()
+                ?.trim('"', '\'')
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }
     }
 
     private fun title(root: Path, path: Path): String = root.relativize(path).toString()

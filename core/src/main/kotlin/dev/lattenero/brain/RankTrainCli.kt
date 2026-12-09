@@ -27,22 +27,25 @@ fun rankTrain(args: List<String>): Int {
     val reports = args.filterIndexed { index, _ -> index != outIndex && index != outIndex + 1 }
         .map { Path.of(it) }
     val missing = reports.filterNot { Files.isRegularFile(it) }
-    if (reports.isEmpty() || missing.isNotEmpty()) {
+    return if (reports.isEmpty() || missing.isNotEmpty()) {
         println("rank-train: report files missing or none supplied: $missing")
-        return EXIT_FAIL
+        EXIT_FAIL
+    } else {
+        trainingExit(out, reports)
     }
-    return try {
-        train(out, reports)
-    } catch (e: IOException) {
-        println("rank-train: ${e.message}")
-        EXIT_FAIL
-    } catch (e: SerializationException) {
-        println("rank-train: ${e.message}")
-        EXIT_FAIL
-    } catch (e: IllegalArgumentException) {
-        println("rank-train: ${e.message}")
-        EXIT_FAIL
-    }
+}
+
+private fun trainingExit(out: Path, reports: List<Path>): Int = try {
+    train(out, reports)
+} catch (e: IOException) {
+    println("rank-train: ${e.message}")
+    EXIT_FAIL
+} catch (e: SerializationException) {
+    println("rank-train: ${e.message}")
+    EXIT_FAIL
+} catch (e: IllegalArgumentException) {
+    println("rank-train: ${e.message}")
+    EXIT_FAIL
 }
 
 private fun train(out: Path, reports: List<Path>): Int {

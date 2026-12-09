@@ -27,10 +27,15 @@ object PairwiseTrainer {
     const val L2 = 0.01
     const val VALIDATION_BUCKETS = 5
     const val VALIDATION_BUCKET = 4
+    private const val HASH_PREFIX_CHARS = 2
+    private const val HASH_RADIX = 16
 
     fun split(pairs: List<RankingPair>): RankingSplit {
         val (validation, training) = pairs.partition { pair ->
-            Corpus.sha256(pair.groupUri).take(2).toInt(16) % VALIDATION_BUCKETS == VALIDATION_BUCKET
+            val bucket = Corpus.sha256(pair.groupUri)
+                .take(HASH_PREFIX_CHARS)
+                .toInt(HASH_RADIX) % VALIDATION_BUCKETS
+            bucket == VALIDATION_BUCKET
         }
         return RankingSplit(training, validation)
     }

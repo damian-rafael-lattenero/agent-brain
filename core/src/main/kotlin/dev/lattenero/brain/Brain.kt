@@ -46,6 +46,7 @@ import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
+import dev.lattenero.brain.rag.RerankInstruments
 import dev.lattenero.brain.rag.RerankStage
 import dev.lattenero.brain.rag.RetrievalPolicy
 import kap.CircuitBreaker
@@ -116,13 +117,15 @@ class Brain private constructor(
             rerankStage = rerankStage,
             crossDepth = config.ragCrossDepth,
         ),
-        crossEncoder,
-        ListwiseRanker.loadResource().fold(
-            loaded = { it },
-            rejected = { reason ->
-                log.warn("listwise ranker rejected ({}); the model's winner stands", reason)
-                null
-            },
+        RerankInstruments(
+            crossEncoder = crossEncoder,
+            ranker = ListwiseRanker.loadResource().fold(
+                loaded = { it },
+                rejected = { reason ->
+                    log.warn("listwise ranker rejected ({}); the model's winner stands", reason)
+                    null
+                },
+            ),
         ),
     )
 

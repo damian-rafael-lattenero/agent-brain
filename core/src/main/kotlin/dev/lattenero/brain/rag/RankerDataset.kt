@@ -36,11 +36,25 @@ object RankerDatasetReader {
         return RankerDataset(pairs, sourceReports)
     }
 
-    private fun pairs(case: CaseResult): List<RankingPair> {
-        val query = case.question ?: return emptyList()
-        val expected = case.expectedUri ?: return emptyList()
-        if (case.topUri == null) return emptyList()
-        val trace = case.trace ?: return emptyList()
+    private data class PairInput(
+        val query: String?,
+        val expected: String?,
+        val top: String?,
+        val trace: RetrievalTrace?,
+    ) {
+        fun complete(): Boolean = listOf(query, expected, top, trace).all { it != null }
+    }
+
+    private fun pairs(case: CaseResult): List<RankingPair> =
+        PairInput(case.question, case.expectedUri, case.topUri, case.trace)
+            .takeIf { it.complete() }
+            ?.let { completePairs(it) }
+            .orEmpty()
+
+    private fun completePairs(input: PairInput): List<RankingPair> {
+        val query = checkNotNull(input.query)
+        val expected = checkNotNull(input.expected)
+        val trace = checkNotNull(input.trace)
         val candidates = trace.fused.groupBy { it.uri }
             .mapValues { (_, hits) -> hits.minOf { it.rank } }
             .entries
@@ -67,10 +81,12 @@ object RankerDatasetReader {
         return RankerFeatureExtractor.of(
             query,
             hit.uri,
-            hit.rank,
-            bestLegRank(legs, hit.uri),
-            hit.vectorRank,
-            hit.textRank,
+            CandidateRanks(
+                fused = hit.rank,
+                leg = bestLegRank(legs, hit.uri),
+                vector = hit.vectorRank,
+                text = hit.textRank,
+            ),
         )
     }
 

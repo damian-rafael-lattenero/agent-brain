@@ -76,26 +76,34 @@ object Rerank {
     ): String {
         require(maxChars > 0) { "snippet length must be positive, got $maxChars" }
         val text = content.replace('\n', ' ')
-        if (text.length <= maxChars) return text
-        val lexicalAnchors = offsets(text, terms, wholeTokens = true)
-        val exactAnchors = offsets(text, exactTerms, wholeTokens = false)
-        if (lexicalAnchors.isEmpty() && exactAnchors.isEmpty()) return text.take(maxChars)
-        val lastStart = text.length - maxChars
-        val half = maxChars / 2
-        val centered = (lexicalAnchors + exactAnchors).map { (it - half).coerceIn(0, lastStart) }
-        val step = maxOf(1, maxChars / 4)
-        val grid = generateSequence(0) { next -> (next + step).takeIf { it < lastStart } }.toList()
-        val starts = (grid + listOf(lastStart) + centered).distinct().sorted()
-        val best = starts.map { start ->
-            val window = text.substring(start, minOf(start + maxChars, text.length))
-            SnippetWindow(
-                start = start,
-                lexical = lexicalCoverage(window, terms),
-                exact = exactTerms.count { window.contains(it, ignoreCase = true) },
-            )
-        }.maxWithOrNull(compareBy<SnippetWindow> { it.lexical }.thenBy { it.exact }.thenBy { -it.start })
-        val start = best?.start ?: 0
-        return text.substring(start, minOf(start + maxChars, text.length))
+        return if (text.length <= maxChars) {
+            text
+        } else {
+            val lexicalAnchors = offsets(text, terms, wholeTokens = true)
+            val exactAnchors = offsets(text, exactTerms, wholeTokens = false)
+            if (lexicalAnchors.isEmpty() && exactAnchors.isEmpty()) {
+                text.take(maxChars)
+            } else {
+                val lastStart = text.length - maxChars
+                val half = maxChars / 2
+                val centered = (lexicalAnchors + exactAnchors).map { (it - half).coerceIn(0, lastStart) }
+                val step = maxOf(1, maxChars / 4)
+                val grid = generateSequence(0) { next -> (next + step).takeIf { it < lastStart } }.toList()
+                val starts = (grid + listOf(lastStart) + centered).distinct().sorted()
+                val best = starts.map { start ->
+                    val window = text.substring(start, minOf(start + maxChars, text.length))
+                    SnippetWindow(
+                        start = start,
+                        lexical = lexicalCoverage(window, terms),
+                        exact = exactTerms.count { window.contains(it, ignoreCase = true) },
+                    )
+                }.maxWithOrNull(
+                    compareBy<SnippetWindow> { it.lexical }.thenBy { it.exact }.thenBy { -it.start },
+                )
+                val start = best?.start ?: 0
+                text.substring(start, minOf(start + maxChars, text.length))
+            }
+        }
     }
 
     /** Every case-insensitive offset of the tokens; lexical tokens match as whole words. */

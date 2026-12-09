@@ -118,6 +118,12 @@ internal fun selectDiverse(hits: List<Hit>, k: Int, maxPerDocument: Int = 2): Li
     return (selected + deferred).take(k)
 }
 
+/** The optional second-stage instruments, injected together because they share one policy. */
+data class RerankInstruments(
+    val crossEncoder: CrossEncoder? = null,
+    val ranker: RankerModel? = null,
+)
+
 /** Retrieval only: the caller (harness, bot, eval) composes the answer from cited chunks. */
 class RagService(
     private val provider: EmbeddingProvider,
@@ -125,13 +131,18 @@ class RagService(
     private val chat: ChatProvider? = null,
     private val documentTexts: DocumentTextReader? = null,
     private val policy: RetrievalPolicy = RetrievalPolicy(),
-    crossEncoder: CrossEncoder? = null,
-    ranker: RankerModel? = null,
+    instruments: RerankInstruments = RerankInstruments(),
 ) {
     private val log = LoggerFactory.getLogger("agent-brain.rag")
 
     /** The second-stage dispatch as one value: which mechanism rides, and the honest flag. */
-    private val dispatch = RerankDispatch(chat, crossEncoder, policy.rerankStage, ranker, log)
+    private val dispatch = RerankDispatch(
+        chat,
+        instruments.crossEncoder,
+        policy.rerankStage,
+        instruments.ranker,
+        log,
+    )
 
     /**
      * One degradation shape for every OPTIONAL chat stage (expansion,

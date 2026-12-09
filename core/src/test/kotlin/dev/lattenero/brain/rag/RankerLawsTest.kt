@@ -23,10 +23,7 @@ class RankerLawsTest {
         val features = RankerFeatureExtractor.of(
             query = "where is `job spawn`?",
             uri = "commands/docs/job_spawn.md",
-            fusedRank = 1,
-            legRank = 2,
-            vectorRank = 1,
-            textRank = 3,
+            ranks = CandidateRanks(fused = 1, leg = 2, vector = 1, text = 3),
         )
         assertThat(features.fused).isEqualTo(0.5)
         assertThat(features.leg).isEqualTo(1.0 / 3.0)
@@ -111,11 +108,10 @@ class RankerLawsTest {
         )
         val correct = miss.copy(id = "correct", topUri = "a.md", trace = trace(listOf(TracedHit(1, "a.md", 1))))
         val dataset = RankerDatasetReader.fromParsed(listOf(report(listOf(miss, correct))), listOf("spent.json"))
-        assertThat(dataset.pairs).singleElement().satisfies { pair ->
-            assertThat(pair.groupUri).isEqualTo("a.md")
-            assertThat(pair.positive.fused).isEqualTo(1.0 / 3.0)
-            assertThat(pair.negative.fused).isEqualTo(0.5)
-        }
+        val pair = dataset.pairs.single()
+        assertThat(pair.groupUri).isEqualTo("a.md")
+        assertThat(pair.positive.fused).isEqualTo(1.0 / 3.0)
+        assertThat(pair.negative.fused).isEqualTo(0.5)
     }
 
     private fun model(weights: List<Double>): RankerModel = RankerModel(
