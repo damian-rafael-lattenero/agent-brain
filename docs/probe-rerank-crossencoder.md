@@ -141,3 +141,36 @@ died before the first case: the OpenCode embeddings endpoint answered HTTP 429
 "inference service is overloaded" (14:31 and 14:49), an infrastructure
 failure, not a stage failure — which is why the mechanism measurement above
 runs the chat leg only and leaves every embedding to the existing corpus.
+
+## 2026-12-08 — the frozen paired verification (534 cases): NO SHIP
+
+Both stages ran the three frozen suites ONCE each, back to back, on the same
+live corpus, through the same pinned binary (`fcab8c3`). Corpus receipt:
+`docs=2437 chunks=8373 maxchunk=57352 last_index=2026-12-08T18:17:56Z`,
+fingerprint `976872513e42548b202b4104841ffcf0`. The morning numbers in the
+section above ran on the PREVIOUS corpus (the live store was reindexed at
+18:17Z): they are not comparable to these and are kept only as history.
+
+| suite (cases) | hybrid top-5 / top-1 | listwise top-5 / top-1 |
+|---|---|---|
+| holdout-240 (237) | 224 / 185 | 223 / 188 |
+| holdout-150-v2 (149) | 139 / 121 | 136 / 118 |
+| holdout-150 (148) | 134 / 115 | 133 / 117 |
+| **total (534)** | **497 (93.1%) / 421 (78.8%)** | **492 (92.1%) / 423 (79.2%)** |
+
+Paired per case: top-5 fixed 19 / broken 14 (net +5, inside the binomial
+noise of 534), top-1 fixed 19 / broken 21 (net −2). The hybrid is a wash on
+quality and costs 2.1× the latency (p50 9.6/9.6/8.2 s vs 4.6/4.2/5.1 s).
+
+Verdict: **not shipped.** `rag_rerank_stage` stays `listwise`; the CE stage
+remains integrated behind the flag (`cross`, `cross_then_listwise`), with the
+model, the DJL plumbing and the laws as the reusable asset. The frozen goal
+(top-5 ≥ 508, top-1 ≥ 428) is missed by BOTH stages on this corpus: the
+frontier is ~92–93% top-5 and ~79% top-1, and the reranker is not what stands
+between it and 95/80.
+
+Found while running: a `while`→fold refactor of `Chunker.windows()` had
+changed the corpus (it emitted a short tail window whenever
+`length − start ∈ (step, target)`). Fixed in `fcab8c3` (one condition + two
+laws), restoring the pre-refactor boundaries — any binary deployed before
+that commit must not run an index.
