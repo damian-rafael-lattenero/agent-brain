@@ -240,3 +240,32 @@ supporting citations.
 
 Residual headroom is explicit: 27/200 not top-1 and 8/200 outside top-5. No
 further synthetic tuning without new real-traffic evidence.
+
+## 2026-12-09 — query-centered context, document titles, learned ranker: v5 SHIP
+
+The final candidate centers each 2,000-character reranker window on query
+lexical and exact-name anchors instead of taking the prefix. Owned docs may
+declare a descriptive `title:` in closed frontmatter; the URI stays stable, so
+suite labels do not move. Five documents adopted it.
+
+A URI-grouped pairwise ranker was trained from eight spent reports: 4,134 pairs,
+1,136 training groups, 293 validation groups, validation accuracy 88.9%. It was
+tested in the combined candidate and **rejected from the default path**: on the
+same rewritten corpus the context/title candidate scored 114/120 top-1 while
+adding the ranker dropped it to 90/120. The trainer, model artifact and opt-in
+runtime remain as an experimental asset; production uses the listwise winner.
+
+| v5 arm (139 untouched cases) | top-1 | top-5 | p50 / p95 |
+|---|---:|---:|---|
+| baseline | 120 (86.3%) | 134 (96.4%) | 5.1 / 8.6 s |
+| **context + titles** | **128 (92.1%)** | **136 (97.8%)** | 6.2 / 10.0 s |
+
+Paired: top-1 fixed 13 / broken 5; top-5 fixed 4 / broken 2. Candidate reach at
+depth 50 was 139/139. Suite SHA-256 `9f239430…8920`; corpus fingerprint
+`ecb2b433…604` stayed identical before, between and after the arms.
+
+After merge (`cd3c19c`), the five declared titles were force-indexed from master
+and verified in `documents.title`; all 8,384 chunks carry `qwen3-embedding-8b`
+at 4,096 dimensions with zero missing vectors. On the final titled corpus,
+dev-120 scores **115/120 top-1 (95.8%)** and **120/120 top-5 (100%)**, MRR
+0.979. The final `make ci` battery is green: 620 tests completed, 6 skipped.
