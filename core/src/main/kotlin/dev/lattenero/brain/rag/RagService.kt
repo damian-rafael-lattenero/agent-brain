@@ -177,7 +177,10 @@ class RagService(
         val outcome = dispatch.apply(request, text, selected) { q, candidateHits ->
             rerank(q, candidateHits)
         }
-        val hits = outcome.hits
+        // The exact-name law rides AFTER any stage: it can only move a
+        // name-bearing document to #1, never change membership, and only when
+        // a rerank actually rode (a raw candidate pool has no #1 to protect).
+        val hits = if (outcome.requested) ExactNamePromotion.promote(text, outcome.hits) else outcome.hits
         val topSim = hits.mapNotNull { it.similarity }.maxOrNull()
         val response = QueryResponse(
             query = text,

@@ -21,6 +21,26 @@ class ExactQueryTermsTest {
     fun `ordinary prose yields no exact tokens`() {
         assertThat(ExactQueryTerms.of("what happens when a new fact contradicts an older one?"))
             .isEmpty()
+        assertThat(ExactQueryTerms.of("is this a non-trivial on-prem setup?"))
+            .isEmpty()
+    }
+
+    /**
+     * Names prose forgets to backtick are exact too (dev-120: `evalMatrix`,
+     * `htmlRich` and `SwitchKnob.spelling` were named bare, and the served #1
+     * was prose). Camel/Pascal, dotted and snake only: hyphenated prose is not
+     * a name.
+     */
+    @Test
+    fun `bare camel dotted and snake identifiers are exact tokens`() {
+        val query = "What does evalMatrix write, what does htmlRich do, and what does SwitchKnob.spelling accept in sn_find?"
+        assertThat(ExactQueryTerms.of(query)).contains(
+            "evalmatrix",
+            "htmlrich",
+            "switchknob.spelling",
+            "switchknob",
+            "sn_find",
+        )
     }
 
     @Test
