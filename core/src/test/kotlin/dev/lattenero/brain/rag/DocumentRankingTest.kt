@@ -1,5 +1,9 @@
 package dev.lattenero.brain.rag
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.int
+import io.kotest.property.checkAll
+import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -9,6 +13,23 @@ import org.junit.jupiter.api.Test
  * decides which snippet represents its document.
  */
 class DocumentRankingTest {
+
+    @Test
+    fun `stronger fused evidence survives arbitrary prose coverage`(): Unit = runBlocking {
+        checkAll(100, Arb.int(0..3), Arb.int(4..10)) { directCoverage, genericCoverage ->
+            val query = "What does the Application.ktorTracer() extension function return?"
+            val direct = candidate(10, 0.9, scored(1, "fun Application.ktorTracer(): KapTracer", 0.9))
+            val generic = candidate(20, 0.8, scored(2, "An extension function can return a value", 0.8))
+            val selected = DocumentSelection.select(
+                listOf(generic, direct),
+                k = 1,
+                terms = relaxedTerms(QueryExpansion.coverageText(query)),
+                coverage = mapOf(DocId(10) to directCoverage, DocId(20) to genericCoverage),
+                exactTerms = ExactQueryTerms.of(query),
+            )
+            assertThat(selected.single().docId).isEqualTo(DocId(10))
+        }
+    }
 
     @Test
     fun `a document is scored by its best rank per leg, not by its chunk count`() {
