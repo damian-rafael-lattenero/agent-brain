@@ -11,8 +11,9 @@ import java.sql.SQLException
 
 /**
  * `rerank` is the product default: the second stage named by the policy's
- * [RerankStage] rides. LISTWISE asks [Rerank] to permute the selected five;
- * CROSS lets the local [CrossEncoder] rank a wider window and select k;
+ * [RerankStage] rides. LISTWISE asks [Rerank] to order the policy's bounded
+ * candidate window; its winner leads, while the original k hits keep every
+ * other slot. CROSS lets the local [CrossEncoder] rank a wider window and select k;
  * CROSS_THEN_LISTWISE lets the encoder choose the five and the listwise model
  * order them. A stage that fails mid-run degrades to the order it received,
  * and `reranked=false` says so.
@@ -32,7 +33,7 @@ import java.sql.SQLException
 data class QueryRequest(
     val query: String,
     val k: Int = RagStore.DEFAULT_K,
-    /** Product default: permute the selected top five when a chat model is wired. False opts out. */
+    /** Product default: order the bounded listwise window when a chat model is wired. False opts out. */
     val rerank: Boolean? = null,
     val iterate: Boolean = false,
     /** Adds one HyDE leg: a hypothetical answer passage embedded as a document. */
@@ -410,7 +411,8 @@ private class RerankDispatch(
             RerankOutcome(selected.take(request.k), requested = false, reranked = false)
         } else if (!crossStage) {
             val (ordered, applied) = listwise(query, selected)
-            RerankOutcome(ordered.take(request.k), requested = true, reranked = applied)
+            val hits = Rerank.promoteWinner(ordered, selected.take(request.k), request.k)
+            RerankOutcome(hits, requested = true, reranked = applied)
         } else {
             val (ordered, applied) = crossRerank(query, selected, request.k, if (chat == null) null else listwise)
             RerankOutcome(ordered, requested = true, reranked = applied)

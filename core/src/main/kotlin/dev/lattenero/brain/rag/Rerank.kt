@@ -25,7 +25,7 @@ object Rerank {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** One snippet rides this many characters; a rerank reads shapes, not whole documents. */
-    const val SNIPPET_CHARS = 600
+    const val SNIPPET_CHARS = 1200
 
     /** The verdict is a permutation of at most 50 numbers; the cap bounds a confused generation. */
     const val MAX_TOKENS = 4096
@@ -43,6 +43,15 @@ object Rerank {
         val head = valid.map { hits[it - 1] }
         val rest = hits.filterIndexed { index, _ -> (index + 1) !in named }
         return head + rest
+    }
+
+    /**
+     * The wide model chooses rank 1; the original five own every other slot.
+     * An outside winner replaces exactly one member, never the whole selection.
+     */
+    fun <T> promoteWinner(ordered: List<T>, baseline: List<T>, k: Int): List<T> {
+        val winner = ordered.firstOrNull() ?: return baseline.take(k)
+        return (listOf(winner) + baseline.filterNot { it == winner }).take(k)
     }
 
     /** The system prompt: order the numbered contexts by how well they answer the question. */

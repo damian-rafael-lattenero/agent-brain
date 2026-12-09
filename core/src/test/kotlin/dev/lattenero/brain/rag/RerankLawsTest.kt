@@ -1,5 +1,10 @@
 package dev.lattenero.brain.rag
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.checkAll
+import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -17,6 +22,32 @@ class RerankLawsTest {
         assertThat(QueryRequest("q").rerank).isNull()
         assertThat(QueryRequest("q", rerank = false).rerank).isFalse()
         assertThat(QueryRequest("q", rerank = true).rerank).isTrue()
+    }
+
+    @Test
+    fun `listwise orders a bounded window larger than the public answer`() {
+        val policy = RetrievalPolicy()
+        assertThat(policy.selectionDepth(5)).isEqualTo(20)
+        assertThat(policy.retrievalDepth(5)).isEqualTo(20)
+        assertThat(policy.selectionDepth(50)).isEqualTo(50)
+        assertThat(RetrievalPolicy(rerankStage = RerankStage.CROSS).selectionDepth(5)).isEqualTo(20)
+    }
+
+    @Test
+    fun `winner promotion keeps the baseline five except for one outside winner`() {
+        val baseline = listOf("a", "b", "c", "d", "e")
+        assertThat(Rerank.promoteWinner(listOf("c"), baseline, 5)).containsExactly("c", "a", "b", "d", "e")
+        assertThat(Rerank.promoteWinner(emptyList(), baseline, 5)).isEqualTo(baseline)
+    }
+
+    @Test
+    fun `an outside winner replaces exactly one baseline slot`(): Unit = runBlocking {
+        checkAll(100, Arb.list(Arb.int(0..1000), 5..5), Arb.int(1001..2000)) { baseline, winner ->
+            val result = Rerank.promoteWinner(listOf(winner), baseline, 5)
+            assertThat(result).hasSize(5)
+            assertThat(result.first()).isEqualTo(winner)
+            assertThat(result.drop(1)).containsExactlyElementsOf(baseline.dropLast(1))
+        }
     }
 
     @Test
@@ -61,7 +92,8 @@ class RerankLawsTest {
 
     @Test
     fun `the user prompt carries document metadata and caps the snippet`() {
-        val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(1000), 0.0, null, null)
+        assertThat(Rerank.SNIPPET_CHARS).isEqualTo(1200)
+        val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(2000), 0.0, null, null)
         val prompt = Rerank.userPrompt("why?", listOf(hit))
         assertThat(prompt).contains("QUESTION: why?")
         assertThat(prompt).contains("title=\"t\"", "heading=\"h\"", "file=\"u\"")
