@@ -1,0 +1,1612 @@
+{
+  "name": "holdout-fresh-200-v3",
+  "kind": "recall",
+  "gate": 0.0,
+  "answerGate": 0.0,
+  "evidenceGate": 0.0,
+  "candidateGate": 0.0,
+  "live": true,
+  "description": "FROZEN third 200-question verifier sampled 2026-12-09 from cached Doc2Query, disjoint from every prior holdout, production-recall and dev-120. No needles/alternates. One shot after dev selection.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "fresh-v3-001",
+      "question": "What does the polars get-hour command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_get-hour.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-002",
+      "question": "What does the signature metrics : List<Rank?> -> {recall1, mrr, recall5, ndcg5} mean in E1?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/E1.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-003",
+      "question": "What does the make plugin task produce in brain-mcp/build/plugin?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/install-brain-mcp.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-004",
+      "question": "What command runs the gate defined in scripts/test.nu?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/scripts/test.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-005",
+      "question": "What image and container_name are used for the pg service in docker-compose.yml?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docker-compose.yml",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-006",
+      "question": "What is the Haskell definition of the Profunctor class and its dimap method?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part3/ch10.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-007",
+      "question": "What are the get and set signatures for a lens on a whole a with focus s?",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/optics.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-008",
+      "question": "What three things must every wait carry according to the event-bound waits rule?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/event-bound-waits.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-009",
+      "question": "What does the document say about unsafeCoerce in Haskell?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part1/ch02.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-010",
+      "question": "What are the five steps of the denotational design method described in B25?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B25.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-011",
+      "question": "What does the gated function in sync-upstream.nu do when a step's exit_code is non-zero?",
+      "uri": "/Users/lattenero/Projects/ZCode/scripts/sync-upstream.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-012",
+      "question": "What does the polars selector last command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_selector_last.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-013",
+      "question": "What does the `str screaming-snake-case` command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/str_screaming-snake-case.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-014",
+      "question": "What does the decide function in QuotaAlerts return?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/QuotaAlerts.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-015",
+      "question": "How do you set compiler options in IntelliJ IDEA under Settings/Preferences | Build, Execution, Deployment | Compiler | Kotlin Compiler?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/compiler/compiler-reference.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-016",
+      "question": "What is the command type of the grid command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/grid.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-017",
+      "question": "What subcommands are available under the `matrix` command in version 0.117.0?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/matrix.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-018",
+      "question": "What is the signature of the bits shl command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/bits_shl.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-019",
+      "question": "What levels can be passed to the level parameter of semver bump?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/semver_bump.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-020",
+      "question": "What is the type signature of iter for the Free monad in Haskell?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B23.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-021",
+      "question": "What literal syntaxes does the binary type support, such as 0x[ffffffff] and 0o[377 001]?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/types/basic_types/binary.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-022",
+      "question": "What does the glob command do in the filesystem category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/glob.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-023",
+      "question": "What Gradle property can be used to redefine the location of the ~/.konan directory?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/native/native-improving-compilation-time.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-024",
+      "question": "What does the split cell-path command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/split_cell-path.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-025",
+      "question": "What does the @KapTypeSafe annotation on DeveloperProfile enable in this example?",
+      "uri": "/Users/lattenero/Projects/kap/examples/real-world-http/src/main/kotlin/Main.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-026",
+      "question": "What does the signature `pick :: Bool -> a -> a -> a` admit, and why nothing else?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B19.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-027",
+      "question": "What does the `plugin list` command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/plugin_list.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-028",
+      "question": "Which plugin must be installed and registered to use the `polars datetime-range` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_datetime-range.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-029",
+      "question": "What command is used to import a module and its definitions in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/modules/using_modules.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-030",
+      "question": "What is the latest Kotlin EAP release mentioned in the document?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/eap.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-031",
+      "question": "How do you convert a string to an integer in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/cheat_sheet.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-032",
+      "question": "What does `iter find` return when the closure returns a non-boolean or errors on an item?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/standard_library/iter.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-033",
+      "question": "What compiler option enables the prototype of context receivers for Kotlin/JVM in Kotlin 1.6.20?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew1620.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-034",
+      "question": "How do you add the KSP plugin to the plugins {} block in a Kotlin Multiplatform project's build.gradle.kts?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/ksp/ksp-multiplatform.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-035",
+      "question": "What is the default scope glob used by audit-fp.nu when no scopes are passed?",
+      "uri": "/Users/lattenero/Scripts/scripts/audit-fp.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-036",
+      "question": "Which three MIME types does Nushell define and recommend for consistent use?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/mime_types.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-037",
+      "question": "What does the Validated<E, A> typealias expand to in ArrowExtensions.kt?",
+      "uri": "/Users/lattenero/Projects/kap/kap-arrow/src/main/kotlin/kap/ArrowExtensions.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-038",
+      "question": "What does TurnCostMap.row return for a BusEvent whose kind is not TURN_COMPLETED or TURN_FAILED?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/TurnCosts.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-039",
+      "question": "What does ReconcileReport.changes return?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryReconciler.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-040",
+      "question": "What is the default value of SEAL_GAP_MS in SealGate.kt?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/SealGate.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-041",
+      "question": "What does the `polars min` command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_min.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-042",
+      "question": "Which plugin must be installed and registered to use the `polars concat` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_concat.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-043",
+      "question": "Which KSP facility is the closest equivalent of Java's TypeElement?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/ksp/ksp-reference.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-044",
+      "question": "What does the std-rfc/iter module provide, including recurse and iter window?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/std-rfc-inventory.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-045",
+      "question": "What does the polars explode command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_explode.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-046",
+      "question": "What does the StreamFlatMapBenchmark.kapStreamFlatMapSuspend benchmark measure?",
+      "uri": "/Users/lattenero/Projects/kap/benchmarks/src/jmh/kotlin/kap/benchmarks/StreamBenchmark.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-047",
+      "question": "What does the ManualWaitLoop rule in kap-detekt-rules flag?",
+      "uri": "/Users/lattenero/Projects/kap/docs/detekt-rules.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-048",
+      "question": "Which hooks only run in interactive mode and not with `nu script.nu` or `nu -c`?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/hooks.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-049",
+      "question": "What does the script scripts/bump-consumers-on-release.nu do after the kap CI on master goes green?",
+      "uri": "/Users/lattenero/Projects/kap/scripts/bump-consumers-on-release.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-050",
+      "question": "What does the `bits and` command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/bits_and.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-051",
+      "question": "Which operators belong to the Accumulate discipline in the validated world?",
+      "uri": "/Users/lattenero/Projects/kap/docs/design/error-semantics.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-052",
+      "question": "What does `watch` return without a closure in version 0.116?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/watch-streams.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-053",
+      "question": "What is the value of MemoryDedup.SIMILARITY and what does it mean?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryDedup.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-054",
+      "question": "In $\"...\" interpolation strings, how are parentheses always parsed, and what error occurs when writing (latest ($K))?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/parse-stdin-gotchas.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-055",
+      "question": "What branches trigger the CI workflow on push?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/.github/workflows/ci.yml",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-056",
+      "question": "What property must be added to gradle.properties to use custom cinterop libraries in shared native code in Kotlin 1.5.30?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew1530.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-057",
+      "question": "What does the identity-exists function check with security find-identity -v -p codesigning?",
+      "uri": "/Users/lattenero/Projects/ZCode/scripts/make-signing-identity.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-058",
+      "question": "What does scripts/audit-production-suite.nu verify against each document it names?",
+      "uri": "/Users/lattenero/Projects/agent-brain/scripts/audit-production-suite.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-059",
+      "question": "Which KEEP proposal and YouTrack issue cover \"CoroutineContext as context parameter\"?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/kotlin-language-features-and-proposals.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-060",
+      "question": "What does the SendLeg interface's deliverMarkup method return and what does a null value mean?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/send/SendLeg.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-061",
+      "question": "What plugin must be installed and registered to use the `polars col` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_col.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-062",
+      "question": "What does the --raw flag do in the open command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/open.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-063",
+      "question": "What is the default convention directory for cinterop definition files, and what file is created there for libcurl?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/native/native-app-with-c-and-libcurl.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-064",
+      "question": "What are the four legs run by the parallel wave in scripts/deploy-all.nu?",
+      "uri": "/Users/lattenero/Scripts/scripts/deploy-all.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-065",
+      "question": "What is the value of MemoryEdges.RELATED_FLOOR and what does it represent?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Edges.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-066",
+      "question": "What are the four subcommands of the overlay command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/overlays.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-067",
+      "question": "What does the url split-query command do to a query string?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/url_split-query.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-068",
+      "question": "What does the --check flag do in rag-english-check.nu and when does it exit 1?",
+      "uri": "/Users/lattenero/Scripts/scripts/rag-english-check.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-069",
+      "question": "What Gradle dependencies and plugin are needed to add kap-core, kap-ksp-annotations, and kap-ksp version 4.1.0?",
+      "uri": "/Users/lattenero/Projects/kap/docs/guide/quickstart.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-070",
+      "question": "What data and morphisms define a monoid object in a monoidal category (C, ⊗, i)?",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/monoid-object.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-071",
+      "question": "What does the composition operator `.` mean in Haskell, as in `f . g`?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B05.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-072",
+      "question": "What command runs the curry code generation script codegen/generate.main.kts?",
+      "uri": "/Users/lattenero/Projects/kap/codegen/generate.main.kts",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-073",
+      "question": "What does the polars into-nu command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_into-nu.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-074",
+      "question": "What does the fill command do in the conversions category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/fill.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-075",
+      "question": "What does the polars agg-groups command create?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_agg-groups.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-076",
+      "question": "What does job recv --timeout do when it expires, and which error is raised?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/reactive-jobs.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-077",
+      "question": "How do I add the ktlint-maven-plugin to pom.xml and run mvn ktlint:check?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/jvm/jvm-code-analysis.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-078",
+      "question": "What command does bootstrap.nu suggest to install JDK 25 (Amazon Corretto)?",
+      "uri": "/Users/lattenero/Projects/agent-brain/bootstrap.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-079",
+      "question": "What does the esc function in PyText.kt do to &, <, and > characters?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/contract-types/src/main/kotlin/dev/lattenero/bot/contracts/PyText.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-080",
+      "question": "What does the ls --short-names (-s) option do to the name column?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/moving_around.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-081",
+      "question": "What does the nu-only law say about using the `^bash -c '...'` escape?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/nu-only-law.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-082",
+      "question": "What does the `emit-to` function in log.nu do with its log path and line arguments?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N11.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-083",
+      "question": "What does the `commandline set-prompt` command do to the current prompt?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/commandline_set-prompt.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-084",
+      "question": "What does the find command do in the filters category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/find.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-085",
+      "question": "How do you add `oh-my-posh init nu` to config.nu to set up oh-my-posh with Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/3rdpartyprompts.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-086",
+      "question": "How do you wire MicrometerMeter with a PrometheusMeterRegistry and fall back to Meter.Noop?",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-micrometer.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-087",
+      "question": "What does the polars with-column command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_with-column.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-088",
+      "question": "How do you define an extern for the ssh command with a signature in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/externs.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-089",
+      "question": "What are the four layers of the owner's test pyramid plus property tests and virtual time?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/testing-pyramid.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-090",
+      "question": "What does the --walk-up flag do in path relative-to?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/path_relative-to.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-091",
+      "question": "What is the value of POOL_MAX in Database.kt?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/db/Database.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-092",
+      "question": "What does the merge deep command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/merge_deep.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-093",
+      "question": "What does the `each while` command do in the filters category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/each_while.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-094",
+      "question": "What two shapes can `complete`'s stderr take, and why does the shape vary?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N10.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-095",
+      "question": "What does `describe` report for a value created by `into sqlite`, and what type is that?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/types/other_types/custom_value.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-096",
+      "question": "What does the `scope variables` command output?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/scope_variables.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-097",
+      "question": "What does the lucky function return when called with 7?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/official/lyah/source_md/syntax-in-functions.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-098",
+      "question": "What does the rows function in DiffShot.kt return and what is the default maxRows value?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/DiffShot.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-099",
+      "question": "What does kap-core depend on and which platforms does it support?",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-core.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-100",
+      "question": "What does the math floor command return for a number?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/math_floor.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-101",
+      "question": "What does the polars math bitwise-leading-zeros command compute for an integer column expression?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_math_bitwise-leading-zeros.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-102",
+      "question": "What does the signature `empty · append · fold` denote for the ledger?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/E3.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-103",
+      "question": "What is the receiver type when calling the .appendLine() extension function on a StringBuilder instance?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/extensions.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-104",
+      "question": "Which HTTP routes does the Ktor integration example define for kap-core, kap-resilience, and kap-arrow?",
+      "uri": "/Users/lattenero/Projects/kap/examples/ktor-integration/src/main/kotlin/Main.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-105",
+      "question": "At which three levels can compiler options be configured with the Gradle DSL in the Kotlin Gradle plugin?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/gradle/gradle-compiler-options.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-106",
+      "question": "What does the --title flag do for tui table?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/tui_table.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-107",
+      "question": "How do you select only the name column from a table with `select name`?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/data-recipes.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-108",
+      "question": "What plugin must be installed and registered to use the `polars filter` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_filter.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-109",
+      "question": "What is the signature of the pure negate function that returns a pair<bool, string>?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part1/ch04.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-110",
+      "question": "What Maven dependency declaration adds kap-kotest to a Kotlin project?",
+      "uri": "/Users/lattenero/Projects/kap/docs/modules/kap-kotest.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-111",
+      "question": "How do I add the KSP plugin to the plugins {} block in the project-level build.gradle(.kts) file?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/ksp/ksp-kapt-migration.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-112",
+      "question": "What does the bits ror command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/bits_ror.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-113",
+      "question": "How do you write a raw string in Nushell that contains single and double quotes without escaping?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/syntax-gotchas.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-114",
+      "question": "What is the value of PROCESS_NAME in the KafkaBusConsumer companion object?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/Kafka.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-115",
+      "question": "How does KAP's .evalGraph() relate to coroutineScope and structured concurrency?",
+      "uri": "/Users/lattenero/Projects/kap/docs/guide/migration-coroutines.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-116",
+      "question": "What does the record-lines command in lib/json-lines.nu return for a non-JSON line?",
+      "uri": "/Users/lattenero/Scripts/lib/json-lines.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-117",
+      "question": "What subcommands are available under the keybindings command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/keybindings.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-118",
+      "question": "What plugin must be installed and registered to use the `polars profile` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_profile.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-119",
+      "question": "What is the Haskell signature of dimap in the Profunctor class?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H15.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-120",
+      "question": "What does the recoverKinds function return for a Kap<A> given a classifier (Throwable) -> E?",
+      "uri": "/Users/lattenero/Projects/kap/kap-arrow/src/main/kotlin/kap/RecoverKinds.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-121",
+      "question": "What is the command signature for `into filesize`?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/into_filesize.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-122",
+      "question": "How do you clone the kmp-native-wizard project template in IntelliJ IDEA to create a Kotlin/Native application?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/native/native-get-started.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-123",
+      "question": "What are the tensor map and unit map for a lax monoidal functor, in Haskell terms?",
+      "uri": "/Users/lattenero/Projects/theory-kb/notes/category-theory/monoidal-functor.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-124",
+      "question": "What does wiwinwlh call \"the primary mechanism of encoding polymorphism in Haskell\"?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/notes/concepts/parametricity.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-125",
+      "question": "What does the math mode command return?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/math_mode.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-126",
+      "question": "What does the permutations command do to the input list?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/permutations.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-127",
+      "question": "What plugin must be installed and registered to use the `query json` command?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/query_json.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-128",
+      "question": "What does the `url encode` command do to a string?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/url_encode.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-129",
+      "question": "What does FeedVerbosity.of return for the arg \"detallado\"?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/FeedVerbosity.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-130",
+      "question": "What does the polars selector by-index command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_selector_by-index.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-131",
+      "question": "What does the js-plain-objects compiler plugin let you do in Kotlin/JS projects?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/js/js-plain-objects.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-132",
+      "question": "What is the nushell equivalent of jq's getpath([\"a\",\"b\"]) for runtime path access?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/jq-nu-lens-dictionary.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-133",
+      "question": "What does the polars str-lengths command do?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_str-lengths.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-134",
+      "question": "How do you declare a class in Kotlin using the `class` keyword?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/classes.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-135",
+      "question": "What does the ls command list according to its usage description?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/ls.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-136",
+      "question": "What does FileQuestionBoardStore.load() return when the file is absent or torn?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/FileQuestionBoardStore.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-137",
+      "question": "What JDK version is required as a prerequisite for contributing to KAP?",
+      "uri": "/Users/lattenero/Projects/kap/CONTRIBUTING.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-138",
+      "question": "What does the @KapTypeSafe annotation on CheckoutResult generate in examples/ecommerce-checkout/src/main/kotlin/Main.kt?",
+      "uri": "/Users/lattenero/Projects/kap/examples/ecommerce-checkout/src/main/kotlin/Main.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-139",
+      "question": "What does the `format number` command do in the conversions category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/format_number.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-140",
+      "question": "What does the --no-run flag do in scripts/run-nu.nu?",
+      "uri": "/Users/lattenero/Scripts/scripts/run-nu.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-141",
+      "question": "What does ModelSpec.parse do with a spec like model@dim and why is the separator @ instead of :?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/EvalMatrix.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-142",
+      "question": "What does the no-opaque-types law say about a type like List<List<Map<Integer, String>>>?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/no-opaque-types-law.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-143",
+      "question": "How do you declare context parameters for a function using the `context` keyword?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/context-parameters.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-144",
+      "question": "What does deep-allowed return for a file path matching DEEP_PATHS?",
+      "uri": "/Users/lattenero/Scripts/lib/secret-scan.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-145",
+      "question": "What does the checklist say about using `nu-check --debug` versus plain `nu-check` for scripts and modules?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/nushell-craft-checklist.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-146",
+      "question": "What does RateLimiter.of(n, per) denote according to the RateLimiter documentation?",
+      "uri": "/Users/lattenero/Projects/kap/kap-resilience/src/commonMain/kotlin/kap/RateLimiter.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-147",
+      "question": "What does markerPath(stateDir, sid) return for a given sid?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/spectator/SpectatorIo.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-148",
+      "question": "How do you declare a functional interface in Kotlin using the `fun` modifier?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/fun-interfaces.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-149",
+      "question": "What does the isomorphism C(L d, c) ≅ D(d, R c) mean for L being left adjoint to R?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part3/ch02.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-150",
+      "question": "What does BusTransport.parse return when wire equals Config.BUS_TRANSPORT_FILE?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/BusTransport.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-151",
+      "question": "How does the Haskell definition of the Functor typeclass, which revolves around fmap, emphasize functors as mappings of morphisms?",
+      "uri": "/Users/lattenero/Projects/theory-kb/official/milewski-ctfp/english/part3/ch01.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-152",
+      "question": "What does the `bits or` command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/bits_or.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-153",
+      "question": "What does InterventionsWatch.plan return for subscribe, unsubscribe, and next?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/InterventionsWatch.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-154",
+      "question": "What JMH annotations and benchmark mode are configured on the CoreBenchmark class?",
+      "uri": "/Users/lattenero/Projects/kap/benchmarks/src/jmh/kotlin/kap/benchmarks/CoreBenchmark.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-155",
+      "question": "What is the Haskell class definition of Applicative given in the document, including pure and (<*>)?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/B12.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-156",
+      "question": "Why does $'Do this: Read ($path) (full read), then resend.' fail with \"Command `full` not found\" in Nushell 0.117?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/notes/nu-0117-string-path-sqlite-traps.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-157",
+      "question": "Which package contains the Kotlin collection interfaces and related functions?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/collections/collections-overview.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-158",
+      "question": "What is the value of the BIN constant in scripts/hooks/rag-guard.nu?",
+      "uri": "/Users/lattenero/Scripts/scripts/hooks/rag-guard.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-159",
+      "question": "What does the pillVocab function return for a context with attempt 3 and maxAttempts 11?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/zconn/ZconnText.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-160",
+      "question": "What does the polars math bitwise-count-zeros command compute?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_math_bitwise-count-zeros.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-161",
+      "question": "What does `polars selector by-name qty id` print when you run it?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/dataframes/selectors.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-162",
+      "question": "What are the two arrows of a lens, and what single arrow encodes both?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H19.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-163",
+      "question": "How are C struct and union types mapped to Kotlin/Native types?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/native/mapping-struct-union-types-from-c.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-164",
+      "question": "What GitHub template does the document recommend for creating Advent of Code projects in Kotlin?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/advent-of-code.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-165",
+      "question": "What does the `bits xor` command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/bits_xor.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-166",
+      "question": "What type signature does applyTwice have in first-class-functions.md?",
+      "uri": "/Users/lattenero/Projects/haskell-kb/notes/concepts/first-class-functions.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-167",
+      "question": "What does count-query build for each name in the names list?",
+      "uri": "/Users/lattenero/Scripts/lib/usage-report.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-168",
+      "question": "What is the difference between the as and as? operators in Kotlin null safety?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-null-safety.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-169",
+      "question": "What is the maximum arity for the suspend-lambda variant of combine in Combine.kt?",
+      "uri": "/Users/lattenero/Projects/kap/kap-core/src/commonMain/kotlin/kap/Combine.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-170",
+      "question": "What modes does the -Xreturn-value-checker compiler option support, and what does each mode do?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/unused-return-value-checker.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-171",
+      "question": "What does isOn(currentMode: String?) return when currentMode is \"plan\"?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/PlanMode.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-172",
+      "question": "What does human-num return for 999999, 1000000, and 166600?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N12.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-173",
+      "question": "What does OnOffKnob.load return when the daemon.json file does not exist?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/OnOffKnob.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-174",
+      "question": "What git log --pretty format string uses %h»¦«%s»¦«%aN»¦«%aE»¦«%aD to make output parsable?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/cookbook/parsing_git_log.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-175",
+      "question": "What similarity threshold does MemoryDedup.SIMILARITY use according to scripts/memory-dedup-evidence.sql?",
+      "uri": "/Users/lattenero/Projects/agent-brain/scripts/memory-dedup-evidence.sql",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-176",
+      "question": "What is the signature of the decode command in nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/decode.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-177",
+      "question": "What wire strings are defined for the BusKind enum values in BusEvent.kt?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/BusEvent.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-178",
+      "question": "What does Behavior.updates() return and what does a fresh collection emit first?",
+      "uri": "/Users/lattenero/Projects/kap/kap-stream/src/commonMain/kotlin/kap/Behavior.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-179",
+      "question": "What are the values of BAND_LOW and BAND_HIGH in MemoryReconcile?",
+      "uri": "/Users/lattenero/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-180",
+      "question": "What does the try expression return when an error occurs and no catch is given?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/lang-guide/chapters/flow_control/try-catch.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-181",
+      "question": "What does the sort-by command do in the filters category?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/sort-by.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-182",
+      "question": "What benchmark mode and output time unit are configured on ArrowBenchmark?",
+      "uri": "/Users/lattenero/Projects/kap/benchmarks/src/jmh/kotlin/kap/benchmarks/ArrowBenchmark.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-183",
+      "question": "What is the signature of the associator in a monoidal category?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H17.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-184",
+      "question": "How do you model a field that cannot be just any String using @JvmInline @KapTypeSafe value class Email?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/questionnaire-1-domain-types-errors.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-185",
+      "question": "What does the polars value-counts command return?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/polars_value-counts.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-186",
+      "question": "How do you declare a function in Kotlin using the `fun` keyword with parameters and a return type?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/functions.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-187",
+      "question": "How do you change table borders with $env.config.table.mode in config.nu?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/book/coloring_and_theming.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-188",
+      "question": "Which law verifies that `fa.map { it } == fa` for `Kap`?",
+      "uri": "/Users/lattenero/Projects/kap/LAWS.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-189",
+      "question": "What does the str index-of command return when the string is not found in the input?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/str_index-of.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-190",
+      "question": "What plugins are applied in kap-ksp-annotations/build.gradle.kts?",
+      "uri": "/Users/lattenero/Projects/kap/kap-ksp-annotations/build.gradle.kts",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-191",
+      "question": "What does the zip function on Kap<A> return when combined with another Kap<B>?",
+      "uri": "/Users/lattenero/Projects/kap/kap-core/src/commonMain/kotlin/kap/Collections.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-192",
+      "question": "What values are in the ACTIONABLE constant in lib/brain-gaps.nu?",
+      "uri": "/Users/lattenero/Scripts/lib/brain-gaps.nu",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-193",
+      "question": "What does the button function in Keyboards.kt return and which JSON keys does it set?",
+      "uri": "/Users/lattenero/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/Keyboards.kt",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-194",
+      "question": "What does the principle say a parse returns compared to a validation?",
+      "uri": "/Users/lattenero/Projects/fp-kb/notes/parse-don-t-validate-adts.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-195",
+      "question": "What does `get-in [http host] 'unset'` answer on `{http: {port: 8080}}`?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/N06.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-196",
+      "question": "What is the command type of `scope`?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/scope.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-197",
+      "question": "Which standard library functions such as listOf<T>() and mutableSetOf<T>() are used to construct collections from elements?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/collections/constructing-collections.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-198",
+      "question": "What signature is given for composition in the paper sheet of H01?",
+      "uri": "/Users/lattenero/Projects/agent-brain/docs/book/H01.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-199",
+      "question": "What does the stor command do in Nushell?",
+      "uri": "/Users/lattenero/Projects/nushell-kb/official/commands/docs/stor.md",
+      "needles": [],
+      "alternateUris": []
+    },
+    {
+      "type": "recall",
+      "id": "fresh-v3-200",
+      "question": "What build configuration file declares Kotlin dependencies and compiler plugins when building with Gradle or Maven in TeamCity?",
+      "uri": "/Users/lattenero/Projects/kotlin-kb/official/docs/topics/kotlin-and-ci.md",
+      "needles": [],
+      "alternateUris": []
+    }
+  ]
+}
