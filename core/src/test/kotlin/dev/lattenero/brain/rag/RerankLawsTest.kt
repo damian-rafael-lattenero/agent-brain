@@ -20,6 +20,15 @@ class RerankLawsTest {
     }
 
     @Test
+    fun `listwise orders a bounded window larger than the public answer`() {
+        val policy = RetrievalPolicy()
+        assertThat(policy.selectionDepth(5)).isEqualTo(10)
+        assertThat(policy.retrievalDepth(5)).isEqualTo(10)
+        assertThat(policy.selectionDepth(50)).isEqualTo(50)
+        assertThat(RetrievalPolicy(rerankStage = RerankStage.CROSS).selectionDepth(5)).isEqualTo(20)
+    }
+
+    @Test
     fun `a valid verdict reorders without losing or duplicating a hit`() {
         val hits = listOf("a", "b", "c", "d")
         assertThat(Rerank.apply(listOf(3, 1, 4, 2), hits)).containsExactly("c", "a", "d", "b")

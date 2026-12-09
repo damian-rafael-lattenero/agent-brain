@@ -44,6 +44,9 @@ internal typealias CoverageCount = Int
 /** How many chunks each leg may propose before selection; zero follows public k. */
 typealias LegDepth = Int
 
+/** How many candidates the listwise model orders before the public k cut. */
+typealias ListwiseDepth = Int
+
 /** How many candidates the cross-encoder ranks before it selects the public k. */
 typealias CrossDepth = Int
 
