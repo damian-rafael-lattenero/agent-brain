@@ -14,7 +14,7 @@ data class RetrievalPolicy(
     /** The second stage: the shipped listwise rerank, the local cross-encoder, or both. */
     val rerankStage: RerankStage = RerankStage.LISTWISE,
     /** The listwise model orders this bounded candidate window before the public k cut. */
-    val listwiseDepth: ListwiseDepth = 10,
+    val listwiseDepth: ListwiseDepth = 20,
     /** The cross-encoder's candidate window before it selects the public k. */
     val crossDepth: CrossDepth = 20,
 ) {
