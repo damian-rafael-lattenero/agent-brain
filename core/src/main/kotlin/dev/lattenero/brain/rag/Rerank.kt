@@ -25,7 +25,7 @@ object Rerank {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** One snippet rides this many characters; a rerank reads shapes, not whole documents. */
-    const val SNIPPET_CHARS = 600
+    const val SNIPPET_CHARS = 1200
 
     /** The verdict is a permutation of at most 50 numbers; the cap bounds a confused generation. */
     const val MAX_TOKENS = 4096

@@ -92,7 +92,8 @@ class RerankLawsTest {
 
     @Test
     fun `the user prompt carries document metadata and caps the snippet`() {
-        val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(1000), 0.0, null, null)
+        assertThat(Rerank.SNIPPET_CHARS).isEqualTo(1200)
+        val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(2000), 0.0, null, null)
         val prompt = Rerank.userPrompt("why?", listOf(hit))
         assertThat(prompt).contains("QUESTION: why?")
         assertThat(prompt).contains("title=\"t\"", "heading=\"h\"", "file=\"u\"")
