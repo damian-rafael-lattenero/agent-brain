@@ -95,7 +95,7 @@ class Corpus(
                         documents[uri] = Document(
                             source = source.glob,
                             uri = uri,
-                            title = title(source.root, path),
+                            title = declaredTitle(content) ?: title(source.root, path),
                             content = content,
                             sha = sha256(content),
                         )
@@ -105,11 +105,34 @@ class Corpus(
         return Scan(documents.values.toList(), skipped)
     }
 
+    /**
+     * The optional descriptive title in a leading frontmatter block. A file
+     * without a closed block, or without a non-blank `title:`, keeps its path.
+     * Parsing is deliberately single-field: source docs declare identity, not
+     * an arbitrary YAML surface the corpus would have to trust.
+     */
+    private fun declaredTitle(content: String): String? {
+        val lines = content.lineSequence().take(MAX_FRONTMATTER_LINES).toList()
+        if (lines.firstOrNull()?.trim() != FRONTMATTER_FENCE) return null
+        val close = lines.drop(1).indexOfFirst { it.trim() == FRONTMATTER_FENCE }
+        if (close < 0) return null
+        return lines.subList(1, close + 1)
+            .firstOrNull { it.trimStart().startsWith(TITLE_FIELD) }
+            ?.trimStart()
+            ?.removePrefix(TITLE_FIELD)
+            ?.trim()
+            ?.trim('"', '\'')
+            ?.takeIf { it.isNotEmpty() }
+    }
+
     private fun title(root: Path, path: Path): String = root.relativize(path).toString()
 
     companion object {
         const val DEFAULT_MAX_BYTES = 1_000_000L
         private const val GLOB_CHARS = "*?[{"
+        private const val FRONTMATTER_FENCE = "---"
+        private const val TITLE_FIELD = "title:"
+        private const val MAX_FRONTMATTER_LINES = 64
         val TEXT_EXTENSIONS = setOf(
             "md", "txt", "rst", "adoc", "kt", "kts", "java", "py", "sql", "yml", "yaml", "toml", "json",
             "sh", "mjs", "js", "ts", "tex", "cfg", "ini", "properties", "gradle",

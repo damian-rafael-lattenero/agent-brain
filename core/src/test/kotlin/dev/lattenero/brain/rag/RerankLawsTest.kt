@@ -91,14 +91,74 @@ class RerankLawsTest {
     }
 
     @Test
-    fun `the user prompt carries document metadata and caps the snippet`() {
-        assertThat(Rerank.SNIPPET_CHARS).isEqualTo(1200)
-        val hit = Hit(ChunkId(1), DocId(1), "u", "t", "h", 0, "x".repeat(2000), 0.0, null, null)
+    fun `the user prompt carries full document metadata and caps the snippet`() {
+        assertThat(Rerank.SNIPPET_CHARS).isEqualTo(2000)
+        val hit = Hit(
+            ChunkId(1),
+            DocId(1),
+            "modules/rag/src/main/kotlin/Rerank.kt",
+            "Rerank retrieval stage",
+            "root > reranking",
+            0,
+            "x".repeat(2500),
+            0.0,
+            null,
+            null,
+        )
         val prompt = Rerank.userPrompt("why?", listOf(hit))
         assertThat(prompt).contains("QUESTION: why?")
-        assertThat(prompt).contains("title=\"t\"", "heading=\"h\"", "file=\"u\"")
+        assertThat(prompt).contains(
+            "title=\"Rerank retrieval stage\"",
+            "heading=\"root > reranking\"",
+            "path=\"modules/rag/src/main/kotlin/Rerank.kt\"",
+        )
         val snippet = prompt.lineSequence().first { it.startsWith("1. ") }
         assertThat(snippet.substringAfter(" :: ").length).isLessThanOrEqualTo(Rerank.SNIPPET_CHARS)
+    }
+
+    @Test
+    fun `a late answer is inside the query-centered window`() {
+        val query = "where is the flux capacitor render target"
+        val content = "filler ".repeat(500) + "flux capacitor render target lives here"
+        assertThat(snippet(query, content)).contains("flux capacitor render target")
+    }
+
+    @Test
+    fun `a later window with greater lexical coverage beats an early weak match`() {
+        val query = "flux capacitor render target"
+        val content = "flux appears once. " + "filler ".repeat(500) + "flux capacitor render target"
+        assertThat(snippet(query, content)).contains("flux capacitor render target")
+    }
+
+    @Test
+    fun `an exact version anchors a late window when lexical terms cannot`() {
+        val query = "What changed in 2.3.20?"
+        val content = "filler ".repeat(500) + "Kotlin 2.3.20 release notes"
+        assertThat(snippet(query, content)).contains("Kotlin 2.3.20 release notes")
+    }
+
+    @Test
+    fun `a tie chooses the earliest window and short content is flattened whole`() {
+        val query = "kangaroo"
+        val tied = "kangaroo " + "filler ".repeat(500) + "kangaroo"
+        assertThat(snippet(query, tied)).startsWith("kangaroo")
+        assertThat(Rerank.queryCenteredSnippet("one\ntwo", listOf("missing"), emptyList())).isEqualTo("one two")
+    }
+
+    @Test
+    fun `no query anchor preserves the prefix fallback`() {
+        val content = "abc ".repeat(1000)
+        assertThat(snippet("why?", content)).isEqualTo(content.take(Rerank.SNIPPET_CHARS))
+    }
+
+    @Test
+    fun `every snippet is bounded and short content is unchanged`(): Unit = runBlocking {
+        checkAll(100, Arb.int(0..5000)) { length ->
+            val content = "x".repeat(length)
+            val result = Rerank.queryCenteredSnippet(content, listOf("missing"), emptyList())
+            assertThat(result.length).isLessThanOrEqualTo(Rerank.SNIPPET_CHARS)
+            if (length <= Rerank.SNIPPET_CHARS) assertThat(result).isEqualTo(content)
+        }
     }
 
     @Test
@@ -109,6 +169,9 @@ class RerankLawsTest {
         assertThat(selectDiverse(hits, k = 4).map { it.chunkId.value }).containsExactly(1L, 2L, 4L, 5L)
         assertThat(selectDiverse(hits, k = 5).map { it.chunkId.value }).containsExactly(1L, 2L, 4L, 5L, 3L)
     }
+
+    private fun snippet(query: String, content: String): String =
+        Rerank.queryCenteredSnippet(content, relaxedTerms(query), ExactQueryTerms.of(query))
 
     private fun hit(id: Long, uri: String): Hit =
         Hit(ChunkId(id), DocId(id), uri, "t", "h", 0, "content", 0.0, null, null)

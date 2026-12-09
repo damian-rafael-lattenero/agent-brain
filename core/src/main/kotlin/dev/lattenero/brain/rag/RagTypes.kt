@@ -41,6 +41,12 @@ typealias Similarity = Double
 /** How many distinct coverage terms a full document's text contains. */
 internal typealias CoverageCount = Int
 
+/** The maximum characters of one chunk shown to the reranker. */
+typealias SnippetChars = Int
+
+/** A zero-based character offset candidates are anchored around. */
+internal typealias WindowStart = Int
+
 /** How many chunks each leg may propose before selection; zero follows public k. */
 typealias LegDepth = Int
 
@@ -70,6 +76,9 @@ internal typealias DocumentCandidates = List<DocumentCandidate>
 
 /** The query's coverage terms. */
 internal typealias Terms = List<String>
+
+/** The query's exact identifiers: versions, constants and paths. */
+internal typealias ExactTokens = List<String>
 
 /** Chunk id to its fused RRF score. */
 internal typealias ChunkScores = Map<ChunkId, FusedScore>

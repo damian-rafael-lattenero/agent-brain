@@ -1,3 +1,6 @@
+---
+title: "Embedding circuit breaker: opens after five failures and fails fast"
+---
 # When the embedding circuit breaker opens and fails fast
 
 **Canonical answer for:** `circuit-breaker-literal` and `circuit-breaker-open-paraphrase` in `evals/suites/production-recall.json`.

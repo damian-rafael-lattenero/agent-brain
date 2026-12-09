@@ -140,6 +140,8 @@ const val USAGE = """usage: agent-brain <command> [args]
   health [--url U]   GET /ready of a running service; exit 1 when degraded
   embed TEXT...      embed text(s) with the configured provider
   config             print the effective configuration (secrets redacted)
+  rank-train --out MODEL.json REPORT.json...
+                     train the pairwise listwise ranker from spent eval reports only
   eval [--suite NAME|PATH[,...]] [--gate G] [--matrix MODEL[@DIM],...] [--out DIR] [--strict]
        [--rerank] [--kernel] [--relaxed]
                      suites: recall-core (the default gate: 33 questions, gate 0.9),
@@ -205,6 +207,7 @@ fun run(args: Array<String>): Int {
             "health" -> health(url = rest.optionValue("--url"))
             "embed" -> embed(rest)
             "config" -> printJson(Config.load().snapshot()).let { EXIT_OK }
+            "rank-train" -> rankTrain(rest)
             else -> usage()
         }
     } catch (e: ConfigException) {

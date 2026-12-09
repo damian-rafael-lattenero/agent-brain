@@ -142,4 +142,15 @@ class CorpusTest {
         val scan = Corpus().scan(listOf("$tmp/docs/*.md", "$tmp/**/*.md"))
         assertThat(scan.documents).hasSize(1)
     }
+
+    @Test
+    fun `a closed frontmatter title replaces the path while an invalid block does not`() {
+        write("docs/ambiguous.md", "---\ntitle: \"Rerank winner guard and candidate window\"\n---\n# Body")
+        write("docs/unclosed.md", "---\ntitle: Never trusted\n# Body")
+        write("docs/blank.md", "---\ntitle: \"  \"\n---\n# Body")
+        val scan = Corpus().scan(listOf("$tmp/docs/*.md"))
+        assertThat(scan.documents.map { it.title })
+            .containsExactly("Rerank winner guard and candidate window", "blank.md", "unclosed.md")
+        assertThat(scan.documents.first().uri).isEqualTo(tmp.resolve("docs/ambiguous.md").toAbsolutePath().toString())
+    }
 }

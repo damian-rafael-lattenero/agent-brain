@@ -1,3 +1,6 @@
+---
+title: "Agent-brain observability: Prometheus metrics, Grafana dashboards and chaos drills"
+---
 # Observability — dashboards (E4) and chaos drills (T7)
 
 Written 2026-11-03 (U5d). The system exposes two Prometheus surfaces and one

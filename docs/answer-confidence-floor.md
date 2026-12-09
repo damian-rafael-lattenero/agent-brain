@@ -1,3 +1,6 @@
+---
+title: "Answer confidence floor: calibrated abstention for weak retrieval evidence"
+---
 # The answer confidence floor — calibrated on real queries
 
 > 2026-12-09 · status: LIVE (deployed 05:19, `/ready` 200) · commit `4402a31`
