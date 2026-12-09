@@ -810,9 +810,14 @@ private fun recallCase(
     )
 }
 
-/** One threshold over one observed ratio: absent gate/facts grade as null, never as a silent pass. */
-private fun gateOk(threshold: Double?, passed: Int?, checked: Int?): Boolean? = threshold?.let {
-    checked != null && checked > 0 && passed != null && passed.toDouble() / checked >= it
+/**
+ * Zero disables an optional gate, including when its evidence is unmeasured.
+ * An absent threshold stays null; a positive threshold without facts fails.
+ */
+internal fun gateOk(threshold: Double?, passed: Int?, checked: Int?): Boolean? = when (threshold) {
+    null -> null
+    0.0 -> true
+    else -> checked != null && checked > 0 && passed != null && passed.toDouble() / checked >= threshold
 }
 
 private fun rankOf(hits: List<Hit>, predicate: (Hit) -> Boolean): Int? =

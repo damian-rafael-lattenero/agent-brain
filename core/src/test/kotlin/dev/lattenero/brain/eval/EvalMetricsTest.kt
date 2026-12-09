@@ -212,4 +212,14 @@ class EvalMetricsTest {
         assertThat(metrics.candidateTargetAt50).isEqualTo(3)
         assertThat(metrics.candidateEvidenceAt50).isEqualTo(2)
     }
+
+    @Test
+    fun `zero disables an optional gate even when its evidence is unmeasured`() {
+        assertThat(gateOk(null, null, null)).isNull()
+        assertThat(gateOk(0.0, null, null)).isTrue()
+        assertThat(gateOk(0.0, 0, 0)).isTrue()
+        assertThat(gateOk(0.5, null, null)).isFalse()
+        assertThat(gateOk(0.8, 8, 10)).isTrue()
+        assertThat(gateOk(0.8, 7, 10)).isFalse()
+    }
 }
