@@ -84,6 +84,16 @@ data class QueryResponse(
 class RagQueryException(message: String) : IllegalArgumentException(message)
 
 /**
+ * The served evidence is close enough to answer: the best vector similarity
+ * clears [RagService.CONFIDENCE_FLOOR]. A text-only answer (no similarity at
+ * all) cannot clear a cosine floor and is not "relevant" by this law — the
+ * answer lane refuses it; retrieval still serves it for callers that want the
+ * hits.
+ */
+internal fun isRelevant(topSimilarity: Double?): Boolean =
+    topSimilarity != null && topSimilarity >= RagService.CONFIDENCE_FLOOR
+
+/**
  * The final public selection: at most [maxPerDocument] chunks from one URI,
  * then the deferred chunks fill any remaining slots. A reranker tends to put
  * every chunk of the file it likes first (measured: four CircuitBreaker.kt
@@ -186,7 +196,7 @@ class RagService(
             citations = hits.map { Citation(it.uri, it.title, it.heading, it.ordinal, it.score) },
             reranked = outcome.reranked,
             topSimilarity = topSim,
-            relevant = topSim != null && topSim >= CONFIDENCE_FLOOR,
+            relevant = isRelevant(topSim),
             searched = queryLegs.primary,
         )
         val trace = RetrievalTrace(
@@ -364,15 +374,18 @@ class RagService(
         const val COVERAGE_DOCS = 20
 
         /**
-         * The confidence floor, measured 22/11 on the live corpus with
-         * nomic-embed-text: known-relevant queries' top-1 cosine similarity
-         * spanned 0.5686–0.7904, noise queries 0.4341–0.5667. 0.55 cuts the
-         * clear garbage (≤ 0.50) with margin and keeps every relevant probe
-         * with margin — the boundary band passes by design: a false
-         * "nothing relevant" on a real query costs more than a borderline
-         * hit served on noise (the safe error direction).
+         * The confidence floor. First measured 22/11 with nomic-embed-text
+         * (relevant 0.5686–0.7904, noise 0.4341–0.5667 → 0.55). Recalibrated
+         * 2026-12-09 on 68 REAL queries with qwen3-embedding-8b: judge-marked
+         * no-relevant rows (51) max top similarity 0.20–0.86, mean 0.34;
+         * judge-marked relevant rows (17) 0.51–0.86, mean 0.74. At 0.50 the
+         * floor flags 49/51 of the no-relevant rows and 0/17 of the relevant
+         * ones (0.55 would flag one real query at 0.513). The two unflagged
+         * rows score 0.86 and 0.74 — both in-domain questions the judge
+         * itself misgraded. `relevant` is what the answer lane reads before
+         * spending a model call (AnswerService).
          */
-        const val CONFIDENCE_FLOOR = 0.55
+        const val CONFIDENCE_FLOOR = 0.50
     }
 }
 

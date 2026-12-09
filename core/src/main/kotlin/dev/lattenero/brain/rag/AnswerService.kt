@@ -174,7 +174,12 @@ class AnswerService(
 
     suspend fun answer(request: AnswerRequest): AnswerAttempt {
         val retrieval = retrieve(QueryRequest(request.query, k = request.k))
-        if (retrieval.hits.isEmpty()) return served(retrieval, AnswerOutcome.InsufficientEvidence())
+        // Two refusals before the chat call: nothing retrieved, or nothing
+        // CLOSE enough. The second is the calibrated confidence floor
+        // (RagService.CONFIDENCE_FLOOR): on 68 real queries it flags 49/51
+        // out-of-domain questions and none of the 17 in-domain ones, so an
+        // out-of-domain turn costs no model tokens and cannot hallucinate.
+        if (!retrieval.relevant) return served(retrieval, AnswerOutcome.InsufficientEvidence())
         return answerModel(retrieval)
     }
 

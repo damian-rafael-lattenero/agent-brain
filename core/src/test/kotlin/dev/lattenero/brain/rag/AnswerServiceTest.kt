@@ -32,7 +32,7 @@ class AnswerServiceTest {
 
     private fun retrieval(
         hits: List<Hit> = listOf(hit("/problem-shapes.md", "Maybe / Option: absence is a value.")),
-        relevant: Boolean = true,
+        relevant: Boolean = hits.isNotEmpty(),
     ): QueryResponse = QueryResponse(
         query = "the question",
         embedModel = "fake-embed",
@@ -120,6 +120,34 @@ class AnswerServiceTest {
         val service = AnswerService(retrieve = { evidence }, chat = chat)
 
         val attempt = service.answer(AnswerRequest("an unrelated question"))
+
+        assertThat(attempt).isEqualTo(
+            AnswerAttempt.Served(
+                evidence,
+                AnswerEvidence.InsufficientEvidence(
+                    embedModel = evidence.embedModel,
+                    chatModel = "fake-chat",
+                    answer = AnswerService.INSUFFICIENT_ANSWER,
+                ),
+            ),
+        )
+        assertThat(chat.calls).isEmpty()
+    }
+
+    /**
+     * The calibrated floor, read before the model: an out-of-domain question
+     * (real queries: "What is the chemical symbol for gold?") is served code
+     * chunks whose best similarity sits under the floor, so the answer lane
+     * refuses without spending a call — the 2026-12-09 calibration flags
+     * 49/51 such queries and 0/17 in-domain ones.
+     */
+    @Test
+    fun `a retrieval under the confidence floor abstains without a model call`(): Unit = runBlocking {
+        val chat = FakeChatProvider { _, _ -> error("the model must not be called") }
+        val evidence = retrieval(relevant = false)
+        val service = AnswerService(retrieve = { evidence }, chat = chat)
+
+        val attempt = service.answer(AnswerRequest("What is the chemical symbol for gold?"))
 
         assertThat(attempt).isEqualTo(
             AnswerAttempt.Served(
