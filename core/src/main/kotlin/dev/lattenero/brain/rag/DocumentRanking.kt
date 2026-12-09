@@ -75,10 +75,9 @@ internal object DocumentFusion {
 }
 
 /**
- * The final selection law. A unique exact name leads; otherwise the strongest
- * fused chunk outranks full-document prose coverage, which breaks ties before
- * leg breadth. Coverage may refine evidence, never displace a stronger fused
- * candidate. Distinct documents come next, one best chunk each. A second chunk from a document is
+ * The final selection law. Coverage first (the document actually carries the
+ * query's content terms), then best chunk score, then leg breadth. Distinct
+ * documents come next, one best chunk each. A second chunk from a document is
  * allowed only when fewer than k documents exist, and only when it adds a
  * query term the first chunk lacks. This is diversity at the answer level, not
  * MMR at the topic level: the measured failure was four chunks of one file
@@ -116,8 +115,8 @@ internal object DocumentSelection {
         val promoteExact = bestExact > 0 && exactScores.count { it.value == bestExact } == 1
         return candidates.sortedWith(
             compareByDescending<DocumentCandidate> { if (promoteExact) exactScores[it.docId] ?: 0 else 0 }
-                .thenByDescending { it.bestChunkScore }
                 .thenByDescending { coverage[it.docId] ?: 0 }
+                .thenByDescending { it.bestChunkScore }
                 .thenByDescending { it.documentScore }
                 .thenByDescending { document ->
                     bestChunk(document, terms, emptySet())
