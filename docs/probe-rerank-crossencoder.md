@@ -174,3 +174,25 @@ changed the corpus (it emitted a short tail window whenever
 `length − start ∈ (step, target)`). Fixed in `fcab8c3` (one condition + two
 laws), restoring the pre-refactor boundaries — any binary deployed before
 that commit must not run an index.
+
+## 2026-12-09 — the exact-name law: dev +9, fresh set 0 → REVERTED
+
+Hypothesis: a question that names an identifier verbatim gets the document
+that carries it, and the enriched extractor (bare camelCase, dotted, snake)
+feeds the document selection too. Dev-120 (listwise, kap 5.10.0, one corpus):
+baseline 113/94 → law 117/103 (+4 top-5, +9 top-1, no latency change).
+
+Then the generalization check, on a FRESH frozen set (`holdout-fresh-200`,
+200 cases, sha256 `c5ebd0f1…`, disjoint from the 869 URIs every earlier suite
+spent):
+
+| holdout-fresh-200 | top-5 | top-1 |
+|---|---|---|
+| baseline | 184 (92.0%) | 162 (81.0%) |
+| exact-name law | 184 (92.0%) | 161 (80.5%) |
+
+No transfer: the dev lift lived in identifier-shaped cases that Doc2Query
+questions rarely are. The law was reverted (`2423895`) — the live path
+carries no unproven rule. Measured frontier on untouched cases: **92.0%
+top-5, 81.0% top-1** — the top-1 goal is met, and the remaining gap is top-5
+membership/corpus, which no reranker rule closes.
