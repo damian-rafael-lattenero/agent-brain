@@ -196,3 +196,44 @@ questions rarely are. The law was reverted (`2423895`) — the live path
 carries no unproven rule. Measured frontier on untouched cases: **92.0%
 top-5, 81.0% top-1** — the top-1 goal is met, and the remaining gap is top-5
 membership/corpus, which no reranker rule closes.
+
+## 2026-12-09 — wider listwise + winner guard + longer context: SHIPPED
+
+Root decomposition on dev-120: all 120 expected documents appeared in the
+relaxed depth-50 diagnostic pool. The headroom was therefore selection and
+ordering, not missing corpus documents. The shipped mechanism:
+
+- `listwiseDepth = 20`: the existing listwise model reads a bounded window.
+- `SNIPPET_CHARS = 1200`: title, heading, filename and enough chunk content to
+  contain the answer; 600 characters was the measured truncation loss.
+- `Rerank.promoteWinner`: only the model's first choice leads. The other slots
+  come from the original five, so an outside winner changes exactly one member.
+  A failed verdict leaves the original five untouched. No extra model call.
+
+Dev-120 selected the final values at **106/120 top-1 (88.3%)** and **118/120
+top-5 (98.3%)**, MRR 0.930. Against the 600-character winner guard on the same
+corpus: 12 top-1 fixed / 3 broken, 3 top-5 fixed / 0 broken.
+
+Three frozen verifiers, each sampled disjoint from every earlier suite and used
+only after dev selection:
+
+| frozen arm | top-1 | top-5 | verdict |
+|---|---:|---:|---|
+| v2 baseline / full 20-order | 157/200 / 162/200 | 187/200 / 186/200 | NO SHIP: top-5 regression |
+| v3 baseline / winner, 600 | 164/200 / 165/200 | 190/200 / 190/200 | NO SHIP: top-5 not strictly >95% |
+| **v4 baseline / winner, 1200** | **162/200 / 173/200** | **190/200 / 192/200** | **SHIP** |
+
+Final untouched v4: top-1 **81.0% → 86.5%**, top-5 **95.0% → 96.0%**; paired
+top-1 fixed 17 / broken 6, top-5 fixed 7 / broken 5. Baseline/variant p50
+4.7/8.1 s and p95 12.0/15.5 s; the predeclared p95 rejection limit was 2x.
+Suite SHA-256 `cd38032a…dd12`; corpus fingerprint `0d5cc5e1…6dda` was identical
+before, between and after the arms. `build detektAll` exited 0.
+
+Also fixed at the eval boundary: an optional gate of `0.0` now means disabled
+even when its evidence is unmeasured; a positive gate without measurements still
+fails honestly. Merge `dfb3960`; deployed `/ready` 200. Live gold trivia returns
+`insufficient_evidence`; the real breaker question returns grounded text with
+supporting citations.
+
+Residual headroom is explicit: 27/200 not top-1 and 8/200 outside top-5. No
+further synthetic tuning without new real-traffic evidence.
