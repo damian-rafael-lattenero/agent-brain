@@ -13,6 +13,24 @@ allprojects {
     version = "0.4.0"
 }
 
+// ── kap version per environment ────────────────────────────────────────────
+// Local dev resolves the unpublished 5.10.0 from mavenLocal; GitHub CI has no
+// local repo, so the workflow sets ORG_GRADLE_PROJECT_kapVersion=5.8.0 (the
+// Central release). kap-detekt-rules keeps its own pinned version.
+val kapVersion = providers.gradleProperty("kapVersion").orElse("5.10.0")
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "io.github.damian-rafael-lattenero" &&
+                requested.name.startsWith("kap-") &&
+                requested.name != "kap-detekt-rules"
+            ) {
+                useVersion(kapVersion.get())
+            }
+        }
+    }
+}
+
 // ── Built with Corretto 25, runs on 21+ (kap's pattern) ─────────────────────
 // A single JVM in the build: daemon and toolchain are the same Corretto 25.
 // detekt 2.0 runs its analysis in isolated workers on any JDK >= 17, so no
@@ -66,6 +84,12 @@ subprojects {
         // every @KapTypeSafe field and their line length is the GENERATOR's
         // business, not the hand-styled gate's. Excluded like the plain pass.
         tasks.withType(dev.detekt.gradle.Detekt::class.java).configureEach {
+            exclude { it.file.path.contains("build/generated") }
+        }
+        // The baseline task is a separate type in alpha.7: without this, the
+        // generated SQLDelight sources leak into detekt-baseline-main.xml even
+        // though the analysis tasks exclude them (measured 09/12).
+        tasks.withType(dev.detekt.gradle.DetektCreateBaselineTask::class.java).configureEach {
             exclude { it.file.path.contains("build/generated") }
         }
     }

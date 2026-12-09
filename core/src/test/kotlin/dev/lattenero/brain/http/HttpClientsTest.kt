@@ -25,7 +25,7 @@ class HttpClientsTest {
         val comeAndStall = generateSequence {
             runCatching { server.accept().use { socket -> socket.getInputStream().read() } }.getOrNull()
         }
-        val staller = thread(isDaemon = true) { comeAndStall.count() }
+        val staller = thread(isDaemon = true) { comeAndStall.forEach { } }
         try {
             val client = HttpClients.create(1)
             val elapsed = measureTime {

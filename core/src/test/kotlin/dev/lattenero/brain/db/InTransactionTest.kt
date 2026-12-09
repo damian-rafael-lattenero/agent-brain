@@ -90,7 +90,8 @@ class InTransactionTest {
         val (afterSuccess, afterFailure) = db.withConnection { conn ->
             conn.inTransaction { it.createStatement().use { st -> st.execute("INSERT INTO tx_law VALUES (4)") } }
             val ok = conn.autoCommit
-            runCatching { conn.inTransaction { error("boom") } }
+            val failure = runCatching { conn.inTransaction { error("boom") } }
+            assertThat(failure.isFailure).isTrue()
             ok to conn.autoCommit
         }
         assertThat(afterSuccess).isTrue()
