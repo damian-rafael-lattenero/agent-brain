@@ -1,0 +1,37 @@
+{
+    "version": "listwise-pairwise-1",
+    "weights": [
+        1.8228821376890845,
+        1.5578629443351029,
+        1.8830371554792689,
+        0.47955057709263277,
+        1.3074660646333518,
+        1.173589458070486
+    ],
+    "receipt": {
+        "featureNames": [
+            "fused",
+            "leg",
+            "vector",
+            "text",
+            "uriTerms",
+            "exact"
+        ],
+        "trainingGroups": 1136,
+        "validationGroups": 293,
+        "validationAccuracy": 0.8891481913652275,
+        "epochs": 400,
+        "learningRate": 0.2,
+        "l2": 0.01,
+        "sourceReports": [
+            "final240-current2-report.json",
+            "blind-rerank-150-report.json",
+            "blind-rerank-150-v2-report.json",
+            "blind-rerank-240-report.json",
+            "fresh-baseline-report.json",
+            "fresh-v2-baseline-report.json",
+            "fresh-v3-baseline-report.json",
+            "fresh-v4-baseline-report.json"
+        ]
+    }
+}

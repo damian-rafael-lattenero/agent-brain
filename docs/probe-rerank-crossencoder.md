@@ -1,3 +1,6 @@
+---
+title: "Reranker evidence: cross-encoder, listwise winner guard and context experiments"
+---
 # Probe: cross-encoder rerank over the production corpus (unit 2 of the arc)
 
 > Created: 2026-11-18 · Status: VERDICT'D, integration PARKED with reopen conditions

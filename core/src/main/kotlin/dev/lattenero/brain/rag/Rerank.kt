@@ -24,8 +24,8 @@ object Rerank {
     /** The rerank stage is a value: the 1-based context numbers the model wants first. */
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** One snippet rides this many characters; a rerank reads shapes, not whole documents. */
-    const val SNIPPET_CHARS = 1200
+    /** One query-centered snippet rides this many characters per candidate. */
+    const val SNIPPET_CHARS: SnippetChars = 2000
 
     /** The verdict is a permutation of at most 50 numbers; the cap bounds a confused generation. */
     const val MAX_TOKENS = 4096
@@ -54,24 +54,88 @@ object Rerank {
         return (listOf(winner) + baseline.filterNot { it == winner }).take(k)
     }
 
+    /** One candidate window and the evidence counts that rank it. */
+    private data class SnippetWindow(
+        val start: WindowStart,
+        val lexical: CoverageCount,
+        val exact: CoverageCount,
+    )
+
+    /**
+     * A bounded window around the query's best lexical and exact-name matches.
+     * Whole-token terms and case-insensitive identifiers are anchors; the grid
+     * catches broad matches between anchors. Ties choose the earliest text.
+     * No anchor keeps the historical prefix, so a query without signal never
+     * moves the evidence window.
+     */
+    internal fun queryCenteredSnippet(
+        content: String,
+        terms: Terms,
+        exactTerms: ExactTokens,
+        maxChars: SnippetChars = SNIPPET_CHARS,
+    ): String {
+        require(maxChars > 0) { "snippet length must be positive, got $maxChars" }
+        val text = content.replace('\n', ' ')
+        return if (text.length <= maxChars) {
+            text
+        } else {
+            val lexicalAnchors = offsets(text, terms, wholeTokens = true)
+            val exactAnchors = offsets(text, exactTerms, wholeTokens = false)
+            if (lexicalAnchors.isEmpty() && exactAnchors.isEmpty()) {
+                text.take(maxChars)
+            } else {
+                val lastStart = text.length - maxChars
+                val half = maxChars / 2
+                val centered = (lexicalAnchors + exactAnchors).map { (it - half).coerceIn(0, lastStart) }
+                val step = maxOf(1, maxChars / 4)
+                val grid = generateSequence(0) { next -> (next + step).takeIf { it < lastStart } }.toList()
+                val starts = (grid + listOf(lastStart) + centered).distinct().sorted()
+                val best = starts.map { start ->
+                    val window = text.substring(start, minOf(start + maxChars, text.length))
+                    SnippetWindow(
+                        start = start,
+                        lexical = lexicalCoverage(window, terms),
+                        exact = exactTerms.count { window.contains(it, ignoreCase = true) },
+                    )
+                }.maxWithOrNull(
+                    compareBy<SnippetWindow> { it.lexical }.thenBy { it.exact }.thenBy { -it.start },
+                )
+                val start = best?.start ?: 0
+                text.substring(start, minOf(start + maxChars, text.length))
+            }
+        }
+    }
+
+    /** Every case-insensitive offset of the tokens; lexical tokens match as whole words. */
+    private fun offsets(text: String, tokens: Terms, wholeTokens: Boolean): List<WindowStart> =
+        tokens.flatMap { token ->
+            val escaped = Regex.escape(token)
+            val pattern = if (wholeTokens) "\\b$escaped\\b" else escaped
+            Regex(pattern, RegexOption.IGNORE_CASE).findAll(text).map { it.range.first }.toList()
+        }
+
     /** The system prompt: order the numbered contexts by how well they answer the question. */
     fun systemPrompt(n: Int): String =
         "You rerank search results. You get one question and $n numbered context snippets, " +
-            "each with its document title, heading and file name. " +
+            "each with its document title, full heading and path. " +
             "Return JSON only: {\"order\": [int]} — the context numbers, BEST first, all $n of them, " +
             "each number exactly once. Order by how well the context answers the question. " +
             "When the question names an exact command, version, file or identifier, a document whose " +
-            "title, heading or file name carries that exact name outranks one that only repeats generic words. " +
+            "title, heading or path carries that exact name outranks one that only repeats generic words. " +
             "When two answer equally, keep their given order."
 
-    /** The user turn: the question and the numbered snippets, in the fused order. */
-    fun userPrompt(query: String, hits: List<Hit>): String = buildString {
-        append("QUESTION: ").append(query).append("\n\nCONTEXT:\n")
-        hits.forEachIndexed { index, hit ->
-            append(index + 1).append(". title=\"").append(hit.title)
-                .append("\" heading=\"").append(hit.heading)
-                .append("\" file=\"").append(hit.uri.substringAfterLast('/')).append("\" :: ")
-                .append(hit.content.replace("\n", " ").take(SNIPPET_CHARS)).append('\n')
+    /** The user turn: the question and the query-centered snippets, in the fused order. */
+    fun userPrompt(query: String, hits: List<Hit>): String {
+        val terms = relaxedTerms(query)
+        val exactTerms = ExactQueryTerms.of(query)
+        return buildString {
+            append("QUESTION: ").append(query).append("\n\nCONTEXT:\n")
+            hits.forEachIndexed { index, hit ->
+                append(index + 1).append(". title=\"").append(hit.title)
+                    .append("\" heading=\"").append(hit.heading)
+                    .append("\" path=\"").append(hit.uri).append("\" :: ")
+                    .append(queryCenteredSnippet(hit.content, terms, exactTerms)).append('\n')
+            }
         }
     }
 

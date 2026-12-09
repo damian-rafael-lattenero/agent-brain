@@ -1,3 +1,6 @@
+---
+title: "Free monoid adjunction: hom-set isomorphism between Mon and Set"
+---
 # What the free–forgetful isomorphism says about monoid homomorphisms
 
 **Canonical answer for:** `more-94` in `evals/suites/production-recall.json`.

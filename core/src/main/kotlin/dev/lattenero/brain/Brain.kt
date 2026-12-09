@@ -45,6 +45,7 @@ import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStore
+import dev.lattenero.brain.rag.RerankInstruments
 import dev.lattenero.brain.rag.RerankStage
 import dev.lattenero.brain.rag.RetrievalPolicy
 import kap.CircuitBreaker
@@ -113,7 +114,7 @@ class Brain private constructor(
             rerankStage = rerankStage,
             crossDepth = config.ragCrossDepth,
         ),
-        crossEncoder,
+        RerankInstruments(crossEncoder = crossEncoder),
     )
 
     val answer: AnswerService = AnswerService(rag, chat)

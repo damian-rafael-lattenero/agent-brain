@@ -12,8 +12,9 @@ import java.sql.SQLException
 /**
  * `rerank` is the product default: the second stage named by the policy's
  * [RerankStage] rides. LISTWISE asks [Rerank] to order the policy's bounded
- * candidate window; its winner leads, while the original k hits keep every
- * other slot. CROSS lets the local [CrossEncoder] rank a wider window and select k;
+ * candidate window; the optional learned ranker selects the winner, while the
+ * original k hits keep every other slot. CROSS lets the local [CrossEncoder]
+ * rank a wider window and select k;
  * CROSS_THEN_LISTWISE lets the encoder choose the five and the listwise model
  * order them. A stage that fails mid-run degrades to the order it received,
  * and `reranked=false` says so.
@@ -117,6 +118,12 @@ internal fun selectDiverse(hits: List<Hit>, k: Int, maxPerDocument: Int = 2): Li
     return (selected + deferred).take(k)
 }
 
+/** The optional second-stage instruments, injected together because they share one policy. */
+data class RerankInstruments(
+    val crossEncoder: CrossEncoder? = null,
+    val ranker: RankerModel? = null,
+)
+
 /** Retrieval only: the caller (harness, bot, eval) composes the answer from cited chunks. */
 class RagService(
     private val provider: EmbeddingProvider,
@@ -124,12 +131,18 @@ class RagService(
     private val chat: ChatProvider? = null,
     private val documentTexts: DocumentTextReader? = null,
     private val policy: RetrievalPolicy = RetrievalPolicy(),
-    crossEncoder: CrossEncoder? = null,
+    instruments: RerankInstruments = RerankInstruments(),
 ) {
     private val log = LoggerFactory.getLogger("agent-brain.rag")
 
     /** The second-stage dispatch as one value: which mechanism rides, and the honest flag. */
-    private val dispatch = RerankDispatch(chat, crossEncoder, policy.rerankStage, log)
+    private val dispatch = RerankDispatch(
+        chat,
+        instruments.crossEncoder,
+        policy.rerankStage,
+        instruments.ranker,
+        log,
+    )
 
     /**
      * One degradation shape for every OPTIONAL chat stage (expansion,
@@ -397,6 +410,7 @@ private class RerankDispatch(
     private val chat: ChatProvider?,
     private val crossEncoder: CrossEncoder?,
     private val stage: RerankStage,
+    private val ranker: RankerModel?,
     private val log: Logger,
 ) {
     suspend fun apply(
@@ -411,7 +425,8 @@ private class RerankDispatch(
             RerankOutcome(selected.take(request.k), requested = false, reranked = false)
         } else if (!crossStage) {
             val (ordered, applied) = listwise(query, selected)
-            val hits = Rerank.promoteWinner(ordered, selected.take(request.k), request.k)
+            val winner = ranker?.let { ListwiseRanker.choose(it, query, ordered, selected) } ?: ordered.firstOrNull()
+            val hits = Rerank.promoteWinner(listOfNotNull(winner), selected.take(request.k), request.k)
             RerankOutcome(hits, requested = true, reranked = applied)
         } else {
             val (ordered, applied) = crossRerank(query, selected, request.k, if (chat == null) null else listwise)
