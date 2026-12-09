@@ -40,7 +40,6 @@ import dev.lattenero.brain.rag.DocQuestionsGenerator
 import dev.lattenero.brain.rag.EmbedPipeline
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.IndexerOptions
-import dev.lattenero.brain.rag.ListwiseRanker
 import dev.lattenero.brain.rag.OnnxCrossEncoder
 import dev.lattenero.brain.rag.RagDocumentReader
 import dev.lattenero.brain.rag.RagQueryLogger
@@ -54,7 +53,6 @@ import kap.RateLimiter
 import kap.Resource
 import kap.evalGraph
 import kap.zip
-import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import io.ktor.client.HttpClient
@@ -84,7 +82,6 @@ class Brain private constructor(
     val rerankStage: RerankStage,
     val crossEncoder: OnnxCrossEncoder?,
 ) {
-    private val log = LoggerFactory.getLogger("agent-brain.rag")
     val migrator: Migrator = Migrator(db, config.embedDim)
     val readiness: Readiness = Readiness(config, db, migrator, provider)
     val ragStore: RagStore = RagStore(db)
@@ -117,16 +114,7 @@ class Brain private constructor(
             rerankStage = rerankStage,
             crossDepth = config.ragCrossDepth,
         ),
-        RerankInstruments(
-            crossEncoder = crossEncoder,
-            ranker = ListwiseRanker.loadResource().fold(
-                loaded = { it },
-                rejected = { reason ->
-                    log.warn("listwise ranker rejected ({}); the model's winner stands", reason)
-                    null
-                },
-            ),
-        ),
+        RerankInstruments(crossEncoder = crossEncoder),
     )
 
     val answer: AnswerService = AnswerService(rag, chat)
