@@ -60,6 +60,7 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 mcp-kotlin-sdk-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp-kotlin-sdk" }
 kap-core = { module = "io.github.damian-rafael-lattenero:kap-core", version.ref = "kap" }
 kap-resilience = { module = "io.github.damian-rafael-lattenero:kap-resilience", version.ref = "kap" }
+kap-fs = { module = "io.github.damian-rafael-lattenero:kap-fs", version.ref = "kap" }
 kap-kotest = { module = "io.github.damian-rafael-lattenero:kap-kotest", version.ref = "kap" }
 kap-ksp = { module = "io.github.damian-rafael-lattenero:kap-ksp", version.ref = "kap" }
 kap-ksp-annotations = { module = "io.github.damian-rafael-lattenero:kap-ksp-annotations", version.ref = "kap" }

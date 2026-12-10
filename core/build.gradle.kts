@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.kafka.clients)
     implementation(libs.bundles.logging)
     implementation(libs.bundles.kap)
+    implementation(libs.kap.fs)
     // The local cross-encoder: the DJL ONNX engine runs the int8 model through
     // its typed NDList API, the DJL tokenizer builds the pair inputs.
     implementation(libs.onnxruntime)

@@ -13,3 +13,5 @@ kap:
     active: true
   RunBlockingInSuspend:
     active: true
+  HandRolledAtomicWrite:
+    active: true

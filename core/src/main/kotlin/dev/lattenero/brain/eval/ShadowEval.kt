@@ -6,6 +6,7 @@ import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.json.JsonFields
 import dev.lattenero.brain.json.JsonValues
+import kap.fs.AtomicFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -57,8 +58,7 @@ class ShadowEval(
     }.getOrDefault(OffsetDateTime.now().minusHours(INITIAL_LOOKBACK_HOURS))
 
     private fun writeCursor(ts: OffsetDateTime) {
-        Files.createDirectories(cursorFile.parent)
-        Files.writeString(cursorFile, json.encodeToString(Cursor.serializer(), Cursor(ts.toString())))
+        AtomicFile.writeText(cursorFile.toFile(), json.encodeToString(Cursor.serializer(), Cursor(ts.toString())))
     }
 
     suspend fun grade(

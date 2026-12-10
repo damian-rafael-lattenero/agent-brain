@@ -18,6 +18,7 @@ import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
 import kap.evalGraph
+import kap.fs.AtomicFile
 import kap.process
 import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.SerializationException
@@ -28,14 +29,13 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val log = LoggerFactory.getLogger("agent-brain.tailer")
 
-/** The byte offset survives restarts; written atomically (temp file + move). */
+/** The byte offset survives restarts; written atomically (kap-fs's pid tmp, fsync, replace). */
 class OffsetStore(private val path: Path) {
     @Serializable
     private data class State(val offset: Long)
@@ -51,10 +51,7 @@ class OffsetStore(private val path: Path) {
     }
 
     fun save(offset: Long) {
-        Files.createDirectories(path.parent)
-        val tmp = path.resolveSibling(path.fileName.toString() + ".tmp")
-        Files.writeString(tmp, Json.encodeToString(State.serializer(), State(offset)))
-        Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        AtomicFile.writeText(path.toFile(), Json.encodeToString(State.serializer(), State(offset)))
     }
 }
 
