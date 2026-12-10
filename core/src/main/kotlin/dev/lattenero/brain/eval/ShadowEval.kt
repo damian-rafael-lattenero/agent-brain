@@ -77,9 +77,7 @@ class ShadowEval(
                 .executeAsList()
         }
         val replies: List<ShadowRow> = rows.mapNotNull { row ->
-            val reply = runCatching {
-                JsonFields.fieldContentOrNull(json.parseToJsonElement(row.payload_text), "reply")
-            }.getOrNull() ?: return@mapNotNull null
+            val reply = fieldContent(row.payload_text, "reply") ?: return@mapNotNull null
             if (reply.length < minReplyLen) return@mapNotNull null
             ShadowRow(row.id, row.sid, row.turn, row.ts, reply)
         }
@@ -128,14 +126,16 @@ class ShadowEval(
         val reply: String,
     )
 
+    /** Pure JSON field extraction — never suspends, so a failure is a plain value. */
+    private fun fieldContent(payload: String, name: String): String? =
+        runCatching { JsonFields.fieldContentOrNull(json.parseToJsonElement(payload), name) }.getOrNull()
+
     /** One completed turn → one judge call → one rubric case. */
     private suspend fun gradeRow(id: String, sid: String?, turn: String?, reply: String): CaseResult {
         val promptRow: String? = db.withDriver { brainDb ->
             brainDb.busEventsQueries.shadowPrompt(sid = sid, turn = turn).executeAsOneOrNull()
         }
-        val prompt: String = promptRow.orEmpty().let { row ->
-            runCatching { JsonFields.fieldContentOrNull(json.parseToJsonElement(row), "prompt") }.getOrNull()
-        }.orEmpty()
+        val prompt: String = fieldContent(promptRow.orEmpty(), "prompt").orEmpty()
         val user = renderTurn(prompt, reply)
         val mark = TimeSource.Monotonic.markNow()
         return try {
