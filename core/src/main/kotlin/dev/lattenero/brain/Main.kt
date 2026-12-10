@@ -13,6 +13,8 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import dev.lattenero.brain.bus.BusStatus
 import dev.lattenero.brain.bus.BusTransport
+import dev.lattenero.brain.bus.KafkaBridge
+import dev.lattenero.brain.bus.KafkaTopics
 import dev.lattenero.brain.memory.MemoryKind
 import dev.lattenero.brain.memory.CorrectionStatus
 import dev.lattenero.brain.db.Database
@@ -89,6 +91,7 @@ import java.nio.file.Path
 import java.sql.SQLException
 import java.time.OffsetDateTime
 import kotlin.system.exitProcess
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 private val log = LoggerFactory.getLogger("agent-brain")
@@ -940,13 +943,13 @@ private suspend fun query(args: List<String>): Int {
 
 private suspend fun bridge(once: Boolean): Int {
     val config = Config.load()
-    dev.lattenero.brain.bus.KafkaTopics.ensure(config)
-    return dev.lattenero.brain.bus.KafkaBridge.of(config).evalGraph().use { bridge ->
+    KafkaTopics.ensure(config)
+    return KafkaBridge.of(config).evalGraph().use { bridge ->
         if (once) {
             val produced = bridge.drain()
             printJson(buildJsonObject { put("produced", produced); put("offset", bridge.tailer.offset); put("topic", config.kafkaTopic) })
         } else {
-            bridge.run(kotlin.time.Duration.parse("${config.busPollMs}ms"))
+            bridge.run(Duration.parse("${config.busPollMs}ms"))
         }
         EXIT_OK
     }

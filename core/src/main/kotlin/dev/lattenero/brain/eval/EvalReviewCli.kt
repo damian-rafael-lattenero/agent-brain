@@ -27,19 +27,17 @@ private data class ReviewImportReport(
  * `eval review pending|export|import`: the owner's adjudication surface.
  * Database-only, like `eval latest`: no Brain, provider or model is built.
  */
-internal fun evalReview(args: List<String>): Int {
+internal suspend fun evalReview(args: List<String>): Int {
     val sub = args.firstOrNull() ?: return fail("usage: eval review pending|export|import [PATH]")
     val config = Config.load()
     return Database(config).use { db ->
-        runBlocking {
-            Migrator(db, config.embedDim).apply()
-            val store = EvalReviewStore(db)
-            when (sub) {
-                "pending" -> reviewPending(store, args)
-                "export" -> reviewExport(store, args)
-                "import" -> reviewImport(store, args)
-                else -> fail("eval review: unknown subcommand '$sub'")
-            }
+        Migrator(db, config.embedDim).apply()
+        val store = EvalReviewStore(db)
+        when (sub) {
+            "pending" -> reviewPending(store, args)
+            "export" -> reviewExport(store, args)
+            "import" -> reviewImport(store, args)
+            else -> fail("eval review: unknown subcommand '$sub'")
         }
     }
 }
