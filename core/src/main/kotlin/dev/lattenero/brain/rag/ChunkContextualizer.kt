@@ -6,7 +6,10 @@ import dev.lattenero.brain.embeddings.withProviderResilience
 import dev.lattenero.brain.json.JsonFields
 import kap.CircuitBreaker
 import kap.Kap
+import kap.MaxFailures
 import kap.RateLimiter
+import kap.RetryAfter
+import kap.SuccessThreshold
 import kap.map
 import kap.recover
 import kap.traced
@@ -124,9 +127,9 @@ class ChunkContextualizer(
     private val timeout: Duration,
     private val tracer: PhaseTracer,
     private val breaker: CircuitBreaker = CircuitBreaker(
-        maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
-        retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
-        successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+        maxFailures = MaxFailures(ProviderResilience.DEFAULT_BREAKER_FAILURES),
+        retryAfter = RetryAfter(ProviderResilience.DEFAULT_BREAKER_RESET),
+        successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
     ),
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,

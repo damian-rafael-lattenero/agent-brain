@@ -1,6 +1,8 @@
 package dev.lattenero.brain.kapx
 
 import kap.Kap
+import kap.MaxAttempts
+import kap.Timeout
 import kap.evalGraph
 import kap.retry
 import kap.settled
@@ -40,7 +42,7 @@ class KapFindingsTest {
     fun `fixed in 4-1-0 - timeoutAsFailure makes a timeout retryable`() = runTest {
         var calls = 0
         val slowOnce = Kap { if (calls++ == 0) delay(10.minutes); "ok" }
-        val value = slowOnce.timeoutAsFailure(1.seconds).retry(maxAttempts = 2).evalGraph()
+        val value = slowOnce.timeoutAsFailure(Timeout(1.seconds)).retry(MaxAttempts(2)).evalGraph()
         assertThat(value).isEqualTo("ok")
         assertThat(calls).isEqualTo(2)
     }

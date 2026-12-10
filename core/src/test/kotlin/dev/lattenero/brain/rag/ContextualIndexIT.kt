@@ -7,6 +7,8 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.embeddings.FakeProvider
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -100,13 +102,13 @@ class ContextualIndexIT {
             concurrency = 2,
             timeout = 30.seconds,
             tracer = tracer,
-            breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
         )
         val contextualizer = ChunkContextualizer(
             chat = chat,
             timeout = 5.seconds,
             tracer = tracer,
-            breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
             attempts = 1,
         )
         return Indexer(

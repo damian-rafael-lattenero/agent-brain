@@ -4,11 +4,21 @@ import arrow.core.Either
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.rag.EmbedPipeline
 import kap.CircuitBreakerOpenException
+import kap.Concurrency
+import kap.Delay
+import kap.HeartbeatInterval
 import kap.Kap
+import kap.MaxDelay
+import kap.MaxRestarts
 import kap.Meter
+import kap.MetricName
 import kap.Process
+import kap.ProcessName
+import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
+import kap.TagKey
+import kap.TagValue
 import kap.Tags
 import kap.attempt
 import kap.evalGraph
@@ -195,15 +205,17 @@ class MemoryWorker(
     private val meter: Meter = Meter.Noop,
 ) {
     // The turn outcome is a dimension, not a family per shape.
-    private val processedTags = Tags.of("outcome" to "processed")
-    private val deferredTags = Tags.of("outcome" to "deferred")
-    private val quarantinedTags = Tags.of("outcome" to "quarantined")
-    private val emptyTags = Tags.of("outcome" to "empty")
+    private val processedTags = Tags.of(TagKey("outcome") to TagValue("processed"))
+    private val deferredTags = Tags.of(TagKey("outcome") to TagValue("deferred"))
+    private val quarantinedTags = Tags.of(TagKey("outcome") to TagValue("quarantined"))
+    private val emptyTags = Tags.of(TagKey("outcome") to TagValue("empty"))
 
     suspend fun processOnce(): WorkerReport {
         val pending = store.pendingTurns(params.batch, params.maxAttempts)
         val settled: List<Result<Either<ExtractionFailure, TurnOutcome>>> =
-            pending.traverseSettled(params.extractionConcurrency) { turn -> Kap { processTurn(turn) } }.evalGraph()
+            pending
+                .traverseSettled(Concurrency(params.extractionConcurrency)) { turn -> Kap { processTurn(turn) } }
+                .evalGraph()
         val start = WorkerReport(
             scanned = pending.size,
             processed = 0,
@@ -225,13 +237,13 @@ class MemoryWorker(
 
     /** One cycle's facts as counters: only what a DB row or a log line never shows. */
     private fun record(report: WorkerReport) {
-        meter.increment("brain.worker.cycles")
-        repeat(report.processed) { meter.increment("brain.worker.turns", processedTags) }
-        repeat(report.deferred) { meter.increment("brain.worker.turns", deferredTags) }
-        repeat(report.quarantined) { meter.increment("brain.worker.turns", quarantinedTags) }
-        repeat(report.emptyTurns) { meter.increment("brain.worker.turns", emptyTags) }
-        repeat(report.memories) { meter.increment("brain.worker.memories") }
-        repeat(report.merged) { meter.increment("brain.worker.merged") }
+        meter.increment(MetricName("brain.worker.cycles"))
+        repeat(report.processed) { meter.increment(MetricName("brain.worker.turns"), processedTags) }
+        repeat(report.deferred) { meter.increment(MetricName("brain.worker.turns"), deferredTags) }
+        repeat(report.quarantined) { meter.increment(MetricName("brain.worker.turns"), quarantinedTags) }
+        repeat(report.emptyTurns) { meter.increment(MetricName("brain.worker.turns"), emptyTags) }
+        repeat(report.memories) { meter.increment(MetricName("brain.worker.memories")) }
+        repeat(report.merged) { meter.increment(MetricName("brain.worker.merged")) }
     }
 
     /**
@@ -371,15 +383,15 @@ class MemoryWorker(
     fun process(interval: Duration, restart: RestartPolicy = defaultRestart(interval)): Process<WorkerReport> {
         require(interval > Duration.ZERO) { "poll interval must be strictly positive, was $interval" }
         return Kap { processOnce() }
-            .repeat(Schedule.spaced(interval))
+            .repeat(Schedule.spaced(Delay(interval)))
             .process(
-                name = PROCESS_NAME,
+                name = ProcessName(PROCESS_NAME),
                 restart = restart,
-                heartbeatEvery = HEARTBEAT_EVERY,
+                heartbeatEvery = HeartbeatInterval(HEARTBEAT_EVERY),
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
                         "memory worker failed (restart {} in {}): {}",
-                        attempt, nextDelay, error.toString(),
+                        attempt.value, nextDelay.value, error.toString(),
                     )
                 },
             )
@@ -442,7 +454,11 @@ class MemoryWorker(
 
         /** Positive base (the cadence), exponential backoff, finite cap: the convergence law. */
         fun defaultRestart(interval: Duration): RestartPolicy =
-            RestartPolicy.exponential(base = interval, max = RESTART_MAX_DELAY, maxRestarts = RESTART_MAX)
+            RestartPolicy.exponential(
+                base = RestartDelay(interval),
+                max = MaxDelay(RESTART_MAX_DELAY),
+                maxRestarts = MaxRestarts(RESTART_MAX),
+            )
 
         val RESTART_MAX_DELAY = 60.seconds
         const val RESTART_MAX = 8

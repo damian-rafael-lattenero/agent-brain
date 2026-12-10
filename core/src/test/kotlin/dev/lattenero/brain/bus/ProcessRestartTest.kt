@@ -1,5 +1,7 @@
 package dev.lattenero.brain.bus
 
+import kap.MaxRestarts
+import kap.RestartDelay
 import kap.RestartPolicy
 import kap.evalGraph
 import kotlinx.coroutines.CompletableDeferred
@@ -57,18 +59,18 @@ class ProcessRestartTest {
         append(line("c") + line("d"))
         failNext.set(true)
         val handle = tailer
-            .process(10.milliseconds, handler, RestartPolicy.constant(10.milliseconds, maxRestarts = 3))
+            .process(10.milliseconds, handler, RestartPolicy.constant(RestartDelay(10.milliseconds), maxRestarts = MaxRestarts(3)))
             .startIn(this)
         try {
             withTimeout(10.seconds) {
-                handle.restarts.first { it >= 1 }
+                handle.restarts.first { it.value >= 1 }
                 tailer.offsetUpdates().asFlow().first { committed -> committed >= Files.size(busFile) }
             }
         } finally {
             handle.stop()
         }
 
-        assertThat(handle.restarts.value).isEqualTo(1)
+        assertThat(handle.restarts.value.value).isEqualTo(1)
         // At-least-once: the failed batch is redelivered, the accepted prefix is not.
         assertThat(delivered).containsExactly("a", "b", "c", "d", "c", "d")
         assertThat(tailer.offset).isEqualTo(Files.size(busFile))
@@ -85,13 +87,13 @@ class ProcessRestartTest {
         append(line("a"))
         val tailer = FileTailer.open(busFile, tmp.resolve("state")).evalGraph()
         val handle = tailer
-            .process(5.milliseconds, { throw IllegalStateException("database down") }, RestartPolicy.constant(5.milliseconds, maxRestarts = 2))
+            .process(5.milliseconds, { throw IllegalStateException("database down") }, RestartPolicy.constant(RestartDelay(5.milliseconds), maxRestarts = MaxRestarts(2)))
             .startIn(this)
 
         val failure = runCatching { handle.await() }.exceptionOrNull()
 
         assertThat(failure).hasMessageContaining("exhausted its restart policy after 2 restarts")
-        assertThat(handle.restarts.value).isEqualTo(2)
+        assertThat(handle.restarts.value.value).isEqualTo(2)
         // The handler never accepted the batch, so the persisted floor stayed at zero.
         assertThat(tailer.offset).isZero
     }
@@ -105,7 +107,7 @@ class ProcessRestartTest {
             withTimeout(5.seconds) { firstBeat.await() }
             assertThat(handle.heartbeatAge()).isLessThan(5.seconds)
             assertThat(handle.isAlive).isTrue
-            assertThat(handle.restarts.value).isZero
+            assertThat(handle.restarts.value.value).isZero
         } finally {
             handle.stop()
         }

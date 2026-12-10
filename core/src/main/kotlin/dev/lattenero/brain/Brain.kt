@@ -49,8 +49,13 @@ import dev.lattenero.brain.rag.RerankInstruments
 import dev.lattenero.brain.rag.RerankStage
 import dev.lattenero.brain.rag.RetrievalPolicy
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.PermitCount
 import kap.RateLimiter
+import kap.RateWindow
 import kap.Resource
+import kap.RetryAfter
+import kap.SuccessThreshold
 import kap.evalGraph
 import kap.zip
 import kotlin.time.Duration.Companion.minutes
@@ -129,19 +134,19 @@ class Brain private constructor(
         timeout = config.httpTimeoutS.seconds,
         tracer = tracer,
         breaker = CircuitBreaker(
-            maxFailures = config.embedBreakerFailures,
-            retryAfter = config.embedBreakerResetS.seconds,
+            maxFailures = MaxFailures(config.embedBreakerFailures),
+            retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
             // The Python F79e lesson: the circuit closes on the SECOND
             // consecutive HalfOpen success, not the first (kap 5.0's
             // successThreshold; see ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD).
-            successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
         ),
     )
 
     /** One admission gate shared by every enrichment leg. */
     val enrichmentLimiter: RateLimiter = config.ragContextPerMinute
         .takeIf { it > 0 }
-        ?.let { permits -> RateLimiter(permits, 1.minutes) }
+        ?.let { permits -> RateLimiter(PermitCount(permits), RateWindow(1.minutes)) }
         ?: RateLimiter.Unbounded
 
     /**
@@ -157,9 +162,9 @@ class Brain private constructor(
             concurrency = config.ragContextConcurrency,
             rateLimiter = enrichmentLimiter,
             breaker = CircuitBreaker(
-                maxFailures = config.embedBreakerFailures,
-                retryAfter = config.embedBreakerResetS.seconds,
-                successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+                maxFailures = MaxFailures(config.embedBreakerFailures),
+                retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
+                successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
             ),
         )
     } else {
@@ -175,9 +180,9 @@ class Brain private constructor(
             concurrency = config.ragContextConcurrency,
             rateLimiter = enrichmentLimiter,
             breaker = CircuitBreaker(
-                maxFailures = config.embedBreakerFailures,
-                retryAfter = config.embedBreakerResetS.seconds,
-                successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+                maxFailures = MaxFailures(config.embedBreakerFailures),
+                retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
+                successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
             ),
         )
     } else {
@@ -249,10 +254,10 @@ class Brain private constructor(
         timeout = config.chatTimeoutS.seconds,
         tracer = tracer,
         breaker = CircuitBreaker(
-            maxFailures = config.embedBreakerFailures,
-            retryAfter = config.embedBreakerResetS.seconds,
+            maxFailures = MaxFailures(config.embedBreakerFailures),
+            retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
             // The same F79e lesson as the embed breaker above (the knobs are shared).
-            successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
         ),
     )
     /** The verdict machinery: ONE chat call per judged pair, one timeout, no retry (the write path never blocks). */
@@ -302,10 +307,10 @@ class Brain private constructor(
         timeout = config.chatTimeoutS.seconds,
         tracer = tracer,
         breaker = CircuitBreaker(
-            maxFailures = config.embedBreakerFailures,
-            retryAfter = config.embedBreakerResetS.seconds,
+            maxFailures = MaxFailures(config.embedBreakerFailures),
+            retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
             // The same F79e lesson as the extract breaker above (the knobs are shared).
-            successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
         ),
     )
     val correctionWorker: CorrectionWorker = CorrectionWorker(correctionStore, correctionExtractor)

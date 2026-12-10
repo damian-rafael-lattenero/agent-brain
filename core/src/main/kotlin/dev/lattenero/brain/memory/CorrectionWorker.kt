@@ -2,11 +2,21 @@ package dev.lattenero.brain.memory
 
 import arrow.core.Either
 import kap.CircuitBreakerOpenException
+import kap.Concurrency
+import kap.Delay
+import kap.HeartbeatInterval
 import kap.Kap
+import kap.MaxDelay
+import kap.MaxRestarts
 import kap.Meter
+import kap.MetricName
 import kap.Process
+import kap.ProcessName
+import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
+import kap.TagKey
+import kap.TagValue
 import kap.Tags
 import kap.attempt
 import kap.evalGraph
@@ -99,14 +109,14 @@ class CorrectionWorker(
     private val params: CorrectionParams = CorrectionParams(),
     private val meter: Meter = Meter.Noop,
 ) {
-    private val proposedTags = Tags.of("outcome" to "proposed")
-    private val degradedTags = Tags.of("outcome" to "degraded")
-    private val deferredTags = Tags.of("outcome" to "deferred")
+    private val proposedTags = Tags.of(TagKey("outcome") to TagValue("proposed"))
+    private val degradedTags = Tags.of(TagKey("outcome") to TagValue("degraded"))
+    private val deferredTags = Tags.of(TagKey("outcome") to TagValue("deferred"))
 
     suspend fun processOnce(): CorrectionReport {
         val pending = store.pending(params.batch)
         val settled: List<Result<CorrectionOutcome>> =
-            pending.traverseSettled(EXTRACTION_CONCURRENCY) { row -> Kap { processRow(row) } }.evalGraph()
+            pending.traverseSettled(Concurrency(EXTRACTION_CONCURRENCY)) { row -> Kap { processRow(row) } }.evalGraph()
         val report = settled.fold(CorrectionReport(pending.size, 0, 0, 0)) { acc, result ->
             acc.completed(result.getOrThrow())
         }
@@ -116,10 +126,10 @@ class CorrectionWorker(
 
     /** One cycle's facts as counters: only what a DB row or a log line never shows. */
     private fun record(report: CorrectionReport) {
-        meter.increment("brain.corrections.cycles")
-        repeat(report.proposed) { meter.increment("brain.corrections.rows", proposedTags) }
-        repeat(report.degraded) { meter.increment("brain.corrections.rows", degradedTags) }
-        repeat(report.deferred) { meter.increment("brain.corrections.rows", deferredTags) }
+        meter.increment(MetricName("brain.corrections.cycles"))
+        repeat(report.proposed) { meter.increment(MetricName("brain.corrections.rows"), proposedTags) }
+        repeat(report.degraded) { meter.increment(MetricName("brain.corrections.rows"), degradedTags) }
+        repeat(report.deferred) { meter.increment(MetricName("brain.corrections.rows"), deferredTags) }
     }
 
     /**
@@ -178,15 +188,15 @@ class CorrectionWorker(
     fun process(interval: Duration, restart: RestartPolicy = defaultRestart(interval)): Process<CorrectionReport> {
         require(interval > Duration.ZERO) { "poll interval must be strictly positive, was $interval" }
         return Kap { processOnce() }
-            .repeat(Schedule.spaced(interval))
+            .repeat(Schedule.spaced(Delay(interval)))
             .process(
-                name = PROCESS_NAME,
+                name = ProcessName(PROCESS_NAME),
                 restart = restart,
-                heartbeatEvery = HEARTBEAT_EVERY,
+                heartbeatEvery = HeartbeatInterval(HEARTBEAT_EVERY),
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
                         "correction worker failed (restart {} in {}): {}",
-                        attempt, nextDelay, error.toString(),
+                        attempt.value, nextDelay.value, error.toString(),
                     )
                 },
             )
@@ -208,7 +218,11 @@ class CorrectionWorker(
 
         /** Positive base (the cadence), exponential backoff, finite cap: the convergence law. */
         fun defaultRestart(interval: Duration): RestartPolicy =
-            RestartPolicy.exponential(base = interval, max = RESTART_MAX_DELAY, maxRestarts = RESTART_MAX)
+            RestartPolicy.exponential(
+                base = RestartDelay(interval),
+                max = MaxDelay(RESTART_MAX_DELAY),
+                maxRestarts = MaxRestarts(RESTART_MAX),
+            )
 
         val RESTART_MAX_DELAY = 60.seconds
         const val RESTART_MAX = 8

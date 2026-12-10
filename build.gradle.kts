@@ -14,10 +14,11 @@ allprojects {
 }
 
 // ── kap version per environment ────────────────────────────────────────────
-// Local dev resolves the unpublished 5.10.0 from mavenLocal; GitHub CI has no
-// local repo, so the workflow sets ORG_GRADLE_PROJECT_kapVersion=5.8.0 (the
-// Central release). kap-detekt-rules keeps its own pinned version.
-val kapVersion = providers.gradleProperty("kapVersion").orElse("5.10.0")
+// Local dev resolves 6.0.0 from mavenLocal (the type sweep is a local release
+// until the Central monthly limit resets on 2027-01-01); GitHub CI has no local
+// repo and still pins the Central release. kap-detekt-rules keeps its own
+// pinned version.
+val kapVersion = providers.gradleProperty("kapVersion").orElse("6.0.0")
 subprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency {

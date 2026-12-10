@@ -1,8 +1,11 @@
 package dev.lattenero.brain.embeddings
 
 import kap.CircuitBreaker
+import kap.Delay
 import kap.Kap
+import kap.RepeatCount
 import kap.Schedule
+import kap.Timeout
 import kap.retry
 import kap.timeoutAsFailure
 import kap.withCircuitBreaker
@@ -45,9 +48,10 @@ fun <A> Kap<A>.withProviderResilience(
     onRetry: suspend (attempt: Int, error: Throwable, nextDelay: Duration) -> Unit,
 ): Kap<A> {
     val schedule = {
-        Schedule.times<Throwable>(attempts - 1) and Schedule.exponential<Throwable>(backoffBase).jittered()
+        Schedule.times<Throwable>(RepeatCount(attempts - 1)) and
+            Schedule.exponential<Throwable>(Delay(backoffBase)).jittered()
     }
-    return timeoutAsFailure(timeout)
+    return timeoutAsFailure(Timeout(timeout))
         .retry(schedule, onRetry)
         .withCircuitBreaker(breaker)
 }

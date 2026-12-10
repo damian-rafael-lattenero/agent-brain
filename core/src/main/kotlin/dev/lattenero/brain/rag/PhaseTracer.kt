@@ -1,6 +1,7 @@
 package dev.lattenero.brain.rag
 
 import kap.Kap
+import kap.OperationName
 import kap.traced
 import kotlin.time.Duration
 
@@ -11,11 +12,15 @@ interface PhaseTracer {
     fun onFailure(name: String, duration: Duration, error: Throwable)
 }
 
-/** Kap's own callback overload, adapted to [PhaseTracer]; no runtime type branch. */
+/**
+ * Kap's own callback overload, adapted to [PhaseTracer]; no runtime type branch.
+ * The phase constant enters kap's typed [OperationName] here — the ONE boundary
+ * where the phase identity crosses from this service's naming into kap's.
+ */
 fun <A> Kap<A>.traced(name: String, tracer: PhaseTracer): Kap<A> =
     traced(
-        name = name,
-        onStart = tracer::onStart,
-        onSuccess = tracer::onSuccess,
-        onError = tracer::onFailure,
+        name = OperationName(name),
+        onStart = { operation -> tracer.onStart(operation.value) },
+        onSuccess = { operation, duration -> tracer.onSuccess(operation.value, duration) },
+        onError = { operation, duration, error -> tracer.onFailure(operation.value, duration, error) },
     )

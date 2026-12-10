@@ -13,6 +13,8 @@ import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.rag.CountingTracer
 import dev.lattenero.brain.rag.EmbedPipeline
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
@@ -274,7 +276,7 @@ class MemoryEdgesIT {
                     "summary" to JsonPrimitive("The CV got reordered."),
                 )
             }
-            val breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes)
+            val breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes))
             val extractor = MemoryExtractor(chat, 10.seconds, tracer, breaker)
             val worker = MemoryWorker(
                 f.store,

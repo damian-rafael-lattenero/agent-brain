@@ -5,6 +5,8 @@ import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.chat.FakeChatProvider
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -140,7 +142,7 @@ class ChunkContextualizerTest {
         chat = chat,
         timeout = 5.seconds,
         tracer = CountingTracer(),
-        breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.seconds),
+        breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.seconds)),
         attempts = 1,
         backoffBase = 1.milliseconds,
         concurrency = concurrency,

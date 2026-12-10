@@ -1,5 +1,6 @@
 package dev.lattenero.brain.rag
 
+import kap.Concurrency
 import kap.Kap
 import kap.evalGraph
 import kap.traverse
@@ -23,7 +24,7 @@ internal suspend fun retrieveBaseLegs(
     return (listOf(legs.primary) + legs.extras)
         .withIndex()
         .toList()
-        .traverse(concurrency) { request ->
+        .traverse(Concurrency(concurrency)) { request ->
             Kap { retrieve(legs.roleAt(request.index), request.value) }
         }
         .evalGraph()

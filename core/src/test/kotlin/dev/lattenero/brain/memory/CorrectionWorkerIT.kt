@@ -13,6 +13,8 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.rag.CountingTracer
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -77,7 +79,7 @@ class CorrectionWorkerIT {
             chat = chat,
             timeout = 1.seconds,
             tracer = CountingTracer(),
-            breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
         ),
     )
 

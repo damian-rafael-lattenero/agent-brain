@@ -9,6 +9,8 @@ import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.FakeProvider
 import dev.lattenero.brain.embeddings.ProviderUnavailable
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -56,7 +58,7 @@ class IndexerIT {
     private fun indexer(provider: EmbeddingProvider = FakeProvider(dim, FakeProvider.Mode.BOW), attempts: Int = 3): Indexer {
         val tracer = CountingTracer()
         val pipeline = EmbedPipeline(provider, batchSize = 4, concurrency = 2, timeout = 30.seconds, tracer = tracer,
-            breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes), attempts = attempts)
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)), attempts = attempts)
         return Indexer(store, pipeline, tracer, IndexerOptions(docConcurrency = 2))
     }
 

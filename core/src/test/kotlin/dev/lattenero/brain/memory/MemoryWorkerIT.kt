@@ -17,7 +17,9 @@ import dev.lattenero.brain.rag.EmbedPipeline
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import kap.CircuitBreaker
+import kap.MaxFailures
 import kap.Meter
+import kap.RetryAfter
 import kap.micrometer.MicrometerMeter
 import kap.evalGraph
 import kotlinx.coroutines.delay
@@ -59,10 +61,10 @@ class MemoryWorkerIT {
         return Fixture(config, db)
     }
 
-    private fun pipeline(f: Fixture) = EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes))
+    private fun pipeline(f: Fixture) = EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)))
 
     private fun worker(f: Fixture, chat: ChatProvider, attempts: Int = 3, maxAttempts: Int = 3, meter: Meter = Meter.Noop): MemoryWorker {
-        val extractor = MemoryExtractor(chat, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes), attempts, backoffBase = 10.seconds.div(1000))
+        val extractor = MemoryExtractor(chat, 10.seconds, f.tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)), attempts, backoffBase = 10.seconds.div(1000))
         return MemoryWorker(f.store, extractor, pipeline(f), params = WorkerParams(maxAttempts = maxAttempts), meter = meter)
     }
 

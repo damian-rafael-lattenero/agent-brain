@@ -7,6 +7,8 @@ import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.FakeProvider
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
@@ -44,7 +46,7 @@ class ReposIT {
             concurrency = 2,
             timeout = 30.seconds,
             tracer = tracer,
-            breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
             attempts = 1,
         )
         return Indexer(store, pipeline, tracer, IndexerOptions(docConcurrency = 2))

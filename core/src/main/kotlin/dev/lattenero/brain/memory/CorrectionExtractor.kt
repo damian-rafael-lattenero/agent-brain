@@ -10,6 +10,9 @@ import dev.lattenero.brain.rag.PhaseTracer
 import dev.lattenero.brain.rag.traced
 import kap.CircuitBreaker
 import kap.Kap
+import kap.MaxFailures
+import kap.RetryAfter
+import kap.SuccessThreshold
 import kap.map
 import kap.traced
 import kotlinx.serialization.SerializationException
@@ -41,9 +44,9 @@ class CorrectionExtractor(
     private val timeout: Duration,
     private val tracer: PhaseTracer,
     val breaker: CircuitBreaker = CircuitBreaker(
-        maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
-        retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
-        successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+        maxFailures = MaxFailures(ProviderResilience.DEFAULT_BREAKER_FAILURES),
+        retryAfter = RetryAfter(ProviderResilience.DEFAULT_BREAKER_RESET),
+        successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
     ),
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,

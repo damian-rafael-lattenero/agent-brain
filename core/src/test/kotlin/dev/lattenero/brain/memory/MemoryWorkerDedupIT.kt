@@ -10,6 +10,8 @@ import dev.lattenero.brain.embeddings.FakeProvider
 import dev.lattenero.brain.rag.CountingTracer
 import dev.lattenero.brain.rag.EmbedPipeline
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import org.assertj.core.api.Assertions.assertThat
@@ -59,7 +61,7 @@ class MemoryWorkerDedupIT {
     }
 
     private fun worker(f: Fixture, chat: FakeChatProvider): MemoryWorker {
-        val extractor = MemoryExtractor(chat, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes))
+        val extractor = MemoryExtractor(chat, 10.seconds, f.tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)))
         val verdictChat = FakeChatProvider { _, _ ->
             FakeChatProvider.json(
                 "verdict" to JsonPrimitive("same"),
@@ -70,7 +72,7 @@ class MemoryWorkerDedupIT {
         return MemoryWorker(
             f.store,
             extractor,
-            EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes)),
+            EmbedPipeline(embedder, 8, 2, 10.seconds, f.tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes))),
             reconciler = reconciler,
         )
     }

@@ -21,7 +21,9 @@ mcp-kotlin-sdk = "0.16.0"
 # KapProcess, Signal, the Meter SPI and the reusable law suites — additive,
 # no API removed. 5.10.0 adds converge (the suspend fold behind retry, repeat
 # and the stream sources) and ProcessHandle.beats (the heartbeat as events).
-kap = "5.10.0"
+# 6.0.0 (the type sweep) makes every public scalar role a nominal value class;
+# a LOCAL mavenLocal release until the Central monthly limit resets (2027-01-01).
+kap = "6.0.0"
 ksp = "2.3.15"
 arrow = "2.1.2"
 detekt = "2.0.0-alpha.7"

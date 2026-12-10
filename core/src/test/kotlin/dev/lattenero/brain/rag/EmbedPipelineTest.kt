@@ -5,6 +5,9 @@ import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.FakeProvider
 import dev.lattenero.brain.embeddings.ProviderUnavailable
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
+import kap.SuccessThreshold
 import kap.evalGraph
 import kap.kotest.shouldBeClosed
 import kap.kotest.shouldBeHalfOpen
@@ -73,7 +76,7 @@ class EmbedPipelineTest {
         concurrency: Int = 4,
         timeout: Duration = 1.seconds,
         attempts: Int = 3,
-        breaker: CircuitBreaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+        breaker: CircuitBreaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
     ) = EmbedPipeline(provider, batchSize, concurrency, timeout, CountingTracer(), breaker, attempts, backoffBase = 10.seconds.div(100))
 
     @Test
@@ -130,7 +133,7 @@ class EmbedPipelineTest {
     @Test
     fun `the circuit breaker opens after repeated failures and then fails fast without calling the provider`() = runTest {
         val dead = ScriptedProvider(failFirst = 99)
-        val breaker = CircuitBreaker(maxFailures = 2, retryAfter = 1.minutes)
+        val breaker = CircuitBreaker(maxFailures = MaxFailures(2), retryAfter = RetryAfter(1.minutes))
         val pipeline = pipeline(dead, attempts = 1, breaker = breaker)
         repeat(2) {
             assertThatThrownBy { kotlinx.coroutines.runBlocking { pipeline.embedBatch(listOf("x")).evalGraph() } }
@@ -149,9 +152,9 @@ class EmbedPipelineTest {
         val clock = SteppingClock()
         val recovering = ScriptedProvider(failFirst = ProviderResilience.DEFAULT_BREAKER_FAILURES)
         val breaker = CircuitBreaker(
-            maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
-            retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
-            successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            maxFailures = MaxFailures(ProviderResilience.DEFAULT_BREAKER_FAILURES),
+            retryAfter = RetryAfter(ProviderResilience.DEFAULT_BREAKER_RESET),
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
             timeSource = clock,
         )
         val pipeline = pipeline(recovering, attempts = 1, breaker = breaker)
@@ -192,9 +195,9 @@ class EmbedPipelineTest {
             }
         }
         val breaker = CircuitBreaker(
-            maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
-            retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
-            successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+            maxFailures = MaxFailures(ProviderResilience.DEFAULT_BREAKER_FAILURES),
+            retryAfter = RetryAfter(ProviderResilience.DEFAULT_BREAKER_RESET),
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
             timeSource = clock,
         )
         val failing = pipeline(scripted, attempts = 1, breaker = breaker)
@@ -217,7 +220,7 @@ class EmbedPipelineTest {
     fun `the tracer counts successes, failures and time per phase`() = runTest {
         val tracer = CountingTracer()
         val flaky = ScriptedProvider(failFirst = 1, perCall = 20.seconds.div(1000))
-        val pipeline = EmbedPipeline(flaky, 1, 1, 1.seconds, tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes), attempts = 2)
+        val pipeline = EmbedPipeline(flaky, 1, 1, 1.seconds, tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)), attempts = 2)
         pipeline.embedAll(listOf("a", "b")).evalGraph()
         val phase = tracer.phases.getValue(EmbedPipeline.PHASE_EMBED)
         // traced wraps the retry, so the retried first call counts as ONE success; durations are wall clock.
@@ -226,7 +229,7 @@ class EmbedPipelineTest {
         assertThat(phase.snapshot().totalMillis).isGreaterThanOrEqualTo(0)
 
         val dead = ScriptedProvider(failFirst = 99)
-        val failing = EmbedPipeline(dead, 1, 1, 1.seconds, tracer, CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes), attempts = 1)
+        val failing = EmbedPipeline(dead, 1, 1, 1.seconds, tracer, CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)), attempts = 1)
         assertThatThrownBy { kotlinx.coroutines.runBlocking { failing.embedAll(listOf("z")).evalGraph() } }
         assertThat(phase.snapshot().count).isEqualTo(3)
         assertThat(phase.snapshot().failures).isEqualTo(1)

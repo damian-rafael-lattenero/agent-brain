@@ -4,8 +4,12 @@ import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
 import kap.CircuitBreaker
+import kap.Concurrency
 import kap.Kap
+import kap.MaxFailures
 import kap.Ref
+import kap.RetryAfter
+import kap.SuccessThreshold
 import kap.SyncCell
 import kap.map
 import kap.traverse
@@ -81,9 +85,9 @@ class EmbedPipeline(
     private val timeout: Duration,
     private val tracer: PhaseTracer,
     val breaker: CircuitBreaker = CircuitBreaker(
-        maxFailures = ProviderResilience.DEFAULT_BREAKER_FAILURES,
-        retryAfter = ProviderResilience.DEFAULT_BREAKER_RESET,
-        successThreshold = ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD,
+        maxFailures = MaxFailures(ProviderResilience.DEFAULT_BREAKER_FAILURES),
+        retryAfter = RetryAfter(ProviderResilience.DEFAULT_BREAKER_RESET),
+        successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
     ),
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,
@@ -97,7 +101,7 @@ class EmbedPipeline(
     fun embedAll(texts: List<String>): Kap<List<FloatArray>> {
         if (texts.isEmpty()) return Kap.of(emptyList())
         return texts.chunked(batchSize)
-            .traverse(concurrency) { batch -> embedBatch(batch) }
+            .traverse(Concurrency(concurrency)) { batch -> embedBatch(batch) }
             .map { perBatch -> perBatch.flatten() }
     }
 

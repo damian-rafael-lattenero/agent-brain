@@ -5,13 +5,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kap.Delay
+import kap.HeartbeatInterval
 import kap.Kap
 import kap.KapStream
+import kap.MaxDelay
+import kap.MaxRestarts
 import kap.Process
+import kap.ProcessName
 import kap.Progress
+import kap.ProgressState
+import kap.QuietWindow
 import kap.Ref
+import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
+import kap.TotalItems
 import kap.evalGraph
 import kap.process
 import kap.recover
@@ -159,7 +168,7 @@ class KafkaBridge private constructor(
     suspend fun run(interval: KDuration) {
         Kap { poll() }
             .recover { 0 }
-            .repeat(Schedule.spaced<Int>(interval))
+            .repeat(Schedule.spaced<Int>(Delay(interval)))
             .evalGraph()
     }
 
@@ -247,11 +256,15 @@ class KafkaStats private constructor(private val state: Ref<KafkaCounters>) {
  */
 internal suspend fun drainUntilQuiet(quietPolls: Int, poll: suspend () -> Int): Int =
     KapStream.pollUntilQuiet(
-        progress = { poll().let { count -> Progress(total = count, quiet = count == 0) } },
-        schedule = Schedule.debounce<Progress>(quietPolls) { it.quiet },
+        progress = {
+            poll().let { count ->
+                Progress(TotalItems(count), if (count == 0) ProgressState.Quiet else ProgressState.Working)
+            }
+        },
+        schedule = Schedule.debounce<Progress>(QuietWindow(quietPolls)) { it.state == ProgressState.Quiet },
     ).collectAsKap()
         .evalGraph()
-        .sumOf { it.total }
+        .sumOf { it.total.value }
 
 /**
  * The Kafka transport feeds the SAME handler the file tailer feeds
@@ -297,14 +310,14 @@ class KafkaBusConsumer private constructor(
     ): Process<Int> =
         Kap { consume() }
             .process(
-                name = PROCESS_NAME,
+                name = ProcessName(PROCESS_NAME),
                 restart = restart,
-                heartbeatEvery = HEARTBEAT_EVERY,
+                heartbeatEvery = HeartbeatInterval(HEARTBEAT_EVERY),
                 onHeartbeat = onHeartbeat,
                 onRestart = { attempt, error, nextDelay ->
                     log.warn(
                         "kafka consumer failed (restart {} in {}): {}",
-                        attempt, nextDelay, error.toString(),
+                        attempt.value, nextDelay.value, error.toString(),
                     )
                 },
             )
@@ -316,7 +329,7 @@ class KafkaBusConsumer private constructor(
 
     private suspend fun consume(): Int = withConsumer { consumer ->
         Kap { pollOnce(consumer, Duration.ofMillis(POLL_MS)) }
-            .repeat(Schedule.spaced(RETRY_DELAY))
+            .repeat(Schedule.spaced(Delay(RETRY_DELAY)))
             .evalGraph()
     }
 
@@ -404,7 +417,11 @@ class KafkaBusConsumer private constructor(
 
         /** Positive base, exponential backoff, finite cap: the convergence law. */
         fun defaultRestart(): RestartPolicy =
-            RestartPolicy.exponential(base = RETRY_DELAY, max = RESTART_MAX_DELAY, maxRestarts = RESTART_MAX)
+            RestartPolicy.exponential(
+                base = RestartDelay(RETRY_DELAY),
+                max = MaxDelay(RESTART_MAX_DELAY),
+                maxRestarts = MaxRestarts(RESTART_MAX),
+            )
 
         val RETRY_DELAY = 1.seconds
         val RESTART_MAX_DELAY = 30.seconds

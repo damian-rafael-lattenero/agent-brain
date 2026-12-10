@@ -9,6 +9,8 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -28,7 +30,7 @@ class CorrectionExtractorTest {
         chat = chat,
         timeout = 1.seconds,
         tracer = CountingTracer(),
-        breaker = CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes),
+        breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
     )
 
     @Test

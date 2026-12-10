@@ -5,10 +5,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kap.Backpressure
 import kap.Behavior
+import kap.Delay
+import kap.HeartbeatInterval
 import kap.Kap
 import kap.KapStream
+import kap.MaxDelay
+import kap.MaxRestarts
 import kap.Process
+import kap.ProcessName
 import kap.Ref
+import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
 import kap.evalGraph
@@ -153,7 +159,7 @@ class FileTailer private constructor(
     ): KapStream<Int> =
         KapStream
             .emitted(Kap { poll(handler) })
-            .every(Schedule.spaced(interval))
+            .every(Schedule.spaced(Delay(interval)))
             .withBackpressure(backpressure)
 
     /**
@@ -175,14 +181,14 @@ class FileTailer private constructor(
         return Kap {
             stream(interval, handler = handler).asFlow().collect()
         }.process(
-            name = PROCESS_NAME,
+            name = ProcessName(PROCESS_NAME),
             restart = restart,
-            heartbeatEvery = HEARTBEAT_EVERY,
+            heartbeatEvery = HeartbeatInterval(HEARTBEAT_EVERY),
             onHeartbeat = onHeartbeat,
             onRestart = { attempt, error, nextDelay ->
                 log.warn(
                     "tailer failed (restart {} in {}): {}",
-                    attempt, nextDelay, error.toString(),
+                    attempt.value, nextDelay.value, error.toString(),
                 )
             },
         )
@@ -291,7 +297,11 @@ class FileTailer private constructor(
 
         /** Positive base (the cadence), exponential backoff, finite cap: the convergence law. */
         fun defaultRestart(interval: Duration): RestartPolicy =
-            RestartPolicy.exponential(base = interval, max = RESTART_MAX_DELAY, maxRestarts = RESTART_MAX)
+            RestartPolicy.exponential(
+                base = RestartDelay(interval),
+                max = MaxDelay(RESTART_MAX_DELAY),
+                maxRestarts = MaxRestarts(RESTART_MAX),
+            )
 
         val RESTART_MAX_DELAY = 30.seconds
         const val RESTART_MAX = 8

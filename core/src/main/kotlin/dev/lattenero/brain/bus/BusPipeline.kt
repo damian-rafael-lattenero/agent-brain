@@ -124,7 +124,7 @@ class BusPipeline private constructor(
             dbEvents = probe.dbEvents,
             lastTs = accepted.lastTs,
             lastKind = accepted.lastKind,
-            restarts = handle?.restarts?.value,
+            restarts = handle?.restarts?.value?.value,
             heartbeatAgeMs = handle?.heartbeatAge()?.takeIf { it.isFinite() }?.inWholeMilliseconds,
             kafkaCommits = consumed?.commits,
             kafkaOffsets = consumed?.lastOffsets?.mapKeys { it.key.toString() },

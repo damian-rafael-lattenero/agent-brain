@@ -6,6 +6,7 @@ import dev.lattenero.brain.Brain
 import kap.Kap
 import kap.Ref
 import kap.Resource
+import kap.Timeout
 import kap.awaiting
 import kap.race
 import kap.recover
@@ -208,7 +209,7 @@ internal class HttpBrainClient(baseUrl: String, private val client: HttpClient, 
      */
     private suspend fun request(call: suspend () -> Pair<Int, String>): Either<ToolFailure, Pair<Int, String>> =
         Kap<Either<ToolFailure, Pair<Int, String>>> { Either.Right(call()) }
-            .timeout(timeout, Kap.of(Either.Left(ToolFailure.TimedOut(timeout))))
+            .timeout(Timeout(timeout), Kap.of(Either.Left(ToolFailure.TimedOut(timeout))))
             .recover { cause ->
                 Either.Left(
                     ToolFailure.Unavailable(

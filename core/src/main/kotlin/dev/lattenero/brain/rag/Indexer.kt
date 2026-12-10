@@ -1,5 +1,6 @@
 package dev.lattenero.brain.rag
 
+import kap.Concurrency
 import kap.Kap
 import kap.KapTypeSafe
 import kap.andThen
@@ -282,7 +283,10 @@ class Indexer(
     ): IndexReport {
         val mark = TimeSource.Monotonic.markNow()
         val run = kap(::Run)
-            .with(IndexerRunKap.outcomes from documents.traverseSettled(docConcurrency) { indexDocument(it, force) })
+            .with(
+                IndexerRunKap.outcomes from
+                    documents.traverseSettled(Concurrency(docConcurrency)) { indexDocument(it, force) },
+            )
             .with { pruned from prune(pruneKept) }
             .evalGraph()
         val results = run.outcomes

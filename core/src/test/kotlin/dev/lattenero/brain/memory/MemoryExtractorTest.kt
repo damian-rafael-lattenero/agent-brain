@@ -6,6 +6,8 @@ import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.embeddings.ProviderUnavailable
 import dev.lattenero.brain.rag.CountingTracer
 import kap.CircuitBreaker
+import kap.MaxFailures
+import kap.RetryAfter
 import kap.evalGraph
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +23,7 @@ class MemoryExtractorTest {
     private val transcript = Transcript("ev1", "ses_1", "17", "bot", "use Kotlin, never push without my ok", "understood", listOf("Bash"), "CV")
 
     private fun extractor(chat: ChatProvider, attempts: Int = 3) =
-        MemoryExtractor(chat, 1.seconds, CountingTracer(), CircuitBreaker(maxFailures = 100, retryAfter = 1.minutes), attempts, backoffBase = 10.seconds.div(100))
+        MemoryExtractor(chat, 1.seconds, CountingTracer(), CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)), attempts, backoffBase = 10.seconds.div(100))
 
     @Test
     fun `a valid answer becomes typed items with the summary last`() = runTest {
