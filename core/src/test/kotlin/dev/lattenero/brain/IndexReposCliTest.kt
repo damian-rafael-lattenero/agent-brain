@@ -2,6 +2,7 @@ package dev.lattenero.brain
 
 import dev.lattenero.brain.http.responseJson
 import dev.lattenero.brain.rag.Repos
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -50,7 +51,7 @@ class IndexReposCliTest {
         write("kap/a.md", "12345")
         write("kap/src/App.kt", "fun main() {}")
         write("zcode-bot-kotlin/b.md", "abc")
-        val (exit, out) = captureStdout { indexRepos(listOf("--dry-run"), Repos(tmp)) }
+        val (exit, out) = captureStdout { runBlocking { indexRepos(listOf("--dry-run"), Repos(tmp)) } }
         assertThat(exit).isEqualTo(EXIT_OK)
         val json = report(out)
         assertThat(json["dryRun"]!!.jsonPrimitive.boolean).isTrue()
@@ -67,7 +68,7 @@ class IndexReposCliTest {
     fun `--repo keeps only the selected repositories`() {
         write("kap/a.md")
         write("zcode-bot-kotlin/b.md")
-        val (exit, out) = captureStdout { indexRepos(listOf("--dry-run", "--repo", "zcode-bot-kotlin"), Repos(tmp)) }
+        val (exit, out) = captureStdout { runBlocking { indexRepos(listOf("--dry-run", "--repo", "zcode-bot-kotlin"), Repos(tmp)) } }
         assertThat(exit).isEqualTo(EXIT_OK)
         val repos = report(out)["repos"]?.jsonArray.orEmpty().map { it.jsonObject["name"]?.jsonPrimitive?.content }
         assertThat(repos).containsExactly("zcode-bot-kotlin")
@@ -75,8 +76,8 @@ class IndexReposCliTest {
 
     @Test
     fun `an unknown repository or argument fails loudly`() {
-        assertThat(indexRepos(listOf("--repo", "nope"), Repos(tmp))).isEqualTo(EXIT_FAIL)
-        assertThat(indexRepos(listOf("--favicon"), Repos(tmp))).isEqualTo(EXIT_FAIL)
-        assertThat(indexRepos(listOf("--repo"), Repos(tmp))).isEqualTo(EXIT_FAIL)
+        assertThat(runBlocking { indexRepos(listOf("--repo", "nope"), Repos(tmp)) }).isEqualTo(EXIT_FAIL)
+        assertThat(runBlocking { indexRepos(listOf("--favicon"), Repos(tmp)) }).isEqualTo(EXIT_FAIL)
+        assertThat(runBlocking { indexRepos(listOf("--repo"), Repos(tmp)) }).isEqualTo(EXIT_FAIL)
     }
 }

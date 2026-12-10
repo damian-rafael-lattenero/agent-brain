@@ -97,7 +97,7 @@ class EvalMatrixRunner(
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val wallClock: () -> Instant = Instant::now,
 ) {
-    fun run(): EvalMatrixReport {
+    suspend fun run(): EvalMatrixReport {
         require(models.size >= 2) { "a matrix needs at least two models, got ${models.size}" }
         require(suites.isNotEmpty()) { "a matrix needs at least one suite" }
         val axes = suites.map { it.axis }.distinct()

@@ -69,6 +69,7 @@ import kap.ProcessExhaustedException
 import kap.ProcessHandle
 import kap.ProcessStoppedException
 import kap.evalGraph
+import kap.catchingResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -178,10 +179,10 @@ const val USAGE = """usage: agent-brain <command> [args]
 """
 
 fun main(args: Array<String>) {
-    exitProcess(run(args))
+    exitProcess(runBlocking { run(args) })
 }
 
-fun run(args: Array<String>): Int {
+suspend fun run(args: Array<String>): Int {
     val command = args.firstOrNull() ?: return usage()
     val rest = args.drop(1)
     return try {
@@ -229,10 +230,10 @@ fun run(args: Array<String>): Int {
  * One command, one Brain: the Resource graph releases the pool, the clients
  * and the providers on success, on failure and on cancellation.
  */
-private fun <T> withBrain(config: Config, block: suspend (Brain) -> T): T =
-    runBlocking { Brain.resource(config).use(block) }
+private suspend fun <T> withBrain(config: Config, block: suspend (Brain) -> T): T =
+    Brain.resource(config).use(block)
 
-private fun serve(): Int {
+private suspend fun serve(): Int {
     val config = Config.load()
     withBrain(config) { brain ->
         val applied = brain.migrator.apply()
@@ -308,7 +309,7 @@ private fun CoroutineScope.startProcess(process: Process<*>): ProcessHandle<*> {
     return handle
 }
 
-private fun ingest(once: Boolean): Int {
+private suspend fun ingest(once: Boolean): Int {
     val config = Config.load()
     return withBrain(config) { brain ->
         brain.migrator.apply()
@@ -324,7 +325,7 @@ private fun ingest(once: Boolean): Int {
     }
 }
 
-private fun index(args: List<String>): Int {
+private suspend fun index(args: List<String>): Int {
     val config = Config.load()
     val force = "--force" in args
     val repoPrune = "--repo-prune" in args
@@ -373,13 +374,13 @@ private fun parseRepoArgs(args: List<String>): RepoArgs? {
 }
 
 /** `index-repos`: one glob per repository, the same Corpus/Chunker/RagStore/Indexer path as `index`. */
-internal fun indexRepos(args: List<String>, repos: Repos = Repos()): Int {
+internal suspend fun indexRepos(args: List<String>, repos: Repos = Repos()): Int {
     val request = parseRepoArgs(args)
         ?: return fail("index-repos: usage: index-repos [--dry-run] [--force] [--repo NAME]...")
     return runRepoIndex(request, repos)
 }
 
-private fun runRepoIndex(request: RepoArgs, repos: Repos): Int {
+private suspend fun runRepoIndex(request: RepoArgs, repos: Repos): Int {
     val plan = try {
         repos.plan(request.names)
     } catch (e: IllegalArgumentException) {
@@ -393,7 +394,7 @@ private fun runRepoIndex(request: RepoArgs, repos: Repos): Int {
     }
 }
 
-private fun indexPlan(plan: Repos.Plan, force: Boolean): Int {
+private suspend fun indexPlan(plan: Repos.Plan, force: Boolean): Int {
     if (plan.repositories.none { it.present }) {
         return fail("index-repos: no repository roots found under ${plan.report.projectsDir}")
     }
@@ -433,9 +434,9 @@ private class EvalInvocation(
  * of gating (a model below the gate is a finding, not a broken build), unless
  * `--strict` is asked for.
  */
-private fun eval(args: List<String>): Int {
+private suspend fun eval(args: List<String>): Int {
     if (args.firstOrNull() == "latest") return evalLatest(args.drop(1))
-    return runCatching { parseEvalInvocation(args) }.fold(
+    return catchingResult { parseEvalInvocation(args) }.fold(
         onSuccess = { invocation ->
             val matrixSpec = args.optionValue("--matrix")
             if (matrixSpec == null) evalSuite(invocation) else evalMatrix(invocation, matrixSpec, "--strict" in args)
@@ -464,7 +465,7 @@ private fun parseEvalInvocation(args: List<String>): EvalInvocation {
     )
 }
 
-private fun evalSuite(invocation: EvalInvocation): Int {
+private suspend fun evalSuite(invocation: EvalInvocation): Int {
     val suite = invocation.suites.singleOrNull()
         ?: return fail("eval: several suites need --matrix (or run them one at a time)")
     val gate = invocation.gate ?: suite.gate
@@ -496,7 +497,7 @@ private fun evalSuite(invocation: EvalInvocation): Int {
     return if (gates.all { it }) EXIT_OK else EXIT_FAIL
 }
 
-private fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: Boolean): Int {
+private suspend fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: Boolean): Int {
     val report = try {
         val models = ModelSpec.parseList(matrixSpec)
         val suites = if (invocation.gate == null) {
@@ -517,17 +518,15 @@ private fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: B
 }
 
 /** `eval latest`: the ledger's own answer, so the bot reads a run instead of re-running one. */
-private fun evalLatest(args: List<String>): Int {
+private suspend fun evalLatest(args: List<String>): Int {
     val config = Config.load()
     val limit = args.optionValue("--limit")?.toIntOrNull() ?: EvalLedger.DEFAULT_LIMIT
     val runs = Database(config).use { db ->
-        runBlocking {
-            EvalLedger(db, config.embedDim).latest(
-                suite = args.optionValue("--suite"),
-                matrix = "--matrix" in args,
-                limit = limit,
-            )
-        }
+        EvalLedger(db, config.embedDim).latest(
+            suite = args.optionValue("--suite"),
+            matrix = "--matrix" in args,
+            limit = limit,
+        )
     }
     return if (runs.isEmpty()) {
         fail("eval latest: no persisted runs")
@@ -548,7 +547,7 @@ private fun evalLatest(args: List<String>): Int {
  * usage gate exits 1 (the nightly speaks LOUD on it). The report rides the
  * ledger and the artifacts like any suite run.
  */
-private fun usageEval(args: List<String>): Int {
+private suspend fun usageEval(args: List<String>): Int {
     val sample = args.optionValue("--sample")?.toIntOrNull() ?: UsageEval.DEFAULT_SAMPLE
     if (sample < 1) return fail("usage-eval: --sample must be >= 1")
     return withBrain(Config.load()) { brain ->
@@ -587,7 +586,7 @@ private fun buildUsageNothing(ungraded: Long): JsonObject = buildJsonObject {
  * failures is a FINDING, not a broken run — the exit stays 0 and the failure
  * rate speaks in the report.
  */
-private fun doctor(args: List<String>): Int {
+private suspend fun doctor(args: List<String>): Int {
     val days = args.optionValue("--days")?.toIntOrNull() ?: CorpusDoctor.DEFAULT_DAYS
     val limit = args.optionValue("--limit")?.toIntOrNull() ?: CorpusDoctor.DEFAULT_LIMIT
     val invalid = listOf(
@@ -625,7 +624,7 @@ private fun doctor(args: List<String>): Int {
  * a run below the shadow gate exits 1 (the nightly speaks LOUD on it). The
  * report rides the ledger as suite "shadow" and the artifacts.
  */
-private fun shadowEval(args: List<String>): Int {
+private suspend fun shadowEval(args: List<String>): Int {
     val limit = args.optionValue("--limit")?.toIntOrNull() ?: ShadowEval.DEFAULT_LIMIT
     if (limit < 1) return fail("shadow-eval: --limit must be >= 1")
     return withBrain(Config.load()) { brain ->
@@ -655,7 +654,7 @@ private fun shadowEval(args: List<String>): Int {
  * at-least-once replay a no-op. Exit 0 while any batch succeeded; 1 when
  * every batch failed (the nightly speaks LOUD).
  */
-private fun translateLegacy(args: List<String>): Int {
+private suspend fun translateLegacy(args: List<String>): Int {
     val maxItems = args.optionValue("--max-items")?.toIntOrNull() ?: LegacyTranslation.DEFAULT_MAX_ITEMS
     val batch = args.optionValue("--batch")?.toIntOrNull() ?: LegacyTranslation.DEFAULT_BATCH
     val dryRun = "--dry-run" in args
@@ -696,11 +695,11 @@ private fun stamp(startedAt: String): String = startedAt.replace(":", "").replac
  * (the SessionStart hook) had no key in its environment. `eval latest` already
  * reads the database this way; these commands join it.
  */
-private fun <T> withMemoryStore(config: Config, block: suspend (MemoryStore) -> T): T =
-    Database(config).use { db -> runBlocking { block(MemoryStore(db)) } }
+private suspend fun <T> withMemoryStore(config: Config, block: suspend (MemoryStore) -> T): T =
+    Database(config).use { db -> block(MemoryStore(db)) }
 
 /** `memory recent`: store-only, serialized exactly as the service path. */
-internal fun memoryRecent(config: Config, rest: List<String>): Int {
+internal suspend fun memoryRecent(config: Config, rest: List<String>): Int {
     val limit = rest.optionValue("--k")?.toIntOrNull() ?: MemoryService.DEFAULT_K
     checkMemoryLimit(limit)
     val kind = rest.optionValue("--kind")?.let(MemoryKind::parse)
@@ -710,14 +709,14 @@ internal fun memoryRecent(config: Config, rest: List<String>): Int {
 }
 
 /** `memory quarantine`: the same store-only read. */
-internal fun memoryQuarantine(config: Config, rest: List<String>): Int {
+internal suspend fun memoryQuarantine(config: Config, rest: List<String>): Int {
     val limit = rest.optionValue("--k")?.toIntOrNull() ?: MemoryService.DEFAULT_K
     val rows = withMemoryStore(config) { store -> store.quarantined(limit.coerceIn(1, MemoryService.MAX_K)) }
     printJson(responseJson.encodeToJsonElement(ListSerializer(QuarantineRow.serializer()), rows))
     return EXIT_OK
 }
 
-private fun memory(args: List<String>): Int {
+private suspend fun memory(args: List<String>): Int {
     val sub = args.firstOrNull() ?: return usage()
     val rest = args.drop(1)
     val config = Config.load()
@@ -789,7 +788,7 @@ private suspend fun memoryQuarantineStats(brain: Brain): Int {
  * rides, applied pairwise within each cluster. Never wired to a worker
  * cadence: dreaming runs when the operator calls it.
  */
-private fun dream(args: List<String>): Int {
+private suspend fun dream(args: List<String>): Int {
     val limit = args.optionValue("--limit")?.toIntOrNull() ?: DreamPass.DEFAULT_LIMIT
     if (limit !in 1..DreamPass.MAX_LIMIT) return fail("dream: limit must be between 1 and ${DreamPass.MAX_LIMIT}")
     val dryRun = "--dry-run" in args
@@ -811,7 +810,7 @@ private fun dream(args: List<String>): Int {
  * closing project's first brick: the training pairs live in the bus; the gate
  * is the eval matrix.
  */
-private fun exportLoraPairs(args: List<String>): Int {
+private suspend fun exportLoraPairs(args: List<String>): Int {
     val limit = args.optionValue("--limit")?.toIntOrNull() ?: 5_000
     val trivialMax = args.optionValue("--trivial-max")?.toIntOrNull() ?: LORA_DEFAULT_TRIVIAL_MAX
     val invalid = listOf(
@@ -852,7 +851,7 @@ private suspend fun memoryDedup(brain: Brain, dryRun: Boolean): Int {
  * or the corpus: acceptance is a status flip, the proposal stays in the row.
  * An unknown id answers one honest line and exits 1.
  */
-private fun corrections(args: List<String>): Int {
+private suspend fun corrections(args: List<String>): Int {
     val sub = args.firstOrNull() ?: return usage()
     return when (sub) {
         "list" -> correctionsList(limit = args.optionValue("--limit")?.toIntOrNull() ?: DEFAULT_LIST_LIMIT)
@@ -862,7 +861,7 @@ private fun corrections(args: List<String>): Int {
     }
 }
 
-private fun correctionsList(limit: Int): Int {
+private suspend fun correctionsList(limit: Int): Int {
     if (limit < 1) return fail("corrections: --limit must be >= 1")
     return withBrain(Config.load()) { brain ->
         brain.migrator.apply()
@@ -882,7 +881,7 @@ private fun correctionsList(limit: Int): Int {
     }
 }
 
-private fun correctionsDecide(status: CorrectionStatus, sub: String, args: List<String>): Int {
+private suspend fun correctionsDecide(status: CorrectionStatus, sub: String, args: List<String>): Int {
     val id = args.firstOrNull() ?: return fail("corrections: usage: corrections $sub ID")
     return withBrain(Config.load()) { brain ->
         brain.migrator.apply()
@@ -907,7 +906,7 @@ private fun correctionsDecide(status: CorrectionStatus, sub: String, args: List<
  * related band per batch, the turn cliques and the temporal chains as set
  * statements. Idempotent: a second run lands nothing new.
  */
-private fun backfillEdges(): Int {
+private suspend fun backfillEdges(): Int {
     val config = Config.load()
     return withBrain(config) { brain ->
         brain.migrator.apply()
@@ -917,7 +916,7 @@ private fun backfillEdges(): Int {
     }
 }
 
-private fun query(args: List<String>): Int {
+private suspend fun query(args: List<String>): Int {
     val k = args.optionValue("--k")?.toIntOrNull() ?: QueryRequest(query = "").k
     val text = args.withoutOption("--k").withoutOption("--iterate").withoutOption("--hyde")
         .withoutOption("--rerank").withoutOption("--relaxed").joinToString(" ")
@@ -939,23 +938,21 @@ private fun query(args: List<String>): Int {
     }
 }
 
-private fun bridge(once: Boolean): Int {
+private suspend fun bridge(once: Boolean): Int {
     val config = Config.load()
     dev.lattenero.brain.bus.KafkaTopics.ensure(config)
-    return runBlocking {
-        dev.lattenero.brain.bus.KafkaBridge.of(config).evalGraph().use { bridge ->
-            if (once) {
-                val produced = bridge.drain()
-                printJson(buildJsonObject { put("produced", produced); put("offset", bridge.tailer.offset); put("topic", config.kafkaTopic) })
-            } else {
-                bridge.run(kotlin.time.Duration.parse("${config.busPollMs}ms"))
-            }
-            EXIT_OK
+    return dev.lattenero.brain.bus.KafkaBridge.of(config).evalGraph().use { bridge ->
+        if (once) {
+            val produced = bridge.drain()
+            printJson(buildJsonObject { put("produced", produced); put("offset", bridge.tailer.offset); put("topic", config.kafkaTopic) })
+        } else {
+            bridge.run(kotlin.time.Duration.parse("${config.busPollMs}ms"))
         }
+        EXIT_OK
     }
 }
 
-private fun busStatus(): Int {
+private suspend fun busStatus(): Int {
     val config = Config.load()
     return withBrain(config) { brain ->
         val status = brain.bus.status()
@@ -964,7 +961,7 @@ private fun busStatus(): Int {
     }
 }
 
-private fun migrate(status: Boolean): Int {
+private suspend fun migrate(status: Boolean): Int {
     val config = Config.load()
     return withBrain(config) { brain ->
         val appliedNow = if (status) emptyList() else brain.migrator.apply()
@@ -981,7 +978,7 @@ private fun migrate(status: Boolean): Int {
     }
 }
 
-private fun health(url: String?): Int {
+private suspend fun health(url: String?): Int {
     val config = Config.load()
     val target = url ?: "http://${config.httpHost}:${config.httpPort}/ready"
     return withBrain(config) { brain ->
@@ -989,7 +986,7 @@ private fun health(url: String?): Int {
             val response = brain.httpClient.get(target)
             val body = response.bodyAsText()
             println(body)
-            val parsed = runCatching { HttpClients.json.decodeFromString<ReadyResponse>(body) }
+            val parsed = catchingResult { HttpClients.json.decodeFromString<ReadyResponse>(body) }
             if (response.status.value == 200 && parsed.getOrNull()?.ok == true) EXIT_OK else EXIT_FAIL
         } catch (e: IOException) {
             fail("health: $target unreachable (${e.message})")
@@ -997,7 +994,7 @@ private fun health(url: String?): Int {
     }
 }
 
-private fun embed(texts: List<String>): Int {
+private suspend fun embed(texts: List<String>): Int {
     if (texts.isEmpty()) return usage()
     val config = Config.load()
     return withBrain(config) { brain ->

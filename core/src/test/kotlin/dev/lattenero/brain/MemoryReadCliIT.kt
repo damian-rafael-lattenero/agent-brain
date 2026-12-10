@@ -64,7 +64,7 @@ class MemoryReadCliIT {
     @Test
     fun `recent reads the store with no API key and no model graph`() {
         val config = seeded("memread", "the hook reads memory without a key")
-        val (exit, out) = captureStdout { memoryRecent(config, listOf("--k", "5")) }
+        val (exit, out) = captureStdout { runBlocking { memoryRecent(config, listOf("--k", "5")) } }
         assertThat(exit).isEqualTo(EXIT_OK)
         val rows = responseJson.parseToJsonElement(out).jsonArray
         assertThat(rows).hasSize(1)
@@ -75,7 +75,7 @@ class MemoryReadCliIT {
     @Test
     fun `recent keeps the shared limit law`() {
         val config = seeded("memread_bad", "a row")
-        val thrown = assertThrows<MemoryRequestException> { memoryRecent(config, listOf("--k", "0")) }
+        val thrown = assertThrows<MemoryRequestException> { runBlocking { memoryRecent(config, listOf("--k", "0")) } }
         assertThat(thrown.message).isEqualTo("limit must be between 1 and ${MemoryService.MAX_K}")
     }
 }

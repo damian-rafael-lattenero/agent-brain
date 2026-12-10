@@ -17,7 +17,6 @@ import kap.Resource
 import kap.bracket
 import kap.evalGraph
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
@@ -198,34 +197,32 @@ class EvalRunner(
         },
     )
 
-    fun run(): EvalReport {
+    suspend fun run(): EvalReport {
         suite.validate()
         val startedAt = options.wallClock()
         val mark = options.timeSource.markNow()
-        val report = runBlocking {
-            when {
-                !suite.kind.usesFreshDatabase ->
-                    Brain.resource(config).use { brain -> extractionReport(brain, startedAt, mark) }
-                // A live suite (the English-corpus work of 26/11): the production store as
-                // it stands — nothing is migrated, indexed or seeded, the questions are
-                // asked and graded, and the run lands in the ledger like any other.
-                suite.live ->
-                    Brain.resource(config).use { brain ->
-                        val cases = when (suite.kind) {
-                            EvalKind.RECALL -> recallCases(brain)
-                            EvalKind.GROUNDED -> groundedCases(brain)
-                            else -> error("live suite ${suite.name} has unsupported kind ${suite.kind}")
-                        }
-                        report(cases, startedAt, mark, identityFor(brain))
+        val report = when {
+            !suite.kind.usesFreshDatabase ->
+                Brain.resource(config).use { brain -> extractionReport(brain, startedAt, mark) }
+            // A live suite (the English-corpus work of 26/11): the production store as
+            // it stands — nothing is migrated, indexed or seeded, the questions are
+            // asked and graded, and the run lands in the ledger like any other.
+            suite.live ->
+                Brain.resource(config).use { brain ->
+                    val cases = when (suite.kind) {
+                        EvalKind.RECALL -> recallCases(brain)
+                        EvalKind.GROUNDED -> groundedCases(brain)
+                        else -> error("live suite ${suite.name} has unsupported kind ${suite.kind}")
                     }
-                else -> freshEvalDatabase().use { name ->
-                    val evalConfig = config.copy(pgUrl = config.pgUrl.substringBeforeLast('/') + "/" + name)
-                    Brain.resource(evalConfig).use { brain -> databaseReport(brain, startedAt, mark) }
+                    report(cases, startedAt, mark, identityFor(brain))
                 }
+            else -> freshEvalDatabase().use { name ->
+                val evalConfig = config.copy(pgUrl = config.pgUrl.substringBeforeLast('/') + "/" + name)
+                Brain.resource(evalConfig).use { brain -> databaseReport(brain, startedAt, mark) }
             }
         }
         Database(ledger).use { db ->
-            runBlocking { EvalLedger(db, ledger.embedDim).record(report) }
+            EvalLedger(db, ledger.embedDim).record(report)
         }
         return report
     }

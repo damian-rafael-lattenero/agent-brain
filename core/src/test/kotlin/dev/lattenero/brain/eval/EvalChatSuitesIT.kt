@@ -31,7 +31,7 @@ class EvalChatSuitesIT {
     fun `the extraction suite is graded end-to-end and persists tokens and latency`() {
         val config = TestDatabase.config("evalx", provider = "ollama")
         val suite = EvalSuites.load("extraction-core")
-        val report = EvalRunner(config, suite).run()
+        val report = runBlocking { EvalRunner(config, suite).run() }
 
         assertThat(report.kind).isEqualTo(EvalKind.EXTRACTION)
         assertThat(report.axis).isEqualTo(EvalAxis.CHAT)
@@ -62,7 +62,7 @@ class EvalChatSuitesIT {
     fun `the grounded suite cites the expected document and states the fact`() {
         val config = TestDatabase.config("evalg", provider = "ollama")
         val suite = EvalSuites.load("grounded-citation")
-        val report = EvalRunner(config, suite).run()
+        val report = runBlocking { EvalRunner(config, suite).run() }
 
         assertThat(report.kind).isEqualTo(EvalKind.GROUNDED)
         assertThat(report.model).isEqualTo(config.chatModel)
@@ -84,11 +84,13 @@ class EvalChatSuitesIT {
         TestEnv.needOllamaModel(SECOND_MODEL)
         val config = TestDatabase.config("evalm", provider = "ollama")
         val suite = EvalSuites.load("extraction-core")
-        val report = EvalMatrixRunner(
-            config,
-            listOf(suite),
-            ModelSpec.parseList("${config.chatModel},$SECOND_MODEL"),
-        ).run()
+        val report = runBlocking {
+            EvalMatrixRunner(
+                config,
+                listOf(suite),
+                ModelSpec.parseList("${config.chatModel},$SECOND_MODEL"),
+            ).run()
+        }
 
         assertThat(report.rows).hasSize(2)
         assertThat(report.rows.map { it.model }).containsExactly(config.chatModel, SECOND_MODEL)

@@ -4,8 +4,8 @@
   <CurrentIssues>
     <ID>ConstructorParameterNaming:Providers.kt:OllamaChatProvider.Response$val eval_count: Int? = null</ID>
     <ID>ConstructorParameterNaming:Providers.kt:OllamaChatProvider.Response$val prompt_eval_count: Int? = null</ID>
-    <ID>CyclomaticComplexMethod:Main.kt:fun run: Int</ID>
-    <ID>CyclomaticComplexMethod:Main.kt:private fun memory: Int</ID>
+    <ID>CyclomaticComplexMethod:Main.kt:suspend fun run: Int</ID>
+    <ID>CyclomaticComplexMethod:Main.kt:private suspend fun memory: Int</ID>
     <ID>CyclomaticComplexMethod:Server.kt:fun Application.brainModule</ID>
     <ID>InjectDispatcher:FileTailer.kt:FileTailer$IO</ID>
     <ID>InjectDispatcher:Kafka.kt:KafkaBridge$IO</ID>

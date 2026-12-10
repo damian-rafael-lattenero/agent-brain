@@ -53,11 +53,13 @@ class EvalRunnerIT {
         // measure zero — any real System.currentTimeMillis read inside would break both assertions.
         val startedAt = Instant.parse("2026-11-03T12:00:00Z")
         val suite = EvalSuites.load(EvalSuite.DEFAULT)
-        val report = EvalRunner(
-            config,
-            suite,
-            EvalOptions(gate = 0.9, timeSource = kotlin.time.TestTimeSource(), wallClock = { startedAt }),
-        ).run()
+        val report = runBlocking {
+            EvalRunner(
+                config,
+                suite,
+                EvalOptions(gate = 0.9, timeSource = kotlin.time.TestTimeSource(), wallClock = { startedAt }),
+            ).run()
+        }
         assertThat(report.suite).isEqualTo("recall-core")
         assertThat(report.kind).isEqualTo(EvalKind.RECALL)
         assertThat(report.axis).isEqualTo(EvalAxis.EMBED)
