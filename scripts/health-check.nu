@@ -206,7 +206,7 @@ def main []: nothing -> nothing {
     if ($bad | is-empty) {
         print "SYSTEM HEALTHY ✓ — every layer answers"
     } else {
-        print $"--- ($bad | length) layer(s) down; hints:"
+        print $"--- ($bad | length) layers down; hints:"
         $bad | each {|b| print $"· ($b.layer): ($b.hint)" }
         exit 1
     }
