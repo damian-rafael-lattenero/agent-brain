@@ -254,16 +254,18 @@ fun main(argv: Array<String>) {
         System.err.println("brain-mcp: cannot configure the brain: ${e.message}")
         exitProcess(1)
     }
-    when (parsed.transport) {
-        Args.TRANSPORT_STDIO -> stdio(config)
-        Args.TRANSPORT_HTTP -> http(config, parsed.host, parsed.port)
+    runBlocking {
+        when (parsed.transport) {
+            Args.TRANSPORT_STDIO -> stdio(config)
+            Args.TRANSPORT_HTTP -> http(config, parsed.host, parsed.port)
+        }
     }
 }
 
 /** The plugin's transport: unchanged, and the default when no `--transport` is given. */
-private fun stdio(config: Config) {
+private suspend fun stdio(config: Config) {
     try {
-        runBlocking { Brain.resource(config).use { brain -> serveStdio(brain) } }
+        Brain.resource(config).use { brain -> serveStdio(brain) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -319,7 +321,7 @@ private suspend fun serveStdio(brain: Brain) {
  * the facade talks to `agent-brain serve` over its loopback HTTP API, so there
  * is no second pool, no second provider and no second tailer (see docs/mcp.md).
  */
-private fun http(config: Config, host: String, port: Int) {
+private suspend fun http(config: Config, host: String, port: Int) {
     val token = try {
         McpToken.load()
     } catch (e: McpTokenException) {
@@ -334,7 +336,7 @@ private fun http(config: Config, host: String, port: Int) {
     }
     val client = HttpClients.create(config.httpTimeoutS)
     val server = try {
-        runBlocking { McpHttp.start(config, host, port, token, client) }
+        McpHttp.start(config, host, port, token, client)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -345,7 +347,7 @@ private fun http(config: Config, host: String, port: Int) {
     try {
         // Park until SIGTERM/SIGINT; the shutdown hook resumes this await and then
         // holds the JVM open while the server stops and the client closes.
-        runBlocking { shutdownSignal(Thread.currentThread()).evalGraph() }
+        shutdownSignal(Thread.currentThread()).evalGraph()
     } finally {
         McpHttp.stop(server)
         client.close()
