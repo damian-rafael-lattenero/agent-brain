@@ -13,61 +13,42 @@
 # the ZCode session's brain-mcp plugin reconnects after it. The build runs
 # BEFORE the restart, so the old bits serve until the swap.
 #
-# The verify wait is the waiting law's DEFAULT pattern (KB reactive-jobs.md
-# Pattern 3): the probe loop lives INSIDE a job (the thread blocks on the
-# HTTP retries — justified polling, an HTTP endpoint has no file event), the
-# main thread blocks on the mailbox, and `job recv --timeout` is the deadline
-# that speaks failure. Zero busy-wait on the main thread.
+# The verify wait is the fleet's retry arm for a pull-only signal
+# (lib/retry.nu): an HTTP endpoint has no file event, so each failed probe IS
+# the event that triggers the next attempt, `job recv --timeout` spaces them,
+# and the budget is the hard deadline. No sleep statement anywhere (owner law
+# 2026-12-08).
 #
 # aliases: strict
 
 use /Users/lattenero/Scripts/lib/deploy.nu *
+use /Users/lattenero/Scripts/lib/retry.nu [retry-probe]
 
 export type LabelText = string
 export type BaseUrl = string
 export type Deadline = duration
+export type BudgetSeconds = int
 export type ReadyFlag = bool
-export type ProbeFlag = bool
 export type RepoPath = string
-export type JobId = int
-export type ProbeTries = int
-export type ProbeSpacing = duration
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
 export type StateText = string
 export type LogPath = path
 
 const LABEL: LabelText = "com.zcode.agent-brain"
 const BASE: BaseUrl = "http://127.0.0.1:8765"
-export const READY_TRIES: ProbeTries = 90
-export const PROBE_SPACING: ProbeSpacing = 500ms
 export const READY_DEADLINE: Deadline = 90sec
 
-# The probe's own worst case: tries x spacing must fit INSIDE the deadline the
-# main thread waits on, or a live job is killed and reported as "not ready".
-export def probe-budget [tries: ProbeTries, spacing: ProbeSpacing]: nothing -> Deadline {
-    $tries * $spacing
+# The pure core of the wait: retry-probe spends whole seconds, the script's
+# deadline is a duration — the conversion is the only arithmetic left.
+export def budget-seconds [deadline: Deadline]: nothing -> BudgetSeconds {
+    $deadline / 1sec | into int
 }
 
-# Probe /ready in a bounded retry loop INSIDE a job; success wakes the main
-# thread via the mailbox. The job's 90 x 500ms covers a cold JVM with margin
-# and still fits the outer recv deadline, which is the failure signal if the
-# job never sends.
+# Probe /ready through retry-probe: a 200 wakes the call, any error is the
+# next attempt, and the caller's deadline is the failure signal.
 def wait-ready [deadline: Deadline]: nothing -> ReadyFlag {
-    let waiter: JobId = (job spawn {
-        mut up: ReadyFlag = false
-        for _ in 1..$READY_TRIES {
-            let ok: ProbeFlag = (try { http get -m 2sec $"($BASE)/ready" | ignore; true } catch { false })
-            if $ok {
-                $up = true
-                break
-            }
-            sleep $PROBE_SPACING
-        }
-        if $up { 'ready' | job send 0 }
-    })
-    let ok: ReadyFlag = (try { job recv --timeout $deadline; true } catch { false })
-    try { job kill $waiter } catch { }
-    $ok
+    let budget: BudgetSeconds = (budget-seconds $deadline)
+    retry-probe $budget { http get -m 2sec $"($BASE)/ready" | ignore; true }
 }
 
 def main []: nothing -> nothing {
@@ -102,7 +83,7 @@ def main []: nothing -> nothing {
         announce-loud "❌ <b>DEPLOY AGENT-BRAIN FAILED</b> — /ready did not answer within 90 s; check the deploy log and ~/Library/Logs/agent-brain.log"
         exit 1
     }
-    announce-loud "🧠 <b>DEPLOY AGENT-BRAIN COMPLETE</b> — /ready 200; rag_query and memory serving the new bits"
+    announce-loud "🔥 <b>DEPLOY AGENT-BRAIN COMPLETE</b> — /ready 200; rag_query and memory serving the new bits"
     print 'done. Brain redeployed: /ready 200 on the fresh bits.'
     print 'Health: nu scripts/health-check.nu (8 layers) · drills: ops/drills/.'
 }

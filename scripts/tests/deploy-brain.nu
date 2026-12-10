@@ -1,27 +1,18 @@
-# deploy-brain.nu unit — the wait's arithmetic: the job's probe budget
-# (tries x spacing) is 45 s and MUST fit inside the 90 s recv deadline the main
-# thread waits on, or a live job is killed and the deploy reports a false
-# failure while the brain was merely cold.
+# deploy-brain.nu unit — the wait's pure core: the script's deadline is a
+# duration and retry-probe spends whole seconds, so the conversion must stay
+# exact and the budget must stay the 90 s the phase announce promises.
 # kind: unit
 use std/assert
-use ../deploy-brain.nu [probe-budget READY_TRIES PROBE_SPACING READY_DEADLINE]
+use ../deploy-brain.nu [budget-seconds READY_DEADLINE]
 
-type ProbeTries = int
-type ProbeSpacing = duration
-type Deadline = duration
+type BudgetSeconds = int
 
-assert equal $READY_TRIES 90
-assert equal $PROBE_SPACING 500ms
 assert equal $READY_DEADLINE 90sec
 
-let budget: Deadline = (probe-budget 90 500ms)
-assert equal $budget 45sec "90 tries spaced 500 ms is 45 s of probing"
-assert ((probe-budget $READY_TRIES $PROBE_SPACING) < $READY_DEADLINE) "the job's worst case fits inside the recv deadline"
-assert equal (probe-budget 1 500ms) 500ms
-assert equal (probe-budget 0 500ms) 0sec
+let seconds: BudgetSeconds = (budget-seconds 90sec)
+assert equal $seconds 90 "the 90 s deadline converts to a 90 s budget"
+assert equal (budget-seconds 1sec) 1
+assert equal (budget-seconds 2500ms) 2 "a sub-second tail truncates, never rounds up"
 
-# The margin is what makes a cold JVM survivable: half the deadline stays free.
-assert greater ($READY_DEADLINE - (probe-budget $READY_TRIES $PROBE_SPACING)) 30sec "a cold JVM keeps a real margin"
-
-print "deploy-brain ok — 45 s probe budget inside the 90 s deadline"
+print "deploy-brain ok — the 90 s deadline converts to a whole-second budget"
 exit 0
