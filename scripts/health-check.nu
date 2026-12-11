@@ -40,6 +40,7 @@ export type ResultRow = record<layer: string, check: string, status: string, det
 export type ResultRows = table<layer: string, check: string, status: string, detail: string, hint: string>
 export type Count = int
 export type Clock = datetime
+export type DbName = string
 
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
@@ -49,6 +50,18 @@ const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
 def cli [args: CliArgs]: nothing -> ShellRun {
     let key: ApiKey = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { "" })
     with-env {OPENCODE_API_KEY: $key, GLM_API_KEY: $key} { run-external $BIN ...$args | complete }
+}
+
+# The database the brain ACTUALLY uses — config-overridable, and the legacy
+# `agent_brain` was abandoned for `agent_brain_go_qwen`: every check must read
+# the same DB the service does, never a hardcoded name (measured 10/12: the
+# freshness layer queried the abandoned DB and red-alarmed on a wrong table).
+export def brain-db []: nothing -> DbName {
+    let r: ShellRun = (cli ["config"])
+    if $r.exit_code != 0 {
+        error make {msg: $"agent-brain config failed: ($r.stderr | lines | last)"}
+    }
+    $r.stdout | from json | get pg_url | split row '/' | last
 }
 
 # The launchd layers absent from the loaded agents (compared by exact label).
@@ -187,8 +200,9 @@ export def checks []: nothing -> LayerChecks {
             layer: "index"
             check: "index run freshness (max index_runs.ran_at < 7 days)"
             f: {||
+                let db: DbName = (brain-db)
                 let q: ShellRun = ("SELECT to_char(max(ran_at), 'YYYY-MM-DD') FROM index_runs;"
-                    | docker exec -i agent-brain-pg psql -U brain -d agent_brain -t | complete)
+                    | docker exec -i agent-brain-pg psql -U brain -d $db -t | complete)
                 if $q.exit_code != 0 {
                     return {ok: false, detail: "psql did not answer", hint: "containers/pg layer"}
                 }
