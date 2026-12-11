@@ -15,3 +15,5 @@ kap:
     active: true
   HandRolledAtomicWrite:
     active: true
+  NoDowncast:
+    active: true
