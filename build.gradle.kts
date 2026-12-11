@@ -14,12 +14,12 @@ allprojects {
 }
 
 // ── kap version per environment ────────────────────────────────────────────
-// 6.0.0 is a local-only release (until the Central monthly limit resets on
+// 6.1.0 is a local-only release (until the Central monthly limit resets on
 // 2027-01-01): local dev resolves it from mavenLocal, and GitHub CI builds
 // the JVM artifacts from a pinned kap checkout before the build
 // (publishJvmToMavenLocal -PskipSigning). kap-detekt-rules keeps its own
 // pinned version.
-val kapVersion = providers.gradleProperty("kapVersion").orElse("6.0.0")
+val kapVersion = providers.gradleProperty("kapVersion").orElse("6.1.0")
 subprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
