@@ -128,6 +128,22 @@ class RagStore(private val db: Database) {
         Upsert.Changed(id, inserted = existing == null)
     }
 
+    /**
+     * One completed index run, recorded for the health layer. The question the
+     * health check answers is "when did the index last run?", never "when did
+     * content last change?" — a quiet corpus is not a stale index.
+     */
+    suspend fun recordIndexRun(report: IndexReport): Unit = db.withConnection { conn ->
+        conn.prepareStatement(
+            "INSERT INTO index_runs (documents, indexed, unchanged, failed, duration_ms) " +
+                "VALUES (?, ?, ?, ?, ?)",
+        ).use { statement ->
+            listOf<Any>(report.documents, report.indexed, report.unchanged, report.failed.size, report.durationMs)
+                .forEachIndexed { index, value -> statement.setObject(index + 1, value) }
+            statement.executeUpdate()
+        }
+    }
+
     /** Replaces a document's chunks, card and contextual retrieval fields in one transaction. */
     @Suppress("LongParameterList") // the three optional projections: card, context and questions
     suspend fun replaceChunks(

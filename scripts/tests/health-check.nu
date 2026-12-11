@@ -46,13 +46,13 @@ assert equal $dead "chat DOWN: connection refused"
 let now: Clock = ("2026-12-06T12:00:00" | into datetime)
 let fresh: CheckVerdict = (index-verdict "2026-12-04" $now)
 assert $fresh.ok "two days old is fresh"
-assert equal $fresh.detail "last update 2026-12-04"
+assert equal $fresh.detail "last index run 2026-12-04"
 let stale: CheckVerdict = (index-verdict "2026-11-20" $now)
 assert (not $stale.ok) "sixteen days old is stale"
 let absent: DateText = ""
 let none: CheckVerdict = (index-verdict $absent $now)
-assert (not $none.ok) "no documents is a failed layer"
-assert equal $none.detail "no documents"
+assert (not $none.ok) "no recorded run is a failed layer"
+assert equal $none.detail "no index run recorded"
 
-print "health-check ok — missing labels, unhealthy family, chat classifier, index freshness"
+print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness"
 exit 0

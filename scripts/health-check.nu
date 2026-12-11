@@ -77,13 +77,14 @@ export def chat-detail [probe: ChatProbe, took: Took, models: Count]: nothing ->
     $"($models) models, chat ($took)"
 }
 
-# The index-freshness verdict, with the clock injected by the caller.
+# The index-run verdict, with the clock injected by the caller: the signal is
+# the last SUCCESSFUL run, not document mtimes — a quiet corpus is not stale.
 export def index-verdict [date: DateText, now: Clock]: nothing -> CheckVerdict {
     if ($date | is-empty) {
-        return {ok: false, detail: "no documents", hint: "run agent-brain index (corpus.txt)"}
+        return {ok: false, detail: "no index run recorded", hint: "run agent-brain index (corpus.txt)"}
     }
     let age: Age = ($now - ($date | into datetime))
-    {ok: ($age < 7day), detail: $"last update ($date)", hint: "run agent-brain index (corpus.txt)"}
+    {ok: ($age < 7day), detail: $"last index run ($date)", hint: "run agent-brain index (corpus.txt)"}
 }
 
 # each check answers the uniform {ok, detail, hint} payload; the check
@@ -178,13 +179,15 @@ export def checks []: nothing -> LayerChecks {
                 {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last }), hint: "check pg and ollama"}
             }
         }
-        # 8. index freshness — the corpus must not rot silently (born from the
-        # human-num episode: a stale index reads like a bug everywhere else)
+        # 8. index run freshness — the corpus must not rot silently (born from the
+        # human-num episode: a stale index reads like a bug everywhere else).
+        # The signal is the last RUN (index_runs), not document mtimes: a quiet
+        # corpus is not a stale index (fixed 10/12 after a reindex added 0 docs).
         {
             layer: "index"
-            check: "fresh documents (max updated_at < 7 days)"
+            check: "index run freshness (max index_runs.ran_at < 7 days)"
             f: {||
-                let q: ShellRun = ("SELECT to_char(max(updated_at), 'YYYY-MM-DD') FROM documents;"
+                let q: ShellRun = ("SELECT to_char(max(ran_at), 'YYYY-MM-DD') FROM index_runs;"
                     | docker exec -i agent-brain-pg psql -U brain -d agent_brain -t | complete)
                 if $q.exit_code != 0 {
                     return {ok: false, detail: "psql did not answer", hint: "containers/pg layer"}

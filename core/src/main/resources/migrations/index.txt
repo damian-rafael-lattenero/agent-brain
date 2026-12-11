@@ -15,3 +15,4 @@
 0015_document_questions.sql
 0017_eval_reviews.sql
 0018_answer_evidence.sql
+0019_index_runs.sql

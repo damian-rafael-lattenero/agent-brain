@@ -301,7 +301,7 @@ class Indexer(
                 },
             )
         }
-        return IndexReport(
+        val report = IndexReport(
             documents = documents.size,
             indexed = tally.indexed,
             unchanged = tally.unchanged,
@@ -325,6 +325,8 @@ class Indexer(
             questionsReused = tally.questionsReused,
             questionsModel = questionsGenerator?.model,
         )
+        store.recordIndexRun(report)
+        return report
     }
 
     suspend fun indexGlobs(
