@@ -7,8 +7,11 @@
 #     memory search, index freshness). Nobody trusts the system's own word
 #     alone — layer 6 queries the RAG like a real user.
 #   - TRANSITION-ONLY alerts (alert-fatigue law): a Telegram message fires
-#     on down->up and up->down changes only, never per-pass. Every alert
-#     carries its runbook hint.
+#     on down->up and up->down changes only, never per-pass. A DOWN is
+#     announced only after TWO consecutive failed passes — one failed
+#     measurement is noise (a remote 429, a restart mid-pass), never a state;
+#     a single-pass flap produces no message at all. Every alert carries its
+#     runbook hint.
 #   - DEAD MAN'S SWITCH (heartbeat inversion): every ALL-GREEN pass pings
 #     the healthchecks.io check; the SILENCE alerts. This is the only layer
 #     that lives outside the Mac — it catches the death of the sentinel
@@ -26,6 +29,7 @@
 # aliases: strict
 
 use health-check.nu checks
+use /Users/lattenero/Scripts/lib/log.nu [log-step]
 
 # launchd agents run with a minimal PATH (/usr/bin:/bin:...) — docker, colima
 # and friends live in the homebrew/local bins. Fix it once, up front, so every
@@ -47,8 +51,8 @@ export type LayerName = string
 export type LayerNames = list<LayerName>
 export type LayerVerdict = record<layer: string, check: string, ok: bool, detail: string, hint: string>
 export type LayerVerdicts = list<LayerVerdict>
-export type DownState = record<down: LayerNames>
-export type Transition = record<bad: LayerVerdicts, nowDown: LayerNames, downs: LayerVerdicts, ups: LayerNames>
+export type DownState = record<down: LayerNames, seen: LayerNames>
+export type Transition = record<bad: LayerVerdicts, nowDown: LayerNames, downs: LayerVerdicts, ups: LayerNames, seen: LayerNames>
 export type DetailRule = record<when: closure, render: closure>
 export type DetailRules = list<DetailRule>
 
@@ -101,16 +105,24 @@ export def normalize-detail [d: RawDetail]: nothing -> DetailText {
     do $hit.render $d
 }
 
-# The alert-fatigue law as data: the rows that are down now, and the CHANGES
-# against the previous pass — a message fires on a transition, never per pass.
-export def transitions [prevDown: LayerNames, rows: LayerVerdicts]: nothing -> Transition {
+# The alert-fatigue law as data: the rows failing NOW, the layers already
+# announced DOWN, and the CHANGES against the previous pass. A layer is a
+# silent CANDIDATE on its first failed pass and becomes DOWN only after two
+# consecutive failures; recovery speaks immediately. A single-pass flap
+# therefore produces no message at all — one measurement is not a state.
+export def transitions [prevDown: LayerNames, prevSeen: LayerNames, rows: LayerVerdicts]: nothing -> Transition {
     let bad: LayerVerdicts = ($rows | where {|r| not $r.ok})
-    let nowDown: LayerNames = ($bad | get layer)
+    let failing: LayerNames = ($bad | get layer)
+    let confirmed: LayerNames = ($failing | where {|l| $l in $prevSeen})
+    let newlyDown: LayerNames = ($confirmed | where {|l| $l not-in $prevDown})
+    let ups: LayerNames = ($prevDown | where {|l| $l not-in $failing})
+    let nowDown: LayerNames = (($prevDown | where {|l| $l in $failing}) | append $newlyDown | uniq)
     {
         bad: $bad
         nowDown: $nowDown
-        downs: ($bad | where {|r| $r.layer not-in $prevDown})
-        ups: ($prevDown | where {|l| $l not-in $nowDown})
+        downs: ($bad | where {|r| $r.layer in $newlyDown})
+        ups: $ups
+        seen: ($failing | where {|l| $l not-in $nowDown})
     }
 }
 
@@ -123,7 +135,7 @@ def run-layers []: nothing -> LayerVerdicts {
 
 def load-state []: nothing -> DownState {
     let s: StateAnswer = (try { open --raw $STATE | from json } catch { null })
-    if $s == null { {down: []} } else { {down: ($s.down? | default [])} }
+    if $s == null { {down: [], seen: []} } else { {down: ($s.down? | default []), seen: ($s.seen? | default [])} }
 }
 
 # Transitions only — one message per state change, hint included.
@@ -136,8 +148,9 @@ def send-transitions [newDowns: LayerVerdicts, newUps: LayerNames]: nothing -> n
     } | ignore
 }
 
-def save-state [down: LayerNames]: nothing -> nothing {
-    {down: $down} | to json | save --force $STATE
+def save-state [down: LayerNames, seen: LayerNames]: nothing -> nothing {
+    log-step $"state saved: down=($down | to json) seen=($seen | to json)"
+    {down: $down, seen: $seen} | to json | save --force $STATE
 }
 
 # The dead man's switch: ping ONLY on a fully green pass. A failed ping must
@@ -157,15 +170,22 @@ def main [--dry-run(-d), --status(-s)]: nothing -> nothing {
     }
     let rows: LayerVerdicts = (run-layers)
     let prev: DownState = (load-state)
-    let moved: Transition = (transitions $prev.down $rows)
+    let moved: Transition = (transitions $prev.down $prev.seen $rows)
 
     let stamp: Stamp = (date now | format date "%Y-%m-%d %H:%M:%S")
     if not ($dry_run) {
         send-transitions $moved.downs $moved.ups
-        save-state $moved.nowDown
+        save-state $moved.nowDown $moved.seen
         heartbeat-if-green $moved.bad $stamp
     }
-    let verdict: VerdictText = (if ($moved.bad | is-empty) { "ALL GREEN" } else { $"($moved.bad | length) down: ($moved.nowDown | str join ', ')" })
+    # The verdict as the mode table (predicate -> render, precedence in row order).
+    let verdict_rules: DetailRules = [
+        {when: {|m: Transition| ($m.bad | is-empty)}, render: {|m: Transition| "ALL GREEN"}}
+        {when: {|m: Transition| ($m.nowDown | is-empty)}, render: {|m: Transition| $"watching: ($m.seen | str join ', ')"}}
+        {when: {|m: Transition| true}, render: {|m: Transition| $"($m.nowDown | length) down: ($m.nowDown | str join ', ')"}}
+    ]
+    let hit: DetailRule = ($verdict_rules | where {|s| do $s.when $moved } | first)
+    let verdict: VerdictText = (do $hit.render $moved)
     print $"($stamp) ($verdict)(if $dry_run { ' [dry-run]' } else { '' })"
     if ($moved.bad | is-empty) { exit 0 } else { exit 1 }
 }
