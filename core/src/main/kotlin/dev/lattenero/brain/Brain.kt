@@ -27,6 +27,7 @@ import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.EmbeddingProviders
 import dev.lattenero.brain.embeddings.ProviderResilience
+import dev.lattenero.brain.embeddings.ResilientEmbeddingProvider
 import dev.lattenero.brain.eval.CorpusDoctor
 import dev.lattenero.brain.eval.EvalLedger
 import dev.lattenero.brain.eval.ShadowEval
@@ -108,8 +109,26 @@ class Brain private constructor(
      * client keeps the fast legs (embeddings, Main's outbound HTTP).
      */
     val judgeChat: ChatProvider = ChatProviders.judge(config, chatHttpClient) ?: chat
+
+    /**
+     * The read path's embedding face: the same configured provider, every call
+     * wearing the resilience chain (jittered retry + breaker), so a transient
+     * remote 429 is absorbed before a query can report the capability as down.
+     * The ingest pipeline keeps its own chain on the RAW provider — no call
+     * wears the chain twice. Its own breaker: an ingest burst failing must not
+     * fail a query fast, and vice versa.
+     */
+    val readEmbeddings: EmbeddingProvider = ResilientEmbeddingProvider(
+        delegate = provider,
+        timeout = config.httpTimeoutS.seconds,
+        breaker = CircuitBreaker(
+            maxFailures = MaxFailures(config.embedBreakerFailures),
+            retryAfter = RetryAfter(config.embedBreakerResetS.seconds),
+            successThreshold = SuccessThreshold(ProviderResilience.DEFAULT_BREAKER_SUCCESS_THRESHOLD),
+        ),
+    )
     val rag: RagService = RagService(
-        provider,
+        readEmbeddings,
         ragStore,
         judgeChat,
         ragDocuments,
@@ -125,7 +144,7 @@ class Brain private constructor(
     val answer: AnswerService = AnswerService(rag, chat)
 
     /** The deterministic retrieval core: no expansion, decomposition or rerank model calls. */
-    val kernelRag: RagService = RagService(provider, ragStore, documentTexts = ragDocuments)
+    val kernelRag: RagService = RagService(readEmbeddings, ragStore, documentTexts = ragDocuments)
     val tracer: CountingTracer = CountingTracer()
     val embedPipeline: EmbedPipeline = EmbedPipeline(
         provider = provider,
@@ -234,7 +253,7 @@ class Brain private constructor(
      */
     val legacyTranslation: LegacyTranslation = LegacyTranslation(
         db, judgeChat,
-        embed = { text -> provider.embed(listOf(text)).single() },
+        embed = { text -> readEmbeddings.embed(listOf(text)).single() },
         embedModel = provider.model,
     )
 
@@ -285,7 +304,7 @@ class Brain private constructor(
         meter = meter,
     )
     val memory: MemoryService = MemoryService(
-        provider = provider,
+        provider = readEmbeddings,
         store = memoryStore,
         extractor = extractor,
         halfLifeDays = config.memoryHalfLifeDays,
