@@ -3,9 +3,12 @@
 <!-- com.zcode.memory-translate — ONE-SHOT English-corpus migration: every
      legacy Spanish memory translates to English in place (backup table
      first, one judge call per batch of 12, re-embedded with nomic,
-     translated_at marker). RunAtLoad: it starts at bootstrap and takes
-     ~30-45 min for the current backlog; KeepAlive FALSE (a migration that
-     dies must not respawn into a loop — bootstrap again to resume from the
+     translated_at marker). RunAtLoad FALSE: stack-up kickstarts it once
+     Postgres answers — at login the Docker VM is not up yet and the job
+     would fire into a dead DB and announce a false SKIPPED (measured
+     14/12: the job ran 07:27:04, pg started 07:27:32). It takes ~30-45 min
+     for the current backlog; KeepAlive FALSE (a migration that dies must
+     not respawn into a loop — kickstart again to resume from the
      untranslated marker). Announces ONE Telegram line with the verdict.
      Install:
        sed "s|__HOME__|$HOME|g" scripts/com.zcode.memory-translate.plist > ~/Library/LaunchAgents/com.zcode.memory-translate.plist
@@ -29,7 +32,7 @@
 		<string>__HOME__/Projects/agent-brain/scripts/memory-translate-run.nu</string>
 	</array>
 	<key>RunAtLoad</key>
-	<true/>
+	<false/>
 	<key>StandardErrorPath</key>
 	<string>__HOME__/Library/Logs/memory-translate.log</string>
 	<key>StandardOutPath</key>

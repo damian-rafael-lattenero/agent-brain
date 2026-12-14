@@ -25,6 +25,7 @@ export const ONE_SHOTS: Labels = [
     "com.zcode.bot-recorder"
     "com.zcode.bot-comparator"
     "com.zcode.bot-healer"
+    "com.zcode.memory-translate"
 ]
 
 def kick [label: LabelText]: nothing -> nothing {
