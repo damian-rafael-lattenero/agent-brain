@@ -21,6 +21,9 @@ export type MissingLabels = list<string>
 export type ContainerRow = record<name: string, status: string>
 export type ContainerRows = table<name: string, status: string>
 export type HttpHealth = record<status: string>
+export type WorkerRow = record<name: string, restarts: int, heartbeatAgeMs: int>
+export type WorkerRows = list<WorkerRow>
+type MaybeWorker = oneof<WorkerRow, nothing>
 export type TagModel = record<name: string>
 export type TagsAnswer = record<models: list<TagModel>>
 export type ChatBody = string
@@ -100,6 +103,22 @@ export def index-verdict [date: DateText, now: Clock]: nothing -> CheckVerdict {
     {ok: ($age < 7day), detail: $"last index run ($date)", hint: "run agent-brain index (corpus.txt)"}
 }
 
+# The learning loop's liveness: the memory worker must exist and beat inside
+# 120 s. /health answering while memory is frozen was the 15/12 blind spot.
+export def worker-verdict [workers: WorkerRows]: nothing -> CheckVerdict {
+    let memory: MaybeWorker = ($workers | where name == 'memory-worker' | get -o 0)
+    if $memory == null {
+        # Absence is a shape, not a signal: a brain from before liveness, or a
+        # deliberately disabled worker. A REPORTED worker that stopped beating
+        # is the failure this check exists for.
+        return {ok: true, detail: "no worker liveness reported (pre-liveness brain)", hint: ""}
+    }
+    if $memory.heartbeatAgeMs > 120_000 {
+        return {ok: false, detail: $"memory worker stale ($memory.heartbeatAgeMs) ms — learning stopped", hint: "launchctl kickstart -k gui/501/com.zcode.agent-brain"}
+    }
+    {ok: true, detail: $"memory worker beat ($memory.heartbeatAgeMs) ms", hint: ""}
+}
+
 # each check answers the uniform {ok, detail, hint} payload; the check
 # names/details/hints are the owner-facing report voice
 # exported so brain-sentinel.nu can reuse the whole engine
@@ -148,7 +167,9 @@ export def checks []: nothing -> LayerChecks {
             check: "serve /health ok (8765)"
             f: {||
                 let h: HttpHealth = (http get -m 5sec http://127.0.0.1:8765/health)
-                {ok: ($h.status == "ok"), detail: $"status ($h.status)", hint: "launchctl kickstart -k gui/501/com.zcode.agent-brain (log ~/Library/Logs/agent-brain.log)"}
+                let workers: WorkerRows = (try { $h | get workers } catch { [] })
+                let w: CheckVerdict = (worker-verdict $workers)
+                {ok: ($h.status == "ok" and $w.ok), detail: $"status ($h.status) · ($w.detail)", hint: (if $w.ok { "launchctl kickstart -k gui/501/com.zcode.agent-brain (log ~/Library/Logs/agent-brain.log)" } else { $w.hint })}
             }
         }
         # 5. ollama (embeddings + a CHAT probe — the 15/11 blind spot: the tags

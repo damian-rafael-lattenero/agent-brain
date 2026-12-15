@@ -4,7 +4,7 @@
 # and the index-freshness law with the clock injected.
 # kind: unit
 use std/assert
-use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict]
+use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict worker-verdict]
 
 type Count = int
 type Clock = datetime
@@ -15,6 +15,8 @@ type AgentRow = record<pid: string, exit: string, label: string>
 type AgentRows = table<pid: string, exit: string, label: string>
 type ContainerRow = record<name: string, status: string>
 type ContainerRows = table<name: string, status: string>
+type WorkerRow = record<name: string, restarts: int, heartbeatAgeMs: int>
+type WorkerRows = list<WorkerRow>
 type ChatProbe = record<answer: string, ok: bool>
 type CheckVerdict = record<ok: bool, detail: string, hint: string>
 type NeedLabels = list<string>
@@ -54,5 +56,17 @@ let none: CheckVerdict = (index-verdict $absent $now)
 assert (not $none.ok) "no recorded run is a failed layer"
 assert equal $none.detail "no index run recorded"
 
-print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness"
+let freshWorkers: WorkerRows = [{name: "bus-tailer", restarts: 0, heartbeatAgeMs: 900} {name: "memory-worker", restarts: 2, heartbeatAgeMs: 250}]
+let freshWorker: CheckVerdict = (worker-verdict $freshWorkers)
+assert $freshWorker.ok "a beating memory worker is healthy"
+assert equal $freshWorker.detail "memory worker beat 250 ms"
+let staleWorkers: WorkerRows = [{name: "memory-worker", restarts: 8, heartbeatAgeMs: 600000}]
+let staleWorker: CheckVerdict = (worker-verdict $staleWorkers)
+assert (not $staleWorker.ok) "a stale memory worker fails the brain layer"
+assert equal $staleWorker.detail "memory worker stale 600000 ms — learning stopped"
+let absentWorker: CheckVerdict = (worker-verdict [])
+assert $absentWorker.ok "a brain without the worker field is tolerated during rollout"
+assert equal $absentWorker.detail "no worker liveness reported (pre-liveness brain)"
+
+print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness, worker liveness"
 exit 0

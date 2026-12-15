@@ -72,6 +72,7 @@ class ConfigLawsTest {
         "memory_half_life_days" to { c -> c.memoryHalfLifeDays },
         "extraction_concurrency" to { c -> c.extractionConcurrency },
         "http_timeout_s" to { c -> c.httpTimeoutS },
+        Config.READ_TIMEOUT_S to { c -> c.readTimeoutS },
         "bus_poll_ms" to { c -> c.busPollMs },
         "index_doc_concurrency" to { c -> c.indexDocConcurrency },
         "rag_retrieval_depth" to { c -> c.ragRetrievalDepth },

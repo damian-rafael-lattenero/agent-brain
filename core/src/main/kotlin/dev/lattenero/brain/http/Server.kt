@@ -78,8 +78,21 @@ data class ReadyResponse(val status: String, val version: String, val checks: Ch
     }
 }
 
+/**
+ * One supervised loop's live face for /health: its name, its restart count and
+ * the age of its last heartbeat. A dead loop's age grows without bound — the
+ * sentinel's signal — while a healthy one beats every [kap.HeartbeatInterval].
+ */
 @Serializable
-data class HealthResponse(val status: String, val version: String, val config: JsonObject)
+data class WorkerHealth(val name: String, val restarts: Int, val heartbeatAgeMs: Long)
+
+@Serializable
+data class HealthResponse(
+    val status: String,
+    val version: String,
+    val config: JsonObject,
+    val workers: List<WorkerHealth> = emptyList(),
+)
 
 /**
  * /ready exercises every dependency for real: migrations applied, embed_dim
@@ -198,6 +211,13 @@ internal suspend fun runIllegalArgumentOrBadRequest(
 private suspend fun ApplicationCall.runIllegalArgumentOrBadRequest(hint: String, block: suspend () -> Unit): Unit =
     runIllegalArgumentOrBadRequest(hint, { respondBadRequest(hint, it) }, block)
 
+/** The live face of one supervised loop: read per request, never snapshotted at startup. */
+internal fun workerHealth(handle: ProcessHandle<*>): WorkerHealth = WorkerHealth(
+    name = handle.name.value,
+    restarts = handle.restarts.value.value,
+    heartbeatAgeMs = handle.heartbeatAge().inWholeMilliseconds,
+)
+
 fun Application.brainModule(
     config: Config,
     readiness: Readiness,
@@ -206,6 +226,7 @@ fun Application.brainModule(
     indexer: Indexer? = null,
     memory: MemoryService? = null,
     busProcess: ProcessHandle<*>? = null,
+    workers: List<ProcessHandle<*>> = emptyList(),
     evalLedger: EvalLedger? = null,
     metricsRegistry: PrometheusMeterRegistry? = null,
     ragQueryLogger: RagQueryLogger? = null,
@@ -214,7 +235,14 @@ fun Application.brainModule(
     install(ContentNegotiation) { json(responseJson) }
     routing {
         get("/health") {
-            call.respond(HealthResponse(ReadyResponse.STATUS_OK, VERSION, config.snapshot()))
+            call.respond(
+                HealthResponse(
+                    ReadyResponse.STATUS_OK,
+                    VERSION,
+                    config.snapshot(),
+                    workers.map(::workerHealth),
+                ),
+            )
         }
         get("/ready") {
             val report = readiness.check()
@@ -395,6 +423,7 @@ object BrainServer {
         indexer: Indexer?,
         memory: MemoryService?,
         busProcess: ProcessHandle<*>? = null,
+        workers: List<ProcessHandle<*>> = emptyList(),
         evalLedger: EvalLedger? = null,
         metricsRegistry: PrometheusMeterRegistry? = null,
         ragQueryLogger: RagQueryLogger? = null,
@@ -403,9 +432,8 @@ object BrainServer {
         acquire = {
             val server = embeddedServer(CIO, host = config.httpHost, port = config.httpPort) {
                 brainModule(
-                    config, readiness, bus, rag, indexer, memory, busProcess, evalLedger, metricsRegistry,
-                    ragQueryLogger,
-                    answer,
+                    config, readiness, bus, rag, indexer, memory, busProcess, workers, evalLedger,
+                    metricsRegistry, ragQueryLogger, answer,
                 )
             }
             server.start(wait = false)

@@ -99,6 +99,11 @@ private val log = LoggerFactory.getLogger("agent-brain")
 const val EXIT_OK = 0
 const val EXIT_FAIL = 1
 const val EXIT_USAGE = 2
+
+/** The supervised-loop start lines: one named value, never a literal at the call site. */
+const val MEMORY_WORKER_LINE = "memory worker every {} ms with {}/{}"
+const val CORRECTION_WORKER_LINE = "correction worker every {} ms with {}/{}"
+const val PROCESS_EXHAUSTED_LINE = "process {} exhausted its restarts: {}"
 const val VECTOR_PREVIEW = 5
 
 /** The `corrections list` default row count. */
@@ -255,23 +260,27 @@ private suspend fun serve(): Int {
                 } else {
                     log.info("bus tailer on {} every {} ms", config.busFile, config.busPollMs)
                 }
-                if (config.memoryWorker) {
-                    startProcess(brain.memoryWorker.process(config.memoryPollMs.milliseconds))
-                    log.info(
-                        "memory worker every {} ms with {}/{}",
-                        config.memoryPollMs, brain.chat.name, brain.chat.model,
-                    )
-                    // The corrections loop (plan U8) rides the same cadence
-                    // knob and the same chat provider as the memory worker.
-                    startProcess(brain.correctionWorker.process(config.memoryPollMs.milliseconds))
-                    log.info(
-                        "correction worker every {} ms with {}/{}",
-                        config.memoryPollMs, brain.chat.name, brain.chat.model,
-                    )
+                val memoryProcess = if (config.memoryWorker) {
+                    startProcess(brain.memoryWorker.process(config.memoryPollMs.milliseconds)).also {
+                        log.info(MEMORY_WORKER_LINE, config.memoryPollMs, brain.chat.name, brain.chat.model)
+                    }
+                } else {
+                    null
+                }
+                // The corrections loop (plan U8) rides the same cadence
+                // knob and the same chat provider as the memory worker.
+                val correctionProcess = if (config.memoryWorker) {
+                    startProcess(brain.correctionWorker.process(config.memoryPollMs.milliseconds)).also {
+                        log.info(CORRECTION_WORKER_LINE, config.memoryPollMs, brain.chat.name, brain.chat.model)
+                    }
+                } else {
+                    null
                 }
                 BrainServer.resource(
                     config, brain.readiness, brain.bus, brain.rag, brain.indexer, brain.memory,
-                    busProcess = busProcess, evalLedger = brain.evalLedger,
+                    busProcess = busProcess,
+                    workers = listOfNotNull(busProcess, memoryProcess, correctionProcess),
+                    evalLedger = brain.evalLedger,
                     metricsRegistry = brain.metricsRegistry, ragQueryLogger = brain.ragQueryLog,
                     answer = brain.answer,
                 ).use {
@@ -295,8 +304,9 @@ private suspend fun holdUntilCancelled() {
 /**
  * Starts [process] as a child of this scope and logs its terminal outcome. The
  * returned handle is the process's observability surface (restarts, heartbeat
- * age); its failure never takes the scope down (a supervised process is a
- * sibling, not a parent).
+ * age). A process stopped on purpose is a sibling, not a parent; a process that
+ * EXHAUSTED its restarts is a half-dead brain, so it escalates to a clean JVM
+ * exit and launchd's KeepAlive revives every loop instead of running degraded.
  */
 private fun CoroutineScope.startProcess(process: Process<*>): ProcessHandle<*> {
     val handle = process.startIn(this)
@@ -304,7 +314,8 @@ private fun CoroutineScope.startProcess(process: Process<*>): ProcessHandle<*> {
         try {
             handle.await()
         } catch (e: ProcessExhaustedException) {
-            log.error("process {} exhausted its restarts: {}", handle.name, e.cause?.message)
+            log.error(PROCESS_EXHAUSTED_LINE, handle.name, e.cause?.message)
+            exitProcess(EXIT_FAIL)
         } catch (e: ProcessStoppedException) {
             log.info("process {} stopped: {}", handle.name, e.message)
         }

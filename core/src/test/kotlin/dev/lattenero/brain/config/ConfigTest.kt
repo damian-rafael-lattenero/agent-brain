@@ -25,6 +25,7 @@ class ConfigTest {
         assertThat(config.httpPort).isEqualTo(8765)
         assertThat(config.embedProvider).isEqualTo("ollama")
         assertThat(config.embedDim).isEqualTo(768)
+        assertThat(config.readTimeoutS).isEqualTo(10)
         assertThat(config.glmApiKey).isEmpty()
     }
 

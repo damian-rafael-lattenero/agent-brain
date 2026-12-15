@@ -120,7 +120,11 @@ class Brain private constructor(
      */
     val readEmbeddings: EmbeddingProvider = ResilientEmbeddingProvider(
         delegate = provider,
-        timeout = config.httpTimeoutS.seconds,
+        // The READ path carries the caller's deadline, not the ingest pipeline's:
+        // 60 s x 3 attempts outlived every consumer (hook 2 s, bot turns), so a
+        // slow provider held requests and the Hikari pool instead of failing fast.
+        timeout = config.readTimeoutS.seconds,
+        attempts = 2,
         breaker = CircuitBreaker(
             maxFailures = MaxFailures(config.embedBreakerFailures),
             retryAfter = RetryAfter(config.embedBreakerResetS.seconds),

@@ -55,6 +55,16 @@ def read-score [stdout: Text]: nothing -> EvalScore {
     {passed: $passed, total: $total, gate: $gate, ok: $ok, misses: $misses}
 }
 
+# pure: the two measured axes as one honest Telegram line
+export def score-line [embed: EvalScore, rerank: EvalScore]: nothing -> Text {
+    $"embed ($embed.passed)/($embed.total) · rerank ($rerank.passed)/($rerank.total)"
+}
+
+# pure: the night is green only when both axes pass their gate
+export def night-ok [embed: EvalScore, rerank: EvalScore]: nothing -> OkFlag {
+    ($embed.ok and $rerank.ok)
+}
+
 export def read-embedding-key [key_file: KeyPath]: nothing -> ApiKey {
     if not ($key_file | path exists) { return "" }
     open --raw $key_file | str trim
@@ -121,12 +131,29 @@ def main []: nothing -> nothing {
     }
 
     let score: EvalScore = (read-score $eval.stdout)
-    print $"score: ($score.passed)/($score.total) gate ($score.gate) ok=($score.ok)"
-    if $score.ok {
-        announce $"🌙 RAG nightly: ($score.passed)/($score.total) ✅ gate ($score.gate)"
+    print $"score (embed axis): ($score.passed)/($score.total) gate ($score.gate) ok=($score.ok)"
+
+    # The PRODUCTION axis: the server runs the listwise chat rerank, so the bare
+    # embed score measures a pipeline production does not serve. Both numbers
+    # ride the same Telegram line; either gate miss speaks loud.
+    let rerank: ShellRun = (do { ^$BIN eval --suite real-questions --rerank } | complete)
+    print $"eval real-questions --rerank: exit ($rerank.exit_code)"
+    if $rerank.exit_code != 0 {
+        print (fold-stderr $rerank | str substring 0..300)
+    }
+    let rerankScore: EvalScore = if $rerank.exit_code == 0 {
+        (read-score $rerank.stdout)
     } else {
-        let misses: MissesText = ($score.misses | str join ", ")
-        announce-loud $"🌙 <b>RAG nightly FELL BELOW the gate</b> — ($score.passed)/($score.total) con gate ($score.gate). Misses: ($misses)"
+        ($score | update passed 0 | update total 0 | update ok false)
+    }
+    print $"score (rerank axis): ($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate) ok=($rerankScore.ok)"
+
+    let line: Text = (score-line $score $rerankScore)
+    if (night-ok $score $rerankScore) {
+        announce $"🌙 RAG nightly: ($line) ✅ gate ($score.gate)"
+    } else {
+        let misses: MissesText = (($score.misses ++ $rerankScore.misses) | str join ", ")
+        announce-loud $"🌙 <b>RAG nightly FELL BELOW the gate</b> — ($line), gate ($score.gate), rerank exit ($rerank.exit_code). Misses: ($misses)"
     }
 
     # production-recall is SHIPPED but NOT nightly yet (the brain-instrument
@@ -135,7 +162,7 @@ def main []: nothing -> nothing {
     # is real (the 727001 fact lives in Config.kt and ADR 0007) but under other
     # document names, so the first live run scored 0/41 with plausible top
     # hits. The ground truth needs a remap to the real docs before this leg
-    # earns a nightly alarm; until then `agent-brain eval --suite
+    # earns a nightly alarm; for now `agent-brain eval --suite
     # production-recall` stays a manual probe.
 
     # The application-specific leg: grade the production rag_query log with the
