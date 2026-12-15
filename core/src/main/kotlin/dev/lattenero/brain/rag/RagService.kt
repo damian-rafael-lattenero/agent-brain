@@ -2,9 +2,13 @@ package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.ProviderException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.sql.SQLException
@@ -125,6 +129,9 @@ data class RerankInstruments(
 )
 
 /** Retrieval only: the caller (harness, bot, eval) composes the answer from cited chunks. */
+// The constructor IS the dependency surface (provider, store, chat, deadline, policy,
+// instruments); a config object would only hide the wiring the composition root owns.
+@Suppress("LongParameterList")
 class RagService(
     private val provider: EmbeddingProvider,
     private val store: RagStore,
@@ -132,6 +139,8 @@ class RagService(
     private val documentTexts: DocumentTextReader? = null,
     private val policy: RetrievalPolicy = RetrievalPolicy(),
     instruments: RerankInstruments = RerankInstruments(),
+    /** The read path's chat deadline; READ_CHAT_DEADLINE is the product value, tests shorten it. */
+    private val readChatDeadline: Duration = READ_CHAT_DEADLINE,
 ) {
     private val log = LoggerFactory.getLogger("agent-brain.rag")
 
@@ -145,17 +154,20 @@ class RagService(
     )
 
     /**
-     * One degradation shape for every OPTIONAL chat stage (expansion,
-     * decomposition, rerank): the block runs, a [ChatException] logs through
-     * the logger and collapses to null — the stage's leg simply does not
-     * exist, retrieval never breaks because an enhancement could not ask
-     * (the rerank law, stated once instead of three times).
+     * One optional chat call under the read deadline: null when the call fails
+     * or exceeds [readChatDeadline]. Every read-path enhancement (restatement,
+     * decomposition, HyDE, rerank) rides this shape, so a slow chat relay
+     * degrades the stage instead of holding the query.
      */
-    private suspend fun <T> bestEffort(stage: String, block: suspend () -> T): T? = try {
-        block()
-    } catch (e: ChatException) {
-        log.warn("{}: the chat call failed ({}) — the stage degrades, the original query stands", stage, e.message)
-        null
+    private suspend fun chatAnswer(stage: String, call: suspend () -> ChatResult): ChatResult? {
+        val timed: ChatResult? = try {
+            withTimeoutOrNull(readChatDeadline) { call() }
+        } catch (e: ChatException) {
+            log.warn(CHAT_FAILED_LINE, stage, e.message)
+            return null
+        }
+        if (timed == null) log.warn(CHAT_TIMEOUT_LINE, stage, readChatDeadline)
+        return timed
     }
 
     /** The public shape: callers that only serve a query do not pay for a trace they never read. */
@@ -283,10 +295,10 @@ class RagService(
             val passage = if (author == null) {
                 null
             } else {
-                bestEffort("hyde") {
-                    val answer = author.completeJson(HyDe.systemPrompt(), HyDe.userPrompt(legs.primary), HyDe.SCHEMA)
-                    HyDe.parse(answer.text, answer.truncated)
+                val answer = chatAnswer(STAGE_HYDE) {
+                    author.completeJson(HyDe.systemPrompt(), HyDe.userPrompt(legs.primary), HyDe.SCHEMA)
                 }
+                answer?.let { HyDe.parse(it.text, it.truncated) }
             }
             passage?.let { text ->
                 val embedding = provider.embed(listOf(RagEmbeddingText.document(provider.model, text))).single()
@@ -303,16 +315,14 @@ class RagService(
     /** The English restatement, or null when there is nothing to add. Never throws. */
     private suspend fun restate(text: String): String? {
         val chat = this.chat ?: return null
-        return bestEffort("query expansion") {
-            QueryExpansion.parse(
-                chat.completeJson(
-                    QueryExpansion.systemPrompt(),
-                    QueryExpansion.userPrompt(text),
-                    QueryExpansion.SCHEMA,
-                ).text,
-                text,
+        val answer = chatAnswer(STAGE_EXPANSION) {
+            chat.completeJson(
+                QueryExpansion.systemPrompt(),
+                QueryExpansion.userPrompt(text),
+                QueryExpansion.SCHEMA,
             )
         }
+        return answer?.let { QueryExpansion.parse(it.text, text) }
     }
 
     /**
@@ -349,10 +359,10 @@ class RagService(
     /** The independent sub-queries, or an empty list when there is nothing to add. Never throws. */
     private suspend fun decompose(text: String): List<String> {
         val chat = this.chat ?: return emptyList()
-        val result = bestEffort("multi-hop") {
+        val answer = chatAnswer(STAGE_MULTIHOP) {
             chat.completeJson(MultiHop.systemPrompt(), MultiHop.userPrompt(text), MultiHop.SCHEMA)
         }
-        return result?.let { MultiHop.parse(it.text, text) }.orEmpty()
+        return answer?.let { MultiHop.parse(it.text, text) }.orEmpty()
     }
 
     /**
@@ -367,16 +377,20 @@ class RagService(
      * so this stage stays opt-in and the product path leaves it off.
      */
     private suspend fun rerank(query: String, fused: List<Hit>): Pair<List<Hit>, Boolean> {
-        val chat = this.chat ?: throw RagQueryException("rerank requested but no chat model is wired")
-        val verdict = bestEffort("rerank") {
-            val raw = chat.completeJson(
+        val chat = this.chat ?: throw RagQueryException(RERANK_NO_CHAT)
+        val answer = chatAnswer(STAGE_RERANK) {
+            chat.completeJson(
                 Rerank.systemPrompt(fused.size),
                 Rerank.userPrompt(query, fused),
                 Rerank.SCHEMA,
                 maxTokens = Rerank.MAX_TOKENS,
-            ).text
-            Rerank.parseVerdict(raw).also { parsed ->
-                if (parsed == null) log.warn("rerank: unparsable verdict ({} chars): {}", raw.length, raw.take(2000))
+            )
+        }
+        val verdict = answer?.let { result ->
+            Rerank.parseVerdict(result.text).also { parsed ->
+                if (parsed == null) {
+                    log.warn(RERANK_UNPARSABLE_LINE, result.text.length, result.text.take(2000))
+                }
             }
         }
         return Rerank.apply(verdict, fused) to (verdict != null)
@@ -400,6 +414,26 @@ class RagService(
          * spending a model call (AnswerService).
          */
         const val CONFIDENCE_FLOOR = 0.50
+
+        /**
+         * The read path's chat deadline. Every optional chat stage in a query
+         * (restatement, decomposition, HyDE, rerank) is best-effort by design,
+         * so a provider slower than this degrades that stage inside the read
+         * budget instead of holding the query for the chat client's 240 s
+         * ceiling (measured 15/12: the production POST hung past 30 s while
+         * the chat relay was slow).
+         */
+        val READ_CHAT_DEADLINE: Duration = 8.seconds
+
+        /** The read path's stage names, error and log lines: one named value each. */
+        private const val STAGE_EXPANSION = "query expansion"
+        private const val STAGE_MULTIHOP = "multi-hop"
+        private const val STAGE_HYDE = "hyde"
+        private const val STAGE_RERANK = "rerank"
+        private const val RERANK_NO_CHAT = "rerank requested but no chat model is wired"
+        private const val CHAT_FAILED_LINE = "{}: chat call failed ({}): the stage degrades"
+        private const val CHAT_TIMEOUT_LINE = "{}: chat call exceeded {}: the stage degrades"
+        private const val RERANK_UNPARSABLE_LINE = "rerank: unparsable verdict ({} chars): {}"
     }
 }
 
