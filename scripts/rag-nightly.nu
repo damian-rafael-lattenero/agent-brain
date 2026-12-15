@@ -14,6 +14,8 @@
 
 use /Users/lattenero/Scripts/lib/deploy.nu [announce announce-loud]
 use /Users/lattenero/Scripts/nushell-fp/mods/proc.nu fold-stderr
+use /Users/lattenero/Scripts/lib/log.nu [log-step]
+use health-check.nu [checks brain-db]
 
 export type BinPath = string
 export type DockerPath = string
@@ -28,9 +30,25 @@ export type Misses = list<string>
 export type MissesText = string
 export type ShellRun = record<exit_code: int, stdout: string, stderr: string>
 export type EvalScore = record<passed: Count, total: Count, gate: Gate, ok: OkFlag, misses: Misses>
+export type LegName = string
+export type LegDetail = string
+export type LegNames = list<LegName>
+export type NightLeg = record<name: LegName, ok: OkFlag, detail: LegDetail>
+export type NightLegs = list<NightLeg>
+export type NightVerdict = record<ok: OkFlag, passed: Count, total: Count, failing: LegNames>
+export type LedgerPath = path
+export type StateAnswer = record<postmaster_start: Text>
+export type Moment = datetime
+export type Texts = list<string>
+export type PgProbe = record<leg: NightLeg, start: Text>
+export type LayerResult = record<layer: Text, ok: OkFlag, detail: Text>
+export type LayerResults = list<LayerResult>
 
 # boundary: the eval report is untrusted CLI JSON; only its documented fields are read, with defaults.
 export type ScoreAnswer = any
+
+# boundary: HTTP answers (/ready, /rag/query, /memory/search, /memory/status, /bus/status, /health) are untrusted JSON; fields are read with defaults.
+export type EndpointAnswer = any
 
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 # launchd's PATH (the plist) carries no /opt/homebrew/bin; the store export
@@ -40,6 +58,11 @@ const DOCKER: DockerPath = "/opt/homebrew/bin/docker"
 # launchd does not inherit the login shell: every CLI leg needs the embedding
 # key from the same durable file used by serve-brain.nu and health-check.nu.
 const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+# The night's own records: the state remembers the postmaster start (a changed
+# value means postgres restarted/crashed), the ledger keeps one JSON row a night.
+const STATE: LedgerPath = "/Users/lattenero/.zcode/agent-brain/nightly-state.json"
+const LEDGER: LedgerPath = "/Users/lattenero/.zcode/agent-brain/nightly-ledger.jsonl"
 
 # The eval report's score as a tagged value: {passed, total, gate, ok, misses}
 def read-score [stdout: Text]: nothing -> EvalScore {
@@ -65,30 +88,180 @@ export def night-ok [embed: EvalScore, rerank: EvalScore]: nothing -> OkFlag {
     ($embed.ok and $rerank.ok)
 }
 
+# pure: one measured leg as a value
+export def leg [name: LegName, ok: OkFlag, detail: LegDetail]: nothing -> NightLeg {
+    {name: $name, ok: $ok, detail: $detail}
+}
+
+# pure: the night's legs folded into one verdict — any red leg reddens the night
+export def night-verdict [legs: NightLegs]: nothing -> NightVerdict {
+    let passed: Count = ($legs | where {|l| $l.ok} | length)
+    let total: Count = ($legs | length)
+    let failing: LegNames = ($legs | where {|l| not $l.ok} | each {|l| $l.name})
+    {ok: ($total > 0 and $passed == $total), passed: $passed, total: $total, failing: $failing}
+}
+
+# pure: the verdict as the one line the owner reads
+export def night-line [verdict: NightVerdict]: nothing -> Text {
+    if $verdict.ok {
+        $"🌙 brain nightly: ($verdict.passed)/($verdict.total) layers ✅"
+    } else {
+        $"🌙 brain nightly: ($verdict.passed)/($verdict.total) layers — red: ($verdict.failing | str join ', ')"
+    }
+}
+
 export def read-embedding-key [key_file: KeyPath]: nothing -> ApiKey {
     if not ($key_file | path exists) { return "" }
     open --raw $key_file | str trim
 }
 
-# The English gate (ADR-009): export the store and fail the night when
-# Spanish prose reaches the index. Red does not abort the rest — the alarm is
-# the record. Its own helper keeps main free of a nested branch.
-def english-gate []: nothing -> nothing {
+# The English gate (ADR-009): export the store and flag Spanish prose in the
+# index. Returns its leg so the night's verdict owns the alarm.
+def english-gate []: nothing -> NightLeg {
+    let db: Text = (brain-db)
+    log-step "english gate: exporting documents"
     let docExport: ShellRun = (
         "SELECT row_to_json(t) FROM (SELECT id, source, uri, length(content) AS bytes, left(content, 40000) AS sample FROM documents ORDER BY id) t"
-        | ^$DOCKER exec -i agent-brain-pg psql -U brain -d agent_brain -At -f - | complete
+        | ^$DOCKER exec -i agent-brain-pg psql -U brain -d $db -At -f - | complete
     )
     if $docExport.exit_code != 0 {
-        print "the docs export failed — the English gate cannot run tonight"
         print (fold-stderr $docExport | str substring 0..300)
-        return
+        return (leg "english" false $"docs export failed: ($docExport.stderr | lines | last)")
     }
+    let docs: Count = ($docExport.stdout | lines | length)
+    log-step $"english gate: exported ($docs) docs"
     $docExport.stdout | save --force /tmp/rag-nightly-docs.jsonl
+    log-step "english gate: running rag-english-check"
     let english: ShellRun = (^$nu.current-exe /Users/lattenero/Scripts/scripts/rag-english-check.nu /tmp/rag-nightly-docs.jsonl --check --out /tmp/rag-nightly-non-english.tsv | complete)
     print $"english check: exit ($english.exit_code)"
     if $english.exit_code != 0 {
-        announce-loud $"🌙 <b>RAG English gate FAILED</b> — Spanish prose reached the index; the failing rows are in /tmp/rag-nightly-non-english.tsv"
+        return (leg "english" false "Spanish prose reached the index — /tmp/rag-nightly-non-english.tsv")
     }
+    (leg "english" true "no non-English rows")
+}
+
+# pure: a failed eval's score value (zero cases, gate red)
+def failed-score [gate: Gate]: nothing -> EvalScore {
+    {passed: 0, total: 0, gate: $gate, ok: false, misses: []}
+}
+
+# pure: a leg's check mark in the night's log
+export def ok-mark [ok: OkFlag]: nothing -> Text {
+    if $ok { "✓" } else { "✗" }
+}
+
+# effect: HTTP — the substrate answer (pg + embed probe) under an 8 s budget
+def leg-ready []: nothing -> NightLeg {
+    log-step "substrate: GET /ready under 8 s"
+    let t0: Count = (date now | into int)
+    let r: EndpointAnswer = (try { http get -m 8sec http://127.0.0.1:8765/ready } catch { null })
+    let ms: Count = (((date now | into int) - $t0) // 1_000_000)
+    if $r == null { return (leg "substrate" false $"GET /ready over 8 s \(($ms) ms\) — embedder or pg slow") }
+    let status: Text = ($r | get -o status | default "" | into string)
+    let db_ok: OkFlag = (try { $r.checks.db.ok } catch { false })
+    let embed_ok: OkFlag = (try { $r.checks.embed.ok } catch { false })
+    let ok: OkFlag = ($status == "ok") and $db_ok and $embed_ok
+    (leg "substrate" $ok $"ready ($status) db ($db_ok) embed ($embed_ok) in ($ms) ms")
+}
+
+# effect: docker+psql — the database's own uptime and connection headroom, plus
+# the postmaster start against last night's (a changed value is a restart/crash).
+def leg-postgres [previous: Text]: nothing -> PgProbe {
+    let db: Text = (brain-db)
+    log-step "postgres: probing uptime and connections"
+    let q: ShellRun = (
+        "SELECT pg_postmaster_start_time()::text || '|' || (SELECT count(*) FROM pg_stat_activity) || '|' || (SELECT setting FROM pg_settings WHERE name = 'max_connections')"
+        | ^$DOCKER exec -i agent-brain-pg psql -U brain -d $db -At -f - | complete
+    )
+    if $q.exit_code != 0 {
+        return {leg: (leg "postgres" false $"psql failed: ($q.stderr | lines | last)"), start: $previous}
+    }
+    let start: Text = ($q.stdout | str trim | split row '|' | get 0)
+    let active: Count = ($q.stdout | str trim | split row '|' | get 1 | into int)
+    let max: Count = ($q.stdout | str trim | split row '|' | get 2 | into int)
+    let restarted: OkFlag = ($previous | is-not-empty) and ($previous != $start)
+    let headroom: OkFlag = ($active * 5 < $max * 4)
+    let ok: OkFlag = (not $restarted) and $headroom
+    let note: Text = (if $restarted { $"restarted since last night, was ($previous) — " } else { "" })
+    {leg: (leg "postgres" $ok $"($note)up since ($start), connections ($active)/($max)"), start: $start}
+}
+
+# effect: HTTP — the production retrieval edge with a real query under 15 s
+def leg-rag []: nothing -> NightLeg {
+    log-step "rag-e2e: POST /rag/query under 15 s"
+    let body: Text = ({"query": "nushell job recv timeout", "k": 3} | to json -r)
+    let t0: Count = (date now | into int)
+    let hits: Count = (try {
+        let r: EndpointAnswer = (http post -m 15sec --content-type application/json http://127.0.0.1:8765/rag/query $body)
+        ($r | get -o hits | default [] | length)
+    } catch { -1 })
+    let ms: Count = (((date now | into int) - $t0) // 1_000_000)
+    let detail: Text = (if $hits < 0 { "/rag/query failed or exceeded 15 s" } else { $"($hits) hits in ($ms) ms" })
+    (leg "rag-e2e" ($hits > 0) $detail)
+}
+
+# effect: HTTP — the production memory read edge with a real query under 15 s
+def leg-memory []: nothing -> NightLeg {
+    log-step "memory-e2e: POST /memory/search under 15 s"
+    let body: Text = ({"query": "kap functional design", "k": 2} | to json -r)
+    let t0: Count = (date now | into int)
+    let hits: Count = (try {
+        let r: EndpointAnswer = (http post -m 15sec --content-type application/json http://127.0.0.1:8765/memory/search $body)
+        ($r | get -o memories | default [] | length)
+    } catch { -1 })
+    let ms: Count = (((date now | into int) - $t0) // 1_000_000)
+    let detail: Text = (if $hits < 0 { "/memory/search failed or exceeded 15 s" } else { $"($hits) memories in ($ms) ms" })
+    (leg "memory-e2e" ($hits > 0) $detail)
+}
+
+# effect: HTTP+docker — the learning pipeline's health: the worker's beat, the
+# turn backlog, the embed breaker, and turns older than 2 h still unburned.
+def leg-learning []: nothing -> NightLeg {
+    log-step "learning: probing /health, /memory/status and the stale backlog"
+    let h: EndpointAnswer = (try { http get -m 5sec http://127.0.0.1:8765/health } catch { null })
+    if $h == null { return (leg "learning" false "/health unreachable") }
+    let beat: Count = (try { ($h | get -o workers | default [] | where name == "memory-worker" | get 0 | get heartbeatAgeMs | into int) } catch { -1 })
+    let s: EndpointAnswer = (try { http get -m 5sec http://127.0.0.1:8765/memory/status } catch { null })
+    let pending: Count = (if $s == null { -1 } else { ($s | get -o pendingTurns | default (-1) | into int) })
+    let breaker: Text = (if $s == null { "unreachable" } else { ($s | get -o breaker | default "unknown" | into string) })
+    let db: Text = (brain-db)
+    log-step "learning: counting stale pending turns"
+    let stale: ShellRun = (
+        "SELECT count(*) FROM bus_events WHERE kind = 'turn.completed' AND memory_at IS NULL AND ts < now() - interval '2 hours'"
+        | ^$DOCKER exec -i agent-brain-pg psql -U brain -d $db -At -f - | complete
+    )
+    let stale_count: Count = (if $stale.exit_code == 0 { (try { ($stale.stdout | str trim | into int) } catch { -1 }) } else { -1 })
+    let ok: OkFlag = ($beat >= 0) and ($beat <= 120000) and ($pending >= 0) and ($pending <= 50) and ($breaker != "Open") and ($stale_count == 0)
+    (leg "learning" $ok $"worker beat ($beat) ms, backlog ($pending), breaker ($breaker), stale over 2h ($stale_count)")
+}
+
+# effect: HTTP — the bus tailer's lag and heartbeat
+def leg-bus []: nothing -> NightLeg {
+    log-step "bus: GET /bus/status"
+    let b: EndpointAnswer = (try { http get -m 5sec http://127.0.0.1:8765/bus/status } catch { null })
+    if $b == null { return (leg "bus" false "/bus/status unreachable") }
+    let lag: Count = ($b | get -o lagBytes | default (-1) | into int)
+    let beat: Count = ($b | get -o heartbeatAgeMs | default (-1) | into int)
+    let restarts: Count = ($b | get -o restarts | default 0 | into int)
+    let ok: OkFlag = ($lag == 0) and ($beat >= 0) and ($beat < 60000)
+    (leg "bus" $ok $"lag ($lag) bytes, beat ($beat) ms, restarts ($restarts)")
+}
+
+# effect: in-process — the same layers the sentinel runs every 2 minutes
+def leg-health []: nothing -> NightLeg {
+    log-step "health: running the sentinel layers"
+    let results: LayerResults = (checks | each {|c|
+        let r: EndpointAnswer = (try { do $c.f } catch {|err| {ok: false, detail: $"exception: ($err.msg)"}})
+        {
+            layer: ($c.layer | into string)
+            ok: (try { $r.ok } catch { false })
+            detail: (try { $r.detail | into string } catch { "?" })
+        }
+    })
+    let total: Count = ($results | length)
+    let bad: Texts = ($results | where {|r| not $r.ok} | each {|r| $"($r.layer): ($r.detail)"})
+    if ($bad | is-empty) { return (leg "health" true $"($total) layers ok") }
+    (leg "health" false ($bad | str join " | "))
 }
 
 def main []: nothing -> nothing {
@@ -106,55 +279,54 @@ def main []: nothing -> nothing {
     # nushell-kb/notes stayed invisible until someone ran `index` by hand
     # (measured 24/11: the day's traps note was missing after a commit + a
     # nightly). Both legs are incremental; each reports its own exit.
+    log-step "index: running the curated index"
     let curated: ShellRun = (do { ^$BIN index } | complete)
     print $"index corpus.txt: exit ($curated.exit_code)"
     if $curated.exit_code != 0 {
-        print "index (corpus.txt) failed — the repo walker and the eval still run"
         print (fold-stderr $curated | str substring 0..400)
     }
+    let curatedLeg: NightLeg = (leg "index-curated" ($curated.exit_code == 0) (if $curated.exit_code == 0 { "indexed" } else { "index (corpus.txt) failed" }))
 
+    log-step "index: running index-repos"
     let index: ShellRun = (do { ^$BIN index-repos } | complete)
     print $"index-repos: exit ($index.exit_code)"
     if $index.exit_code != 0 {
-        print "index-repos failed — the eval leg still runs on the previous index"
         print (fold-stderr $index | str substring 0..400)
     }
+    let reposLeg: NightLeg = (leg "index-repos" ($index.exit_code == 0) (if $index.exit_code == 0 { "indexed" } else { "index-repos failed" }))
 
-    english-gate
+    let englishLeg: NightLeg = (english-gate)
 
+    log-step "eval: running real-questions (embed axis)"
     let eval: ShellRun = (do { ^$BIN eval --suite real-questions } | complete)
     print $"eval real-questions: exit ($eval.exit_code)"
-    if $eval.exit_code != 0 {
-        print (fold-stderr $eval | str substring 0..400)
-        announce-loud $"🌙 <b>RAG nightly FAILED</b> — the eval did not run: (fold-stderr $eval | str substring 0..200)"
-        return
-    }
-
-    let score: EvalScore = (read-score $eval.stdout)
-    print $"score (embed axis): ($score.passed)/($score.total) gate ($score.gate) ok=($score.ok)"
+    if $eval.exit_code != 0 { print (fold-stderr $eval | str substring 0..400) }
+    let score: EvalScore = (if $eval.exit_code == 0 { read-score $eval.stdout } else { failed-score 0.8 })
+    print $"score embed-axis: ($score.passed)/($score.total) gate ($score.gate) ok=($score.ok)"
 
     # The PRODUCTION axis: the server runs the listwise chat rerank, so the bare
-    # embed score measures a pipeline production does not serve. Both numbers
-    # ride the same Telegram line; either gate miss speaks loud.
+    # embed score measures a pipeline production does not serve.
+    log-step "eval: running real-questions --rerank (production axis)"
     let rerank: ShellRun = (do { ^$BIN eval --suite real-questions --rerank } | complete)
     print $"eval real-questions --rerank: exit ($rerank.exit_code)"
-    if $rerank.exit_code != 0 {
-        print (fold-stderr $rerank | str substring 0..300)
-    }
-    let rerankScore: EvalScore = if $rerank.exit_code == 0 {
-        (read-score $rerank.stdout)
-    } else {
-        ($score | update passed 0 | update total 0 | update ok false)
-    }
-    print $"score (rerank axis): ($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate) ok=($rerankScore.ok)"
+    if $rerank.exit_code != 0 { print (fold-stderr $rerank | str substring 0..300) }
+    let rerankScore: EvalScore = (if $rerank.exit_code == 0 { read-score $rerank.stdout } else { failed-score $score.gate })
+    print $"score rerank-axis: ($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate) ok=($rerankScore.ok)"
 
-    let line: Text = (score-line $score $rerankScore)
-    if (night-ok $score $rerankScore) {
-        announce $"🌙 RAG nightly: ($line) ✅ gate ($score.gate)"
-    } else {
-        let misses: MissesText = (($score.misses ++ $rerankScore.misses) | str join ", ")
-        announce-loud $"🌙 <b>RAG nightly FELL BELOW the gate</b> — ($line), gate ($score.gate), rerank exit ($rerank.exit_code). Misses: ($misses)"
-    }
+    log-step "eval: running usage-eval"
+    let usage: ShellRun = (do { ^$BIN usage-eval } | complete)
+    print $"usage-eval: exit ($usage.exit_code)"
+    if $usage.exit_code != 0 { print (fold-stderr $usage | str substring 0..300) }
+
+    log-step "eval: running shadow-eval"
+    let shadow: ShellRun = (do { ^$BIN shadow-eval } | complete)
+    print $"shadow-eval: exit ($shadow.exit_code)"
+    if $shadow.exit_code != 0 { print ($shadow.stderr | str substring 0..300) }
+
+    log-step "eval: running eval-numbers"
+    let numbers: ShellRun = (do { ^$nu.current-exe /Users/lattenero/Scripts/scripts/eval-numbers.nu } | complete)
+    print $"eval-numbers: exit ($numbers.exit_code)"
+    if $numbers.exit_code != 0 { print (fold-stderr $numbers | str substring 0..300) }
 
     # production-recall is SHIPPED but NOT nightly yet (the brain-instrument
     # unit's find, measured live 30/11): its 41 expected uris are the FIXTURE
@@ -165,36 +337,63 @@ def main []: nothing -> nothing {
     # earns a nightly alarm; for now `agent-brain eval --suite
     # production-recall` stays a manual probe.
 
-    # The application-specific leg: grade the production rag_query log with the
-    # judge. Nothing to grade exits 0 quietly; a gate miss speaks LOUD — same
-    # law as the suite above.
-    let usage: ShellRun = (do { ^$BIN usage-eval } | complete)
-    print $"usage-eval: exit ($usage.exit_code)"
-    if $usage.exit_code != 0 {
-        print (fold-stderr $usage | str substring 0..300)
-        announce-loud $"🌙 <b>Usage eval FELL BELOW the gate</b> — (fold-stderr $usage | str substring 0..200)"
-    }
+    let previous: EndpointAnswer = (try { open --raw $STATE | from json } catch { null })
+    let previousStart: Text = (if $previous == null { "" } else { ($previous | get -o postmaster_start | default "" | into string) })
+    let pg: PgProbe = (leg-postgres $previousStart)
+    let readyLeg: NightLeg = (leg-ready)
+    let ragLeg: NightLeg = (leg-rag)
+    let memoryLeg: NightLeg = (leg-memory)
+    let learningLeg: NightLeg = (leg-learning)
+    let busLeg: NightLeg = (leg-bus)
+    let healthLeg: NightLeg = (leg-health)
 
-    # The shadow leg (plan v2 T1): judge the newest completed bot turns on the
-    # rubric — the daily quality number for the REPLIES. Nothing new exits 0
-    # quietly; a gate miss speaks LOUD with the average.
-    let shadow: ShellRun = (do { ^$BIN shadow-eval } | complete)
-    print $"shadow-eval: exit ($shadow.exit_code)"
-    if $shadow.exit_code != 0 {
-        print ($shadow.stderr | str substring 0..300)
-        let parsed: ScoreAnswer = ($shadow.stdout | from json)
-        let passed: Count = ($parsed.passed? | default 0)
-        let total: Count = ($parsed.total? | default 0)
-        announce-loud $"🌙 <b>Shadow eval FELL BELOW the gate</b> — ($passed)/($total) turns at rubric 4+."
-    }
+    let embedDetail: Text = $"($score.passed)/($score.total) gate ($score.gate)"
+    let rerankDetail: Text = $"($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate)"
+    let usageDetail: Text = (if $usage.exit_code == 0 { "ok" } else { (try { $usage.stderr | lines | last } catch { "failed" }) })
+    let shadowDetail: Text = (if $shadow.exit_code == 0 { "ok" } else { (try { $shadow.stderr | lines | last } catch { "below gate or failed" }) })
+    let numbersDetail: Text = (if $numbers.exit_code == 0 { "ok" } else { "failed" })
+    let evalLegs: NightLegs = [
+        (leg "eval-embed" $score.ok $embedDetail)
+        (leg "eval-rerank" $rerankScore.ok $rerankDetail)
+        (leg "usage-eval" ($usage.exit_code == 0) $usageDetail)
+        (leg "shadow-eval" ($shadow.exit_code == 0) $shadowDetail)
+        (leg "eval-numbers" ($numbers.exit_code == 0) $numbersDetail)
+    ]
+    let canaryLegs: NightLegs = [$curatedLeg $reposLeg $englishLeg $pg.leg $readyLeg $ragLeg $memoryLeg $learningLeg $busLeg $healthLeg]
+    let allLegs: NightLegs = ($canaryLegs ++ $evalLegs)
+    let verdict: NightVerdict = (night-verdict $allLegs)
 
-    # U22: the fleet's numbers (first-pass, rumbo) measured and recorded daily
-    # — the ledger keeps the rows, /learn shows them. A failure does not fail
-    # the night; the alarm speaks.
-    let numbers: ShellRun = (do { ^$nu.current-exe /Users/lattenero/Scripts/scripts/eval-numbers.nu } | complete)
-    print $"eval-numbers: exit ($numbers.exit_code)"
-    if $numbers.exit_code != 0 {
-        print (fold-stderr $numbers | str substring 0..300)
-        announce-loud "🌙 <b>eval-numbers FAILED</b> — the fleet numbers did not land in the ledger"
+    $allLegs | each {|l|
+        let mark: Text = (ok-mark $l.ok)
+        print $"($mark) ($l.name): ($l.detail)"
+    }
+    print $"verdict: ($verdict.passed)/($verdict.total) ok=($verdict.ok)"
+
+    let state: StateAnswer = {postmaster_start: $pg.start}
+    log-step $"nightly state: postmaster ($pg.start)"
+    $state | to json | save --force $STATE
+
+    let row: Text = ({
+        at: (date now | format date '%FT%T%:z')
+        ok: $verdict.ok
+        passed: $verdict.passed
+        total: $verdict.total
+        failing: $verdict.failing
+        embed: {passed: $score.passed, total: $score.total, ok: $score.ok}
+        rerank: {passed: $rerankScore.passed, total: $rerankScore.total, ok: $rerankScore.ok}
+        legs: $allLegs
+    } | to json -r)
+    log-step $"nightly ledger: appending to ($LEDGER)"
+    (($row) + (char newline)) | save --append $LEDGER
+
+    let scores: Text = (score-line $score $rerankScore)
+    let headline: Text = (night-line $verdict)
+    let msg: Text = $"($headline) · ($scores)"
+    log-step "announce: sending the night's verdict"
+    if $verdict.ok {
+        announce $msg
+    } else {
+        let red: Text = ($allLegs | where {|l| not $l.ok} | each {|l| $"($l.name): ($l.detail)"} | str join " | ")
+        announce-loud $"<b>($headline)</b> · ($scores) — ($red)"
     }
 }

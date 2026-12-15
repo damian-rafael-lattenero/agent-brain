@@ -4,7 +4,7 @@
 # and the index-freshness law with the clock injected.
 # kind: unit
 use std/assert
-use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict worker-verdict]
+use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict worker-verdict memory-pipeline-verdict]
 
 type Count = int
 type Clock = datetime
@@ -68,5 +68,15 @@ let absentWorker: CheckVerdict = (worker-verdict [])
 assert $absentWorker.ok "a brain without the worker field is tolerated during rollout"
 assert equal $absentWorker.detail "no worker liveness reported (pre-liveness brain)"
 
-print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness, worker liveness"
+let calm: CheckVerdict = (memory-pipeline-verdict 9 "Closed")
+assert $calm.ok "a small backlog and a closed breaker is healthy"
+assert equal $calm.detail "backlog 9 turns, breaker Closed"
+let stuck: CheckVerdict = (memory-pipeline-verdict 51 "Closed")
+assert (not $stuck.ok) "a backlog past the limit fails"
+assert equal $stuck.detail "backlog 51 turns — worker stuck or provider slow"
+let openBreaker: CheckVerdict = (memory-pipeline-verdict 0 "Open")
+assert (not $openBreaker.ok) "an open embed breaker fails"
+assert equal $openBreaker.detail "embed breaker OPEN — backlog 0 turns"
+
+print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness, worker liveness, memory pipeline"
 exit 0

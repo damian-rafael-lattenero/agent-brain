@@ -42,6 +42,9 @@ export type DetailRules = list<DetailRule>
 export type ResultRow = record<layer: string, check: string, status: string, detail: string, hint: string>
 export type ResultRows = table<layer: string, check: string, status: string, detail: string, hint: string>
 export type Count = int
+type PendingTurns = int
+type BreakerState = string
+type MemoryPipelineStatus = record<pendingTurns: PendingTurns, breaker: BreakerState>
 export type Clock = datetime
 export type DbName = string
 
@@ -117,6 +120,23 @@ export def worker-verdict [workers: WorkerRows]: nothing -> CheckVerdict {
         return {ok: false, detail: $"memory worker stale ($memory.heartbeatAgeMs) ms — learning stopped", hint: "launchctl kickstart -k gui/501/com.zcode.agent-brain"}
     }
     {ok: true, detail: $"memory worker beat ($memory.heartbeatAgeMs) ms", hint: ""}
+}
+
+# The learning loop's own health: a CLOSED embed breaker and a backlog under
+# the limit. Measured 15/12: the worker died while every layer stayed green;
+# a wedged HalfOpen breaker also rejects every read embed until a restart.
+export def memory-pipeline-verdict [
+    pending: PendingTurns,
+    breaker: BreakerState,
+    limit: PendingTurns = 50,
+]: nothing -> CheckVerdict {
+    if $breaker == "Open" {
+        return {ok: false, detail: $"embed breaker OPEN — backlog ($pending) turns", hint: "provider failing: check /health workers and the embed latency"}
+    }
+    if $pending > $limit {
+        return {ok: false, detail: $"backlog ($pending) turns — worker stuck or provider slow", hint: "check /health workers and the provider latency"}
+    }
+    {ok: true, detail: $"backlog ($pending) turns, breaker ($breaker)", hint: ""}
 }
 
 # each check answers the uniform {ok, detail, hint} payload; the check
@@ -211,6 +231,18 @@ export def checks []: nothing -> LayerChecks {
             f: {||
                 let m: ShellRun = (cli ["memory", "search", "kap functional design", "--k", "1"])
                 {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last }), hint: "check pg and ollama"}
+            }
+        }
+        # 7b. the learning loop itself: worker backlog and the embed breaker
+        {
+            layer: "memory"
+            check: "worker backlog + embed breaker"
+            f: {||
+                let s = (try { http get -m 5sec http://127.0.0.1:8765/memory/status } catch { null })
+                if $s == null {
+                    return {ok: false, detail: "/memory/status unreachable", hint: "brain serve"}
+                }
+                memory-pipeline-verdict ($s.pendingTurns | into int) ($s.breaker | into string)
             }
         }
         # 8. index run freshness — the corpus must not rot silently (born from the

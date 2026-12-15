@@ -3,10 +3,13 @@
 # kind: unit
 # kind: e2e
 use std/assert
-use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line night-ok]
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line night-ok leg night-verdict night-line ok-mark]
 
 type Score = record<passed: int, total: int, gate: float, ok: bool, misses: list<string>>
 type Line = string
+type LegRow = record<name: string, ok: bool, detail: string>
+type LegRows = list<LegRow>
+type VerdictRow = record<ok: bool, passed: int, total: int, failing: list<string>>
 
 let embed: Score = {passed: 7, total: 8, gate: 0.8, ok: true, misses: []}
 let rerank: Score = {passed: 8, total: 8, gate: 0.8, ok: true, misses: []}
@@ -15,7 +18,24 @@ assert (not (night-ok $embed ($rerank | update passed 5 | update ok false))) "a 
 let line: Line = (score-line $embed $rerank)
 assert equal $line "embed 7/8 · rerank 8/8" "the Telegram line names both axes"
 
+let green: LegRows = [(leg "substrate" true "ready") (leg "learning" true "backlog 0")]
+let greenVerdict: VerdictRow = (night-verdict $green)
+assert $greenVerdict.ok "every leg green is a green night"
+assert equal $greenVerdict.passed 2
+assert equal $greenVerdict.total 2
+assert equal $greenVerdict.failing []
+assert equal (night-line $greenVerdict) "🌙 brain nightly: 2/2 layers ✅"
+let mixed: LegRows = [(leg "substrate" true "ready") (leg "learning" false "worker beat -1 ms")]
+let redVerdict: VerdictRow = (night-verdict $mixed)
+assert (not $redVerdict.ok) "one red leg reddens the night"
+assert equal $redVerdict.passed 1
+assert equal $redVerdict.failing ["learning"]
+assert equal (night-line $redVerdict) "🌙 brain nightly: 1/2 layers — red: learning"
+assert (not (night-verdict []).ok) "an empty night is not green"
+assert equal (ok-mark true) "✓"
+assert equal (ok-mark false) "✗"
+
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/fake-api-key.txt") "test-opencode-key"
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/absent-api-key.txt") ""
 
-print "rag-nightly key relay ok — durable key read once, missing file is empty"
+print "rag-nightly ok — key relay, two-axis scores, night verdict fold"
