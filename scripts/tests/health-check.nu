@@ -4,7 +4,7 @@
 # and the index-freshness law with the clock injected.
 # kind: unit
 use std/assert
-use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict worker-verdict memory-pipeline-verdict]
+use ../health-check.nu [missing-labels unhealthy-containers chat-ok chat-detail index-verdict worker-verdict memory-pipeline-verdict failure-line]
 
 type Count = int
 type Clock = datetime
@@ -78,5 +78,19 @@ let openBreaker: CheckVerdict = (memory-pipeline-verdict 0 "Open")
 assert (not $openBreaker.ok) "an open embed breaker fails"
 assert equal $openBreaker.detail "embed breaker OPEN — backlog 0 turns"
 
-print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness, worker liveness, memory pipeline"
+let stackTrace: DetailText = "kap.KapTimeoutException: timed out after 10s\n\tat kap.KapKt.evalGraph(Kap.kt:690)\n\tat dev.lattenero.brain.MainKt.main(Main.kt:190)"
+assert equal (failure-line $stackTrace) "kap.KapTimeoutException: timed out after 10s" "a stack trace reports its cause, not its last frame"
+assert equal (failure-line "agent-brain: embed: overloaded\n") "agent-brain: embed: overloaded" "a one-line failure stays itself"
+let withRetry: DetailText = "07:09:20.315 WARN a.embed.resilient - embedding call retry 1 after 290ms: kap.KapTimeoutException: timed out after 10s\nagent-brain: embed: embedding provider timed out after 10s (2 attempt(s))\n"
+assert equal (failure-line $withRetry) "agent-brain: embed: embedding provider timed out after 10s (2 attempt(s))" "the CLI fail line wins over retry warnings"
+assert equal (failure-line "") "failed with no stderr" "an empty stderr names the absence"
+
+type ShellRun = record<exit_code: int, stdout: string, stderr: string>
+type ProbeCommand = string
+let probeCmd: ProbeCommand = 'use /Users/lattenero/Projects/agent-brain/scripts/health-check.nu [checks]; $env.PATH | str join ":"'
+let probe: ShellRun = (with-env { PATH: "/usr/bin:/bin" } { ^$nu.current-exe -n -c $probeCmd | complete })
+assert equal $probe.exit_code 0 $"the minimal-PATH probe runs: ($probe.stderr)"
+assert ($probe.stdout | str contains "/opt/homebrew/bin") "importing health-check puts homebrew on PATH (launchd has none)"
+
+print "health-check ok — missing labels, unhealthy family, chat classifier, index run freshness, worker liveness, memory pipeline, failure-line, launchd PATH"
 exit 0

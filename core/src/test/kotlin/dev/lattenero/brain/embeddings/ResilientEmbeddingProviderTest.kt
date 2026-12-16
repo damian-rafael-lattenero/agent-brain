@@ -3,6 +3,7 @@ package dev.lattenero.brain.embeddings
 import kap.CircuitBreaker
 import kap.MaxFailures
 import kap.RetryAfter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
@@ -57,6 +58,44 @@ class ResilientEmbeddingProviderTest {
         assertThatThrownBy { runBlocking { resilient(dead, attempts = 2).embed(listOf("x")) } }
             .hasMessageContaining("overloaded 2")
         assertThat(dead.calls.get()).isEqualTo(2)
+    }
+
+    @Test
+    fun `a timeout is a provider failure, not a kap timeout`() = runTest {
+        val slow = object : BaseProvider() {
+            override val name = "slow"
+            override val model = "slow-model"
+            override val dim = 8
+            override suspend fun embedAll(texts: List<String>): List<FloatArray> {
+                delay(200.milliseconds)
+                return FakeProvider(dim).embed(texts)
+            }
+        }
+        val provider = ResilientEmbeddingProvider(
+            delegate = slow,
+            timeout = 10.milliseconds,
+            breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
+            attempts = 1,
+            backoffBase = 1.milliseconds,
+        )
+        assertThatThrownBy { runBlocking { provider.embed(listOf("x")) } }
+            .hasMessage("embedding provider timed out after 10ms (1 attempt(s))")
+    }
+
+    @Test
+    fun `an open breaker is a provider failure, not a kap rejection`() = runTest {
+        val dead = ScriptedProvider(failFirst = 99)
+        val provider = ResilientEmbeddingProvider(
+            delegate = dead,
+            timeout = 1.seconds,
+            breaker = CircuitBreaker(maxFailures = MaxFailures(1), retryAfter = RetryAfter(1.minutes)),
+            attempts = 1,
+            backoffBase = 1.milliseconds,
+        )
+        assertThatThrownBy { runBlocking { provider.embed(listOf("x")) } }
+            .hasMessageContaining("overloaded")
+        assertThatThrownBy { runBlocking { provider.embed(listOf("x")) } }
+            .hasMessageContaining("embedding circuit breaker rejected the call")
     }
 
     @Test

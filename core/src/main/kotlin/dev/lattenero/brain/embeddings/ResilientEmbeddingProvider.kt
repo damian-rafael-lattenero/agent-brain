@@ -1,7 +1,9 @@
 package dev.lattenero.brain.embeddings
 
 import kap.CircuitBreaker
+import kap.CircuitBreakerOpenException
 import kap.Kap
+import kap.KapTimeoutException
 import kap.evalGraph
 import org.slf4j.LoggerFactory
 import kotlin.time.Duration
@@ -9,6 +11,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val LOGGER_NAME = "agent-brain.embed.resilient"
 private const val RETRY_LOG = "embedding call retry {} in {} after {}: {}"
+private const val TIMEOUT_MESSAGE = "embedding provider timed out after %s (%d attempt(s))"
+private const val BREAKER_MESSAGE = "embedding circuit breaker rejected the call: %s"
 
 private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
@@ -35,11 +39,21 @@ class ResilientEmbeddingProvider(
 ) : EmbeddingProvider by delegate {
 
     override suspend fun embed(texts: List<String>): List<FloatArray> =
-        Kap { delegate.embed(texts) }
-            .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
-                log.warn(RETRY_LOG, attempt, delay, error.toString())
-            }
-            .evalGraph()
+        try {
+            Kap { delegate.embed(texts) }
+                .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
+                    log.warn(RETRY_LOG, attempt, delay, error.toString())
+                }
+                .evalGraph()
+        } catch (e: KapTimeoutException) {
+            // The chain's timeout is a kap failure, not a ProviderException:
+            // read-path callers (CLI, HTTP, MCP) speak ProviderException, so
+            // the boundary translates it (measured 16/12: the sentinel's rag
+            // check reported only the stack frame `Main.kt:190`).
+            throw ProviderUnavailable(TIMEOUT_MESSAGE.format(timeout, attempts), e)
+        } catch (e: CircuitBreakerOpenException) {
+            throw ProviderException(BREAKER_MESSAGE.format(e.message), e, transient = true)
+        }
 
     companion object {
         val DEFAULT_BACKOFF_BASE = 200.milliseconds

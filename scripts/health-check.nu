@@ -47,9 +47,21 @@ type BreakerState = string
 type MemoryPipelineStatus = record<pendingTurns: PendingTurns, breaker: BreakerState>
 export type Clock = datetime
 export type DbName = string
+export type PathEntries = list<string>
+export type StderrText = string
+export type StderrLines = list<string>
 
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+# launchd runs the nightly with PATH=/usr/bin:/bin:... — no homebrew. colima
+# shells out to limactl and the container/index checks call docker by name,
+# so this module owns the PATH edge once for every caller (nightly, sentinel
+# and a direct run), instead of each launcher repeating the append.
+export-env {
+    let need: PathEntries = ["/opt/homebrew/bin" "/usr/local/bin"]
+    $env.PATH = ($env.PATH | append ($need | where {|p| $p not-in $env.PATH}))
+}
 
 # The CLI checks need the embedding key: a launchd context carries no env, so
 # read the durable file per call (serve-brain.nu's relay, same secret).
@@ -139,6 +151,18 @@ export def memory-pipeline-verdict [
     {ok: true, detail: $"backlog ($pending) turns, breaker ($breaker)", hint: ""}
 }
 
+# The useful line of a failed CLI's stderr: the CLI's own `fail` line
+# ("agent-brain: ...") wins even after retry WARN lines; without it a stack
+# trace's FIRST non-empty line names the cause (its LAST line is only a
+# frame — "at ...MainKt.main(Main.kt:190)").
+export def failure-line [stderr: StderrText]: nothing -> DetailText {
+    let lines: StderrLines = ($stderr | lines | where {|l| ($l | str trim) != ""})
+    let cli: StderrLines = ($lines | where {|l| ($l | str trim) | str starts-with "agent-brain:"})
+    if not ($cli | is-empty) { return ($cli | last) }
+    if ($lines | is-empty) { return "failed with no stderr" }
+    $lines | first
+}
+
 # each check answers the uniform {ok, detail, hint} payload; the check
 # names/details/hints are the owner-facing report voice
 # exported so brain-sentinel.nu can reuse the whole engine
@@ -221,7 +245,7 @@ export def checks []: nothing -> LayerChecks {
             check: "hybrid query with citations"
             f: {||
                 let q: ShellRun = (cli ["query", "nushell job recv timeout", "--k", "1"])
-                {ok: ($q.exit_code == 0), detail: (if $q.exit_code == 0 { "ok" } else { $q.stderr | lines | last }), hint: "run agent-brain index (corpus.txt)"}
+                {ok: ($q.exit_code == 0), detail: (if $q.exit_code == 0 { "ok" } else { failure-line $q.stderr }), hint: "run agent-brain index (corpus.txt)"}
             }
         }
         # 7. durable memory
@@ -230,7 +254,7 @@ export def checks []: nothing -> LayerChecks {
             check: "hybrid memory search"
             f: {||
                 let m: ShellRun = (cli ["memory", "search", "kap functional design", "--k", "1"])
-                {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { $m.stderr | lines | last }), hint: "check pg and ollama"}
+                {ok: ($m.exit_code == 0), detail: (if $m.exit_code == 0 { "ok" } else { failure-line $m.stderr }), hint: "check pg and ollama"}
             }
         }
         # 7b. the learning loop itself: worker backlog and the embed breaker
