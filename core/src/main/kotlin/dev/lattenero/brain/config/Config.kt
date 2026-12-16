@@ -1,17 +1,19 @@
 package dev.lattenero.brain.config
 
+import dev.lattenero.brain.io.FileIO
 import dev.lattenero.brain.json.JsonValues
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.Locale
+
+private const val CONFIG_UNREADABLE_LINE = "config unreadable: %s (%s)"
+private const val CONFIG_INVALID_JSON_LINE = "config is not valid JSON: %s (%s)"
 
 class ConfigException(message: String) : RuntimeException(message)
 
@@ -426,16 +428,14 @@ data class Config(
                 ?: throw ConfigException("config must be a JSON object: $path")
         }
 
-        private fun readText(path: Path): String = try {
-            Files.readString(path)
-        } catch (e: IOException) {
-            throw ConfigException("config unreadable: $path (${e.message})")
-        }
+        private fun readText(path: Path): String =
+            FileIO.readString(path).getOrElse { e ->
+                throw ConfigException(CONFIG_UNREADABLE_LINE.format(Locale.ROOT, path, e.message))
+            }
 
-        private fun parseJson(text: String, path: Path): JsonElement = try {
-            Json.parseToJsonElement(text)
-        } catch (e: SerializationException) {
-            throw ConfigException("config is not valid JSON: $path (${e.message})")
-        }
+        private fun parseJson(text: String, path: Path): JsonElement =
+            JsonValues.parse(text).getOrElse { e ->
+                throw ConfigException(CONFIG_INVALID_JSON_LINE.format(Locale.ROOT, path, e.message))
+            }
     }
 }

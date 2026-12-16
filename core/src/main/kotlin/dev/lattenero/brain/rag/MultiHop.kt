@@ -2,7 +2,6 @@ package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.json.JsonFields
 import dev.lattenero.brain.json.JsonValues
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -32,8 +31,7 @@ import kotlinx.serialization.json.putJsonObject
 object MultiHop {
     /** The loop's fan-out cap: more legs dilute the fusion and spend the caller's latency. */
     const val MAX_SUB_QUERIES = 4
-
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val KEY_QUERIES = "queries"
 
     val SCHEMA: JsonObject = buildJsonObject {
         put("type", "object")
@@ -55,16 +53,16 @@ object MultiHop {
     fun userPrompt(query: String): String = "QUESTION: $query"
 
     /** The sub-queries, or null when decomposition adds nothing. Never throws. */
-    fun parse(text: String, original: String): List<String>? = runCatching {
-        val root = json.parseToJsonElement(text)
-        val queries = JsonFields.fieldArrayOrNull(root, "queries")
-            ?: throw IllegalArgumentException("missing 'queries'")
-        val cleaned = queries.mapNotNull(JsonValues::contentOrNull)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .filterNot { it.equals(original.trim(), ignoreCase = true) }
-            .distinct()
-            .take(MAX_SUB_QUERIES)
-        cleaned.ifEmpty { null }
-    }.getOrElse { null }
+    fun parse(text: String, original: String): List<String>? =
+        JsonValues.parseOrNull(text)?.let { root ->
+            JsonFields.fieldArrayOrNull(root, KEY_QUERIES)?.let { queries ->
+                queries.mapNotNull(JsonValues::contentOrNull)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .filterNot { it.equals(original.trim(), ignoreCase = true) }
+                    .distinct()
+                    .take(MAX_SUB_QUERIES)
+                    .ifEmpty { null }
+            }
+        }
 }

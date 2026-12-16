@@ -6,8 +6,8 @@ import dev.lattenero.brain.memory.MemoryService
 import dev.lattenero.brain.memory.MemoryStatus
 import dev.lattenero.brain.rag.RagService
 import dev.lattenero.brain.rag.RagStats
+import dev.lattenero.brain.time.TimeValues
 import kap.ProcessHandle
-import java.time.Instant
 
 /**
  * E4's Prometheus exposition (U5d): a PURE projection of the snapshots the
@@ -75,7 +75,7 @@ data class BusMetrics(
         )
 
         /** A stamp the parser does not understand is UNKNOWN, never epoch 0. */
-        private fun parseMillis(ts: String): Long? = runCatching { Instant.parse(ts).toEpochMilli() }.getOrNull()
+        private fun parseMillis(ts: String): Long? = TimeValues.instantOrNull(ts)?.toEpochMilli()
     }
 }
 

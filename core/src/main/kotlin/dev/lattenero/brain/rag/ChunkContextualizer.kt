@@ -4,6 +4,7 @@ import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.embeddings.ProviderResilience
 import dev.lattenero.brain.embeddings.withProviderResilience
 import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kap.CircuitBreaker
 import kap.Kap
 import kap.MaxFailures
@@ -15,7 +16,6 @@ import kap.recover
 import kap.traced
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -24,7 +24,11 @@ import org.slf4j.LoggerFactory
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-private val log = LoggerFactory.getLogger("agent-brain.context")
+private const val LOGGER_NAME = "agent-brain.context"
+private const val KEY_CONTEXT = "context"
+private const val SINGLE_SPACE = " "
+
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 /** Where a document's retrieval context came from; a fallback is still bounded and deterministic. */
 enum class ContextOrigin(val wire: String) {
@@ -50,7 +54,6 @@ object ContextPrompts {
     private const val TAIL_CHARS = 1_400
     private const val MIN_CONTEXT_CHARS = 20
 
-    private val json = Json { ignoreUnknownKeys = true }
     private val whitespace = Regex("\\s+")
 
     val SCHEMA: JsonObject = buildJsonObject {
@@ -96,9 +99,9 @@ object ContextPrompts {
         val normalized = if (truncated) {
             null
         } else {
-            runCatching {
-                JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "context")
-            }.getOrNull()?.replace(whitespace, " ")?.trim().orEmpty().takeIf { it.length >= MIN_CONTEXT_CHARS }
+            JsonValues.parseOrNull(raw.trim())
+                ?.let { JsonFields.fieldContentOrNull(it, KEY_CONTEXT) }
+                ?.replace(whitespace, SINGLE_SPACE)?.trim().orEmpty().takeIf { it.length >= MIN_CONTEXT_CHARS }
         }
         return normalized?.let(::atSentenceBoundary)
     }

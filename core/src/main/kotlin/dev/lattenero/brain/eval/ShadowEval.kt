@@ -5,8 +5,10 @@ import dev.lattenero.brain.chat.JUDGE_CALL_FAILED
 import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.io.FileIO
 import dev.lattenero.brain.json.JsonFields
 import dev.lattenero.brain.json.JsonValues
+import dev.lattenero.brain.time.TimeValues
 import kap.fs.AtomicFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -16,7 +18,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -56,9 +57,11 @@ class ShadowEval(
     @Serializable
     private data class Cursor(val lastTs: String)
 
-    private fun readCursor(): OffsetDateTime = runCatching {
-        OffsetDateTime.parse(json.decodeFromString(Cursor.serializer(), Files.readString(cursorFile)).lastTs)
-    }.getOrDefault(OffsetDateTime.now().minusHours(INITIAL_LOOKBACK_HOURS))
+    private fun readCursor(): OffsetDateTime =
+        FileIO.readString(cursorFile).getOrNull()
+            ?.let { text -> JsonValues.decode(text, Cursor.serializer()).getOrNull() }
+            ?.lastTs?.let(TimeValues::offsetDateTimeOrNull)
+            ?: OffsetDateTime.now().minusHours(INITIAL_LOOKBACK_HOURS)
 
     private fun writeCursor(ts: OffsetDateTime) {
         AtomicFile.writeText(cursorFile.toFile(), json.encodeToString(Cursor.serializer(), Cursor(ts.toString())))
@@ -131,7 +134,7 @@ class ShadowEval(
 
     /** Pure JSON field extraction — never suspends, so a failure is a plain value. */
     private fun fieldContent(payload: String, name: String): String? =
-        runCatching { JsonFields.fieldContentOrNull(json.parseToJsonElement(payload), name) }.getOrNull()
+        JsonValues.parseOrNull(payload)?.let { JsonFields.fieldContentOrNull(it, name) }
 
     /** One completed turn → one judge call → one rubric case. */
     private suspend fun gradeRow(id: String, sid: String?, turn: String?, reply: String): CaseResult {

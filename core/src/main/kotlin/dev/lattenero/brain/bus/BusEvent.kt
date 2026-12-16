@@ -1,12 +1,16 @@
 package dev.lattenero.brain.bus
 
+import dev.lattenero.brain.json.JsonValues
+import dev.lattenero.brain.time.TimeValues
 import kotlinx.serialization.SerialName
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
-import java.time.format.DateTimeParseException
+import java.util.Locale
+
+private const val NOT_EVENT_LINE = "not a bus event: %s"
+private const val EMPTY_ID = "empty id"
+private const val BAD_TS_LINE = "bad ts '%s'"
 
 /** The event taxonomy on the wire (bot ADR-019); the wire string rides [SerialName] and [wire]. */
 @Serializable
@@ -58,8 +62,6 @@ data class BusEvent(
 }
 
 object BusEvents {
-    private val json = Json { ignoreUnknownKeys = true }
-
     sealed interface Parsed {
         fun <R> fold(ok: (BusEvent) -> R, bad: (String) -> R): R
 
@@ -73,20 +75,18 @@ object BusEvents {
     }
 
     /** A malformed line is reported, never thrown: the bus is append-only and one bad line must not stop the tail. */
-    fun parse(line: String): Parsed {
-        val event = try {
-            json.decodeFromString<BusEvent>(line)
-        } catch (e: SerializationException) {
-            return Parsed.Bad("not a bus event: ${e.message?.lineSequence()?.firstOrNull()}")
-        } catch (e: IllegalArgumentException) {
-            return Parsed.Bad("not a bus event: ${e.message}")
-        }
-        if (event.id.isBlank()) return Parsed.Bad("empty id")
-        try {
-            Instant.parse(event.ts)
-        } catch (e: DateTimeParseException) {
-            return Parsed.Bad("bad ts '${event.ts}'")
-        }
-        return Parsed.Ok(event)
-    }
+    fun parse(line: String): Parsed =
+        JsonValues.decode(line, BusEvent.serializer()).fold(
+            onSuccess = { event ->
+                when {
+                    event.id.isBlank() -> Parsed.Bad(EMPTY_ID)
+                    TimeValues.instantOrNull(event.ts) == null ->
+                        Parsed.Bad(BAD_TS_LINE.format(Locale.ROOT, event.ts))
+                    else -> Parsed.Ok(event)
+                }
+            },
+            onFailure = { e ->
+                Parsed.Bad(NOT_EVENT_LINE.format(Locale.ROOT, e.message?.lineSequence()?.firstOrNull()))
+            },
+        )
 }

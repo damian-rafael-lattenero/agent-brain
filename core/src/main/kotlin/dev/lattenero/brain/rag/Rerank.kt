@@ -2,7 +2,6 @@ package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.json.JsonFields
 import dev.lattenero.brain.json.JsonValues
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -22,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object Rerank {
     /** The rerank stage is a value: the 1-based context numbers the model wants first. */
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val KEY_ORDER = "order"
 
     /** One query-centered snippet rides this many characters per candidate. */
     const val SNIPPET_CHARS: SnippetChars = 2000
@@ -151,9 +150,8 @@ object Rerank {
     }
 
     /** The model's answer → the raw 1-based numbers it named; anything else is a null verdict. */
-    fun parseVerdict(raw: String): List<Int>? = runCatching {
-        val order = JsonFields.fieldArrayOrNull(json.parseToJsonElement(raw.trim()), "order")
-            ?: return null
-        order.mapNotNull(JsonValues::intOrNull)
-    }.getOrNull()
+    fun parseVerdict(raw: String): List<Int>? =
+        JsonValues.parseOrNull(raw.trim())?.let { root ->
+            JsonFields.fieldArrayOrNull(root, KEY_ORDER)?.mapNotNull(JsonValues::intOrNull)
+        }
 }

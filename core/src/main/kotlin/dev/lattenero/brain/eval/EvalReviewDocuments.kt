@@ -1,5 +1,6 @@
 package dev.lattenero.brain.eval
 
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -71,9 +72,8 @@ object EvalReviewDocuments {
         )
     }
 
-    private fun decode(text: String): Result<List<EvalReviewExportItem>> = runCatching {
-        json.decodeFromString(ListSerializer(EvalReviewExportItem.serializer()), text)
-    }
+    private fun decode(text: String): Result<List<EvalReviewExportItem>> =
+        JsonValues.decode(text, ListSerializer(EvalReviewExportItem.serializer()))
 
     private fun decisionOf(item: EvalReviewExportItem): ReviewDecision? {
         val label = item.decision?.trim()?.takeIf { it.isNotEmpty() }?.let(ReviewLabel::parse)

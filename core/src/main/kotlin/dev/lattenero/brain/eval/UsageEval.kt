@@ -277,13 +277,11 @@ class UsageEval(
         }
     }
 
-    private fun decodeLongs(text: String): List<Long> = runCatching {
-        json.decodeFromString(ListSerializer(Long.serializer()), text)
-    }.getOrElse { emptyList() }
+    private fun decodeLongs(text: String): List<Long> =
+        JsonValues.decode(text, ListSerializer(Long.serializer())).getOrElse { emptyList() }
 
-    private fun decodeStrings(text: String): List<String> = runCatching {
-        json.decodeFromString(ListSerializer(String.serializer()), text)
-    }.getOrElse { emptyList() }
+    private fun decodeStrings(text: String): List<String> =
+        JsonValues.decode(text, ListSerializer(String.serializer())).getOrElse { emptyList() }
 
     /** The judge's verdict: which 1-based chunks genuinely help. Out-of-range indices are noise, dropped. */
     data class UsageVerdict(val ranks: List<Int>) {

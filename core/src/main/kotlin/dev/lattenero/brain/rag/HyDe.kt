@@ -1,12 +1,14 @@
 package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.json.JsonFields
-import kotlinx.serialization.json.Json
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+private const val SINGLE_SPACE = " "
 
 /**
  * HyDE's pure half: turn a question into a short hypothetical documentation
@@ -19,7 +21,7 @@ object HyDe {
     const val MAX_PASSAGE_CHARS = 1_200
     private const val MIN_PASSAGE_CHARS = 40
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val KEY_PASSAGE = "passage"
     private val whitespace = Regex("\\s+")
 
     val SCHEMA: JsonObject = buildJsonObject {
@@ -44,9 +46,9 @@ object HyDe {
     /** The passage, or null for a blank, truncated, unparsable or out-of-bounds answer. */
     fun parse(raw: String, truncated: Boolean = false): String? {
         if (truncated) return null
-        val passage = runCatching {
-            JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "passage")
-        }.getOrNull()?.replace(whitespace, " ")?.trim().orEmpty()
+        val passage = JsonValues.parseOrNull(raw.trim())
+            ?.let { JsonFields.fieldContentOrNull(it, KEY_PASSAGE) }
+            ?.replace(whitespace, SINGLE_SPACE)?.trim().orEmpty()
         return passage.takeIf { it.length in MIN_PASSAGE_CHARS..MAX_PASSAGE_CHARS }
     }
 }

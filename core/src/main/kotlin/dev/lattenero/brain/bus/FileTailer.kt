@@ -21,7 +21,8 @@ import kap.evalGraph
 import kap.fs.AtomicFile
 import kap.process
 import kotlinx.coroutines.flow.collect
-import kotlinx.serialization.SerializationException
+import dev.lattenero.brain.io.FileIO
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
@@ -33,7 +34,10 @@ import java.nio.file.StandardOpenOption
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val log = LoggerFactory.getLogger("agent-brain.tailer")
+private const val TAILER_LOGGER_NAME = "agent-brain.tailer"
+private const val OFFSET_UNREADABLE_LINE = "offset file unreadable, starting from 0: {} ({})"
+
+private val log = LoggerFactory.getLogger(TAILER_LOGGER_NAME)
 
 /** The byte offset survives restarts; written atomically (kap-fs's pid tmp, fsync, replace). */
 class OffsetStore(private val path: Path) {
@@ -42,12 +46,21 @@ class OffsetStore(private val path: Path) {
 
     fun load(): Long {
         if (!Files.exists(path)) return 0
-        return try {
-            Json.decodeFromString<State>(Files.readString(path)).offset.coerceAtLeast(0)
-        } catch (e: SerializationException) {
-            log.warn("offset file unreadable, starting from 0: {} ({})", path, e.message)
-            0
-        }
+        return FileIO.readString(path).fold(
+            onSuccess = { text ->
+                JsonValues.decode(text, State.serializer()).fold(
+                    onSuccess = { it.offset.coerceAtLeast(0) },
+                    onFailure = { error ->
+                        log.warn(OFFSET_UNREADABLE_LINE, path, error.message)
+                        0
+                    },
+                )
+            },
+            onFailure = { error ->
+                log.warn(OFFSET_UNREADABLE_LINE, path, error.message)
+                0
+            },
+        )
     }
 
     fun save(offset: Long) {

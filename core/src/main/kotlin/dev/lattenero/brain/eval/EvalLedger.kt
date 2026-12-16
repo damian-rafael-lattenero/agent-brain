@@ -3,6 +3,7 @@ package dev.lattenero.brain.eval
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.db.sq.Eval_runs
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -152,7 +153,7 @@ class EvalLedger(private val db: Database, private val embedDim: Int) {
         costKnown = r.cost_known,
         startedAt = r.started_at?.toInstant()?.toString(),
         ts = r.ts.toInstant().toString(),
-        detail = runCatching { json.parseToJsonElement(r.detail) }.getOrNull(),
+        detail = JsonValues.parseOrNull(r.detail),
     )
 
     companion object {

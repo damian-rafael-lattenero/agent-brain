@@ -1,9 +1,9 @@
 package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -233,12 +233,9 @@ class AnswerService(
             put("required", buildJsonArray { listOf("answer", "citations").forEach { add(JsonPrimitive(it)) } })
         }
 
-        private val json = Json { ignoreUnknownKeys = true }
-
         /** The strict model-output boundary: prose and fenced JSON are not the declared contract. */
-        fun parseGrounded(raw: String): GroundedAnswer? = runCatching {
-            json.decodeFromString(GroundedAnswer.serializer(), raw.trim())
-        }.getOrNull()
+        fun parseGrounded(raw: String): GroundedAnswer? =
+            JsonValues.decode(raw.trim(), GroundedAnswer.serializer()).getOrNull()
 
         /** The numbered context the model cites by index; the index is the hit order, 1-based. */
         fun renderContext(question: String, hits: List<Hit>): String = buildString {

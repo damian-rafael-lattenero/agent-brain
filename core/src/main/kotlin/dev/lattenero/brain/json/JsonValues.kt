@@ -1,5 +1,6 @@
 package dev.lattenero.brain.json
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,11 +17,18 @@ import kotlinx.serialization.json.jsonPrimitive
  * runtime type: a shape that does not decode is an absent value.
  */
 object JsonValues {
-    private val json = Json
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Parses untrusted JSON text once; malformed text stays a value-level failure. */
+    fun parse(text: String): Result<JsonElement> =
+        runCatching { json.parseToJsonElement(text) }
 
     /** Parses untrusted JSON text once; malformed text is an absent value. */
-    fun parseOrNull(text: String): JsonElement? =
-        runCatching { json.parseToJsonElement(text) }.getOrNull()
+    fun parseOrNull(text: String): JsonElement? = parse(text).getOrNull()
+
+    /** Decodes a typed value from untrusted JSON text; a decode failure stays a value. */
+    fun <T> decode(text: String, serializer: KSerializer<T>, strict: Boolean = false): Result<T> =
+        runCatching { (if (strict) Json else json).decodeFromString(serializer, text) }
 
     fun objectOrNull(element: JsonElement?): JsonObject? =
         element?.let { runCatching { it.jsonObject }.getOrNull() }

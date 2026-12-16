@@ -1,7 +1,7 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** The provenance of one trained artifact: enough to reproduce and audit it. */
 @Serializable
@@ -45,8 +45,6 @@ sealed interface RankerLoad {
 object ListwiseRanker {
     const val RESOURCE = "rag/listwise-ranker.json"
 
-    private val json = Json { ignoreUnknownKeys = true }
-
     fun score(model: RankerModel, features: RankerFeatures): Double =
         model.weights.zip(features.values()).sumOf { (weight, feature) -> weight * feature }
 
@@ -57,12 +55,13 @@ object ListwiseRanker {
             RankedCandidate(hit, score(model, RankerFeatureExtractor.of(query, hit, fusedRank)))
         }.reduceOrNull { best, next -> if (next.score > best.score) next else best }?.hit
 
-    fun parse(text: String): RankerLoad = runCatching {
-        json.decodeFromString(RankerModel.serializer(), text)
-    }.fold(
-        onSuccess = { validate(it) },
-        onFailure = { RankerLoad.Rejected("invalid ranker JSON: ${it.message}") },
-    )
+    private const val INVALID_RANKER_JSON = "invalid ranker JSON: "
+
+    fun parse(text: String): RankerLoad =
+        JsonValues.decode(text, RankerModel.serializer()).fold(
+            onSuccess = { validate(it) },
+            onFailure = { RankerLoad.Rejected(INVALID_RANKER_JSON + it.message) },
+        )
 
     fun loadResource(): RankerLoad {
         val text = ClassLoader.getSystemClassLoader().getResourceAsStream(RESOURCE)

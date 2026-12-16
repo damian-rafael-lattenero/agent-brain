@@ -2,12 +2,12 @@ package dev.lattenero.brain.memory
 
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kap.Kap
 import kap.Timeout
 import kap.evalGraph
 import kap.recover
 import kap.timeout
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -80,13 +80,11 @@ object VerdictParser {
     const val SUPERSEDE = "supersede"
     const val DISTINCT = "distinct"
 
-    private val json = Json { ignoreUnknownKeys = true }
-
     /** Total over any string: JSON, not-JSON, empty — always a [Verdict]. */
     fun parse(raw: String): Verdict = parseElement(element(raw))
 
     /** The raw answer as a JSON element, or null when it is not JSON (null degrades to Distinct). */
-    fun element(raw: String): JsonElement? = runCatching { json.parseToJsonElement(raw) }.getOrNull()
+    fun element(raw: String): JsonElement? = JsonValues.parseOrNull(raw)
 
     /**
      * The element face of [parse]: an object with a string `verdict` field in

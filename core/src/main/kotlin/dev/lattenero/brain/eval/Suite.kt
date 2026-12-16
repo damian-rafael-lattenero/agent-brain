@@ -1,10 +1,13 @@
 package dev.lattenero.brain.eval
 
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
+
+private const val INVALID_SUITE_LINE = "suite %s is not valid: %s"
 
 /** A suite is malformed or unknown: a versioned file problem, never a model problem. */
 class EvalSuiteException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
@@ -395,8 +398,6 @@ data class EvalSuite(
 object EvalSuites {
     const val DIR = "eval/suites"
 
-    private val json = Json { ignoreUnknownKeys = false }
-
     fun load(spec: String): EvalSuite {
         val trimmed = spec.trim()
         if (trimmed.isEmpty()) throw EvalSuiteException("empty suite name")
@@ -415,11 +416,13 @@ object EvalSuites {
         return parse(text, trimmed).validate()
     }
 
-    fun parse(text: String, source: String): EvalSuite = runCatching {
-        json.decodeFromString(EvalSuite.serializer(), text)
-    }.getOrElse { e ->
-        throw EvalSuiteException("suite $source is not valid: ${e.message?.lineSequence()?.firstOrNull()}", e)
-    }
+    fun parse(text: String, source: String): EvalSuite =
+        JsonValues.decode(text, EvalSuite.serializer(), strict = true).getOrElse { e ->
+            throw EvalSuiteException(
+                INVALID_SUITE_LINE.format(Locale.ROOT, source, e.message?.lineSequence()?.firstOrNull()),
+                e,
+            )
+        }
 
     /** Every shipped suite, for the CLI's usage and the docs. */
     fun shipped(): List<EvalSuite> = EvalSuite.SHIPPED.map { load(it) }

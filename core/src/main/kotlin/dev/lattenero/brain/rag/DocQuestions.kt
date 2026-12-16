@@ -16,7 +16,6 @@ import kap.recover
 import kap.traced
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,7 +45,8 @@ object DocQuestionsPrompts {
     const val MAX_QUESTIONS = 5
     const val MAX_TITLE_CHARS = 200
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val KEY_QUESTIONS = "questions"
+    private const val SINGLE_SPACE = " "
     private val whitespace = Regex("\\s+")
 
     val SCHEMA: JsonObject = buildJsonObject {
@@ -77,13 +77,11 @@ object DocQuestionsPrompts {
         val array = if (truncated) {
             null
         } else {
-            runCatching {
-                JsonFields.fieldArrayOrNull(json.parseToJsonElement(raw.trim()), "questions")
-            }.getOrNull()
+            JsonValues.parseOrNull(raw.trim())?.let { JsonFields.fieldArrayOrNull(it, KEY_QUESTIONS) }
         }
         val questions = array.orEmpty()
             .mapNotNull(JsonValues::stringOrNull)
-            .map { it.replace(whitespace, " ").trim() }
+            .map { it.replace(whitespace, SINGLE_SPACE).trim() }
             .filter { it.length in MIN_QUESTION_CHARS..MAX_QUESTION_CHARS }
             .distinctBy { it.lowercase() }
             .take(MAX_QUESTIONS)

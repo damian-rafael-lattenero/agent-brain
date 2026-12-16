@@ -9,7 +9,6 @@ import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -64,8 +63,6 @@ enum class DoctorCause(val wire: String) {
 }
 
 class CorpusDoctor(private val db: Database, private val judge: ChatProvider) {
-
-    private val json = Json { ignoreUnknownKeys = true }
 
     /** One graded failure, diagnosed. `evidence` explains a degraded (UNCLASSIFIED) case. */
     @Serializable
@@ -215,13 +212,11 @@ class CorpusDoctor(private val db: Database, private val judge: ChatProvider) {
         }
     }
 
-    private fun decodeLongs(text: String): List<Long> = runCatching {
-        json.decodeFromString(ListSerializer(Long.serializer()), text)
-    }.getOrElse { emptyList() }
+    private fun decodeLongs(text: String): List<Long> =
+        JsonValues.decode(text, ListSerializer(Long.serializer())).getOrElse { emptyList() }
 
-    private fun decodeStrings(text: String): List<String> = runCatching {
-        json.decodeFromString(ListSerializer(String.serializer()), text)
-    }.getOrElse { emptyList() }
+    private fun decodeStrings(text: String): List<String> =
+        JsonValues.decode(text, ListSerializer(String.serializer())).getOrElse { emptyList() }
 
     /**
      * The judge's diagnosis. TOTAL: any string decides or degrades to
@@ -229,20 +224,23 @@ class CorpusDoctor(private val db: Database, private val judge: ChatProvider) {
      */
     data class DoctorVerdict(val cause: DoctorCause, val targetUri: String, val proposal: String) {
         companion object {
-            private val json = Json { ignoreUnknownKeys = true }
+            private const val KEY_CAUSE = "cause"
+            private const val KEY_TARGET_URI = "target_uri"
+            private const val KEY_PROPOSAL = "proposal"
+            private const val EMPTY_TEXT = ""
 
-            fun parse(text: String): DoctorVerdict = runCatching {
-                val root = JsonValues.objectOrNull(json.parseToJsonElement(text))
-                    ?: throw IllegalArgumentException("verdict is not a JSON object")
+            fun parse(text: String): DoctorVerdict {
+                val root = JsonValues.objectOrNull(JsonValues.parseOrNull(text))
+                    ?: return DoctorVerdict(DoctorCause.UNCLASSIFIED, EMPTY_TEXT, EMPTY_TEXT)
                 // Non-string fields are NOISE, dropped (the UsageVerdict
                 // out-of-range precedent): the cause that DID parse keeps
                 // its signal, the junk field degrades to empty.
-                DoctorVerdict(
-                    cause = DoctorCause.parse(JsonValues.stringOrNull(root["cause"])),
-                    targetUri = JsonValues.stringOrNull(root["target_uri"])?.trim().orEmpty(),
-                    proposal = JsonValues.stringOrNull(root["proposal"])?.trim().orEmpty(),
+                return DoctorVerdict(
+                    cause = DoctorCause.parse(JsonValues.stringOrNull(root[KEY_CAUSE])),
+                    targetUri = JsonValues.stringOrNull(root[KEY_TARGET_URI])?.trim().orEmpty(),
+                    proposal = JsonValues.stringOrNull(root[KEY_PROPOSAL])?.trim().orEmpty(),
                 )
-            }.getOrElse { DoctorVerdict(DoctorCause.UNCLASSIFIED, "", "") }
+            }
         }
     }
 

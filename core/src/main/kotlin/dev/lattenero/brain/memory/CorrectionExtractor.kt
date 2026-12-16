@@ -15,8 +15,6 @@ import kap.RetryAfter
 import kap.SuccessThreshold
 import kap.map
 import kap.traced
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -100,8 +98,6 @@ class CorrectionExtractor(
 
         private fun render(text: String): String = "THE OWNER'S CORRECTION:\n${text.take(INPUT_CAP)}"
 
-        private val json = Json { ignoreUnknownKeys = true }
-
         /** The first non-blank STRING inside a JSON answer: the expected "rule"
          *  key first, then any string in the object or array. */
         private fun ruleInside(element: JsonElement): String? =
@@ -140,22 +136,26 @@ class CorrectionExtractor(
             return face.map { firstSentence(it).take(MAX_CANDIDATE_CHARS) }
         }
 
+        private const val GARBAGE_NO_RULE = "JSON garbage: no rule sentence inside"
+        private const val GARBAGE_NOT_JSON = "JSON garbage: not parseable JSON ("
+        private const val CLOSING_PAREN = ")"
+
         /** The JSON face: the rule string the answer carries, or the garbage
          *  bin — with the parse failure named, never swallowed. */
-        private fun jsonFace(raw: String): Either<ExtractionInvalid, String> = try {
-            val inside = ruleInside(json.parseToJsonElement(raw))
-            if (inside == null) {
-                Either.Left(ExtractionInvalid("JSON garbage: no rule sentence inside", raw))
-            } else {
-                Either.Right(inside)
-            }
-        } catch (e: SerializationException) {
-            Either.Left(
-                ExtractionInvalid(
-                    "JSON garbage: not parseable JSON (${e.message?.lineSequence()?.firstOrNull()})",
-                    raw,
-                ),
+        private fun jsonFace(raw: String): Either<ExtractionInvalid, String> =
+            JsonValues.parse(raw).fold(
+                onSuccess = { element ->
+                    ruleInside(element)?.let { Either.Right(it) }
+                        ?: Either.Left(ExtractionInvalid(GARBAGE_NO_RULE, raw))
+                },
+                onFailure = { e ->
+                    Either.Left(
+                        ExtractionInvalid(
+                            GARBAGE_NOT_JSON + e.message?.lineSequence()?.firstOrNull() + CLOSING_PAREN,
+                            raw,
+                        ),
+                    )
+                },
             )
-        }
     }
 }

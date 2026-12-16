@@ -17,8 +17,6 @@ import kap.SuccessThreshold
 import kap.andThen
 import kap.map
 import kap.traced
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -184,7 +182,7 @@ class MemoryExtractor(
             put("required", buildJsonArray { listOf("facts", "decisions", "preferences", "summary").forEach { add(JsonPrimitive(it)) } })
         }
 
-        private val json = Json { ignoreUnknownKeys = true }
+        private const val NOT_JSON_PREFIX = "not JSON: "
 
         /** One kind's array, or the bin it invalidates into: a missing key is empty, everything else is checked. */
         private fun kind(
@@ -212,11 +210,14 @@ class MemoryExtractor(
 
         fun parseBins(raw: String): ParseOutcome {
             val extraction: Either<ParseOutcome.Invalid, ParseOutcome.Parsed> = either {
-                val element = try {
-                    json.parseToJsonElement(raw)
-                } catch (e: SerializationException) {
-                    raise(ParseOutcome.Invalid("not JSON: ${e.message?.lineSequence()?.firstOrNull()}", raw))
-                }
+                val jsonParse = JsonValues.parse(raw)
+                val element = jsonParse.getOrNull()
+                    ?: raise(
+                        ParseOutcome.Invalid(
+                            NOT_JSON_PREFIX + jsonParse.exceptionOrNull()?.message?.lineSequence()?.firstOrNull(),
+                            raw,
+                        ),
+                    )
                 val obj = JsonValues.objectOrNull(element)
                     ?: raise(ParseOutcome.Invalid("not a JSON object", raw))
                 val summaryElement = obj["summary"]
