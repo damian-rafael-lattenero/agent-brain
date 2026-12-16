@@ -98,3 +98,17 @@ fun <R> ProviderFailure.foldDefault(
     delegate = delegate,
     unexpected = base,
 )
+
+/**
+ * The retry decision at the provider boundary: a timeout, transport failure or
+ * open breaker may succeed on a later pass; a delegate carries its own
+ * transient flag; an unexpected bug is never retried.
+ */
+val ProviderFailure.isTransient: Boolean
+    get() = foldDefault(
+        base = { false },
+        timedOut = { true },
+        transport = { true },
+        breakerOpen = { true },
+        delegate = { it.cause.transient },
+    )

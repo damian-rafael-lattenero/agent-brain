@@ -5,7 +5,9 @@ import dev.lattenero.brain.chat.CHAT_CALL_FAILED
 import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
-import dev.lattenero.brain.embeddings.ProviderException
+import dev.lattenero.brain.embeddings.ProviderFailure
+import dev.lattenero.brain.embeddings.classifyProviderFailure
+import dev.lattenero.brain.embeddings.isTransient
 import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
 import dev.lattenero.brain.rag.AnswerEvidence
@@ -25,9 +27,16 @@ import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+
+private const val RECALL_CASE_LOG = "eval {}: case {}/{} rank={} {} ms"
+private const val RECALL_DEFERRED_LOG = "eval {}: case {}/{} deferred (transient provider failure): {}"
+private const val RECALL_BOTH_PASSES_FAILED = "transient provider failure on both passes: %s"
+private const val RECALL_LOGGER_NAME = "agent-brain.eval.recall"
+private const val NO_RANK = "-"
 
 /** One graded case: the verdict plus every number the report needs, flat so JSON and SQL agree. */
 @Serializable
@@ -672,7 +681,7 @@ private sealed interface RecallGrade {
         override fun <R> fold(onGraded: (Graded) -> R, onDeferred: (Deferred) -> R): R = onGraded(this)
     }
 
-    data class Deferred(val index: Int, val case: RecallCase, val error: ProviderException) : RecallGrade {
+    data class Deferred(val index: Int, val case: RecallCase, val providerFailure: ProviderFailure) : RecallGrade {
         override fun <R> fold(onGraded: (Graded) -> R, onDeferred: (Deferred) -> R): R = onDeferred(this)
     }
 }
@@ -685,7 +694,7 @@ private sealed interface RecallGrade {
  * provider's words; nothing is ever silently dropped.
  */
 private class RecallGrader(private val suite: EvalSuite, private val options: EvalOptions) {
-    private val log = LoggerFactory.getLogger("agent-brain.eval.recall")
+    private val log = LoggerFactory.getLogger(RECALL_LOGGER_NAME)
 
     suspend fun grade(brain: Brain): List<CaseResult> {
         val cases = suite.cases.mapNotNull { it.recallOrNull() }
@@ -708,7 +717,7 @@ private class RecallGrader(private val suite: EvalSuite, private val options: Ev
                         durationMs = 0,
                         question = case.question,
                         expectedUri = case.uri,
-                        failure = "transient provider failure on both passes: ${failure.error.message}",
+                        failure = RECALL_BOTH_PASSES_FAILED.format(Locale.ROOT, failure.providerFailure.reason),
                     )
                 },
             )
@@ -717,28 +726,35 @@ private class RecallGrader(private val suite: EvalSuite, private val options: Ev
     }
 
     /** One recall case, or the transient provider failure that defers it to the second pass. */
+    @Suppress("TooGenericExceptionCaught") // edge classification: non-transient failures rethrow untouched
     private suspend fun gradeOne(brain: Brain, case: RecallCase, index: Int, total: Int): RecallGrade =
         try {
             val result = recallCase(case, inputs(brain, case))
             log.info(
-                "eval {}: case {}/{} rank={} {} ms",
+                RECALL_CASE_LOG,
                 suite.name,
                 index + 1,
                 total,
-                result.rank ?: "-",
+                result.rank ?: NO_RANK,
                 result.durationMs,
             )
             RecallGrade.Graded(index, result)
-        } catch (e: ProviderException) {
-            if (!e.transient) throw e
-            log.warn(
-                "eval {}: case {}/{} deferred (transient provider failure): {}",
-                suite.name,
-                index + 1,
-                total,
-                e.message,
-            )
-            RecallGrade.Deferred(index, case, e)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val failure = classifyProviderFailure(error)
+            if (failure.isTransient) {
+                log.warn(
+                    RECALL_DEFERRED_LOG,
+                    suite.name,
+                    index + 1,
+                    total,
+                    failure.reason,
+                )
+                RecallGrade.Deferred(index, case, failure)
+            } else {
+                throw error
+            }
         }
 
     /** The two retrievals one recall case needs, at production depth and at candidate depth. */

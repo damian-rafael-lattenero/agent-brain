@@ -62,6 +62,16 @@ class ProviderFailureTest {
     }
 
     @Test
+    fun `transience follows the failure case and the delegate flag`() {
+        assertThat(classifyProviderFailure(KapTimeoutException(Timeout(1.seconds))).isTransient).isTrue()
+        assertThat(classifyProviderFailure(IOException("down")).isTransient).isTrue()
+        assertThat(classifyProviderFailure(CircuitBreakerOpenException()).isTransient).isTrue()
+        assertThat(classifyProviderFailure(ProviderUnavailable("overloaded")).isTransient).isTrue()
+        assertThat(classifyProviderFailure(ProviderException("bad key")).isTransient).isFalse()
+        assertThat(classifyProviderFailure(IllegalStateException("bug")).isTransient).isFalse()
+    }
+
+    @Test
     fun `cancellation is never classified into a failure case`() {
         assertThatThrownBy { classifyProviderFailure(CancellationException("stop")) }
             .hasMessage("stop")
