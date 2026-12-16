@@ -6,6 +6,7 @@ import kap.Kap
 import kap.KapTimeoutException
 import kap.evalGraph
 import org.slf4j.LoggerFactory
+import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -50,9 +51,9 @@ class ResilientEmbeddingProvider(
             // read-path callers (CLI, HTTP, MCP) speak ProviderException, so
             // the boundary translates it (measured 16/12: the sentinel's rag
             // check reported only the stack frame `Main.kt:190`).
-            throw ProviderUnavailable(TIMEOUT_MESSAGE.format(timeout, attempts), e)
+            throw ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), e)
         } catch (e: CircuitBreakerOpenException) {
-            throw ProviderException(BREAKER_MESSAGE.format(e.message), e, transient = true)
+            throw ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, e.message), e, transient = true)
         }
 
     companion object {
