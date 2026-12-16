@@ -3,6 +3,7 @@ package dev.lattenero.brain.memory
 import arrow.core.Either
 import dev.lattenero.brain.embeddings.ProviderFailure
 import dev.lattenero.brain.embeddings.classifyProviderFailure
+import dev.lattenero.brain.embeddings.foldDefault
 import kap.Concurrency
 import kap.Delay
 import kap.HeartbeatInterval
@@ -160,17 +161,14 @@ class CorrectionWorker(
     /** The provider failed: the row is untouched (stays pending), one honest line. */
     private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome {
         val failure = classifyProviderFailure(error)
-        return failure.fold(
-            timedOut = { deferredOutcome(row, it) },
-            transport = { deferredOutcome(row, it) },
+        return failure.foldDefault(
+            base = { deferredOutcome(row, it) },
             breakerOpen = {
                 // An open breaker is the provider's self-healing state (16/11 law):
                 // it reads like any other outage here — the row stays pending for free.
                 log.warn(DEFERRED_BREAKER_LINE, row.id)
                 CorrectionOutcome.Deferred(row.id, it.reason)
             },
-            delegate = { deferredOutcome(row, it) },
-            unexpected = { deferredOutcome(row, it) },
         )
     }
 

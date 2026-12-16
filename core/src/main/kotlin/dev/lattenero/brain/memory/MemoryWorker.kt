@@ -4,6 +4,7 @@ import arrow.core.Either
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.ProviderFailure
 import dev.lattenero.brain.embeddings.classifyProviderFailure
+import dev.lattenero.brain.embeddings.foldDefault
 import dev.lattenero.brain.rag.EmbedPipeline
 import kap.Concurrency
 import kap.Delay
@@ -442,12 +443,9 @@ class MemoryWorker(
             } catch (invalid: ExtractionInvalid) {
                 ExtractionFailure.Invalid(invalid.reason, invalid.raw)
             } catch (other: Throwable) {
-                classifyProviderFailure(other).fold(
-                    timedOut = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
-                    transport = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
+                classifyProviderFailure(other).foldDefault(
+                    base = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
                     breakerOpen = { providerAttempt(attemptsSoFar, it, fromOpenBreaker = true) },
-                    delegate = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
-                    unexpected = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
                 )
             }
         }

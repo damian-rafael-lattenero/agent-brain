@@ -44,6 +44,18 @@ class ProviderFailureTest {
     }
 
     @Test
+    fun `foldDefault routes every case through base unless overridden`() {
+        val timeout = classifyProviderFailure(KapTimeoutException(Timeout(1.seconds)))
+        assertThat(timeout.foldDefault(base = { "base" })).isEqualTo("base")
+
+        val open = classifyProviderFailure(CircuitBreakerOpenException())
+        assertThat(open.foldDefault(base = { "base" }, breakerOpen = { "breaker" })).isEqualTo("breaker")
+
+        val transport = classifyProviderFailure(IOException("down"))
+        assertThat(transport.foldDefault(base = { "base" }, transport = { "transport" })).isEqualTo("transport")
+    }
+
+    @Test
     fun `a case without a message still carries its cause text`() {
         val failure = classifyProviderFailure(IllegalStateException())
         assertThat(failure.reason).contains("IllegalStateException")

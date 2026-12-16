@@ -65,7 +65,8 @@ class ResilientEmbeddingProvider(
  */
 private fun readFailure(timeout: Duration, attempts: Int): (ProviderFailure) -> Throwable =
     { failure ->
-        failure.fold(
+        failure.foldDefault(
+            base = { it.cause },
             timedOut = {
                 ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), it.cause)
             },
@@ -73,7 +74,5 @@ private fun readFailure(timeout: Duration, attempts: Int): (ProviderFailure) -> 
             breakerOpen = {
                 ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, it.cause.message), it.cause, transient = true)
             },
-            delegate = { it.cause },
-            unexpected = { it.cause },
         )
     }

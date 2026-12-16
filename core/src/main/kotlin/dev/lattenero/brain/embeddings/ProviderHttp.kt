@@ -117,7 +117,8 @@ private suspend fun postOrUnavailable(
             val failure = classifyProviderFailure(error)
             log.warn(TRANSPORT_FAILURE_LOG, transportLabel, failure.reason)
             Kap.failed(
-                failure.fold(
+                failure.foldDefault(
+                    base = { it.cause },
                     timedOut = {
                         ProviderUnavailable(
                             TRANSPORT_TIMED_OUT_LINE.format(Locale.ROOT, transportLabel, url),
@@ -130,9 +131,6 @@ private suspend fun postOrUnavailable(
                             it.cause,
                         )
                     },
-                    breakerOpen = { it.cause },
-                    delegate = { it.cause },
-                    unexpected = { it.cause },
                 ),
             )
         }

@@ -78,3 +78,23 @@ sealed interface ProviderFailure {
         ): R = unexpected(this)
     }
 }
+
+/**
+ * Base-case fold: every case routes to the generic [base] handler unless a
+ * named override is supplied. Still funnels through the exhaustive [fold], so
+ * adding a case breaks compilation here once and the base case is chosen
+ * explicitly.
+ */
+fun <R> ProviderFailure.foldDefault(
+    base: (ProviderFailure) -> R,
+    timedOut: (ProviderFailure.TimedOut) -> R = base,
+    transport: (ProviderFailure.Transport) -> R = base,
+    breakerOpen: (ProviderFailure.BreakerOpen) -> R = base,
+    delegate: (ProviderFailure.Delegate) -> R = base,
+): R = fold(
+    timedOut = timedOut,
+    transport = transport,
+    breakerOpen = breakerOpen,
+    delegate = delegate,
+    unexpected = base,
+)
