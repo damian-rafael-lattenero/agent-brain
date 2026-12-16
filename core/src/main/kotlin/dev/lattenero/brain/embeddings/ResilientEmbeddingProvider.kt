@@ -1,11 +1,8 @@
 package dev.lattenero.brain.embeddings
 
 import kap.CircuitBreaker
-import kap.CircuitBreakerOpenException
 import kap.Kap
-import kap.KapTimeoutException
 import kap.evalGraph
-import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 import java.util.Locale
 import kotlin.time.Duration
@@ -59,28 +56,24 @@ class ResilientEmbeddingProvider(
 }
 
 /**
- * Pure failure vocabulary at the read-path boundary: the chain's kap timeout
- * becomes [ProviderUnavailable], an open/half-open breaker a transient
- * [ProviderException], a delegate [ProviderException] keeps its type, and any
- * other throwable passes unchanged (a bug stays a bug). The typed catch ladder
- * is the classifier arm because TypeInspectionGate forbids `is`/`as` over the
- * foreign Throwable hierarchy; the mapper is a pure value-to-value function
- * applied inside the graph.
+ * Pure failure mapper at the read-path boundary: folds the shared
+ * [ProviderFailure] ADT into the read path's [ProviderException] vocabulary.
+ * A chain timeout becomes [ProviderUnavailable], a transport failure its
+ * provider-unavailable reason, an open/half-open breaker a transient
+ * [ProviderException], and delegate/unexpected failures keep their cause
+ * unchanged (a bug stays a bug).
  */
-@Suppress("TooGenericExceptionCaught")
-private fun readFailure(timeout: Duration, attempts: Int): (Throwable) -> Throwable =
-    { error ->
-        try {
-            throw error
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (e: KapTimeoutException) {
-            ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), e)
-        } catch (e: CircuitBreakerOpenException) {
-            ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, e.message), e, transient = true)
-        } catch (e: ProviderException) {
-            e
-        } catch (e: Throwable) {
-            e
-        }
+private fun readFailure(timeout: Duration, attempts: Int): (ProviderFailure) -> Throwable =
+    { failure ->
+        failure.fold(
+            timedOut = {
+                ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), it.cause)
+            },
+            transport = { ProviderUnavailable(it.reason, it.cause) },
+            breakerOpen = {
+                ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, it.cause.message), it.cause, transient = true)
+            },
+            delegate = { it.cause },
+            unexpected = { it.cause },
+        )
     }

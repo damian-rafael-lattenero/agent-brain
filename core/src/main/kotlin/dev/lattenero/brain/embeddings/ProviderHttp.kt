@@ -9,16 +9,54 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import kap.CircuitBreakerOpenException
+import kap.Kap
+import kap.KapTimeoutException
+import kap.evalGraph
+import kap.recoverWith
+import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.util.Locale
 
 /** How much of an error body a provider message previews. */
 const val PROVIDER_ERROR_TAIL = 200
 
+private const val LOGGER_NAME = "dev.lattenero.brain.embeddings.ProviderHttp"
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_SERVER_ERROR = 500
+private const val TRANSPORT_TIMED_OUT_LINE = "%s timed out at %s"
+private const val TRANSPORT_UNREACHABLE_LINE = "%s unreachable at %s (%s)"
+private const val TRANSPORT_FAILURE_LOG = "{}: transport failure before provider answer ({})"
+private const val PROVIDER_HTTP_ERROR_LINE = "%s %s -> HTTP %d: %s"
+private const val TRANSIENT_FAILURE_LOG = "{}: transient provider failure, left to the caller ({})"
 
-private val log = LoggerFactory.getLogger("dev.lattenero.brain.embeddings.ProviderHttp")
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
+
+/**
+ * The provider failure classifier at the one edge that owns Ktor's transport
+ * types: the typed catch ladder is the boundary parse (the type-inspection
+ * gate forbids `is`/`as` over the foreign Throwable hierarchy); cancellation
+ * always propagates and [ProviderFailure.Unexpected] holds the base case.
+ */
+@Suppress("TooGenericExceptionCaught")
+fun classifyProviderFailure(error: Throwable): ProviderFailure = try {
+    throw error
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (e: KapTimeoutException) {
+    ProviderFailure.TimedOut(e)
+} catch (e: HttpRequestTimeoutException) {
+    ProviderFailure.TimedOut(e)
+} catch (e: IOException) {
+    ProviderFailure.Transport(e)
+} catch (e: CircuitBreakerOpenException) {
+    ProviderFailure.BreakerOpen(e)
+} catch (e: ProviderException) {
+    ProviderFailure.Delegate(e)
+} catch (e: Throwable) {
+    ProviderFailure.Unexpected(e)
+}
 
 /**
  * Overloaded or failing server-side: the same request may succeed on a LATER
@@ -30,7 +68,7 @@ private val log = LoggerFactory.getLogger("dev.lattenero.brain.embeddings.Provid
 private fun HttpStatusCode.isTransient(): Boolean = value == HTTP_TOO_MANY_REQUESTS || value >= HTTP_SERVER_ERROR
 
 private fun providerHttpError(label: String, url: String, status: HttpStatusCode, tail: String): String =
-    "$label $url -> HTTP ${status.value}: $tail"
+    PROVIDER_HTTP_ERROR_LINE.format(Locale.ROOT, label, url, status.value, tail)
 
 /**
  * The ONE provider HTTP translation (reuse-first: it replaced four copies
@@ -57,28 +95,48 @@ suspend fun postForProvider(
     val tail = response.bodyAsText().take(PROVIDER_ERROR_TAIL)
     val failure = onError(url, status, tail)
     if (failure.transient) {
-        log.warn("{}: transient provider failure, left to the caller ({})", transportLabel, failure.message)
+        log.warn(TRANSIENT_FAILURE_LOG, transportLabel, failure.message)
     }
     throw failure
 }
 
-/** The transport edge: connection refused and timeouts are [ProviderUnavailable], never raw socket errors. */
+/** The transport edge: connection refused and timeouts become [ProviderUnavailable], never raw socket errors. */
 private suspend fun postOrUnavailable(
     client: HttpClient,
     url: String,
     transportLabel: String,
     request: HttpRequestBuilder.() -> Unit,
 ): HttpResponse =
-    try {
+    Kap {
         client.post(url) {
             contentType(ContentType.Application.Json)
             request()
         }
-    } catch (e: HttpRequestTimeoutException) {
-        throw ProviderUnavailable("$transportLabel timed out at $url", e)
-    } catch (e: IOException) {
-        throw ProviderUnavailable("$transportLabel unreachable at $url (${e.message})", e)
     }
+        .recoverWith { error ->
+            val failure = classifyProviderFailure(error)
+            log.warn(TRANSPORT_FAILURE_LOG, transportLabel, failure.reason)
+            Kap.failed(
+                failure.fold(
+                    timedOut = {
+                        ProviderUnavailable(
+                            TRANSPORT_TIMED_OUT_LINE.format(Locale.ROOT, transportLabel, url),
+                            it.cause,
+                        )
+                    },
+                    transport = {
+                        ProviderUnavailable(
+                            TRANSPORT_UNREACHABLE_LINE.format(Locale.ROOT, transportLabel, url, it.cause.message),
+                            it.cause,
+                        )
+                    },
+                    breakerOpen = { it.cause },
+                    delegate = { it.cause },
+                    unexpected = { it.cause },
+                ),
+            )
+        }
+        .evalGraph()
 
 /**
  * The ollama error translation (message-compatible with the four copies it

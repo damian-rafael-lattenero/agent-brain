@@ -2,8 +2,9 @@ package dev.lattenero.brain.memory
 
 import arrow.core.Either
 import dev.lattenero.brain.embeddings.EmbeddingProvider
+import dev.lattenero.brain.embeddings.ProviderFailure
+import dev.lattenero.brain.embeddings.classifyProviderFailure
 import dev.lattenero.brain.rag.EmbedPipeline
-import kap.CircuitBreakerOpenException
 import kap.Concurrency
 import kap.Delay
 import kap.HeartbeatInterval
@@ -425,27 +426,29 @@ class MemoryWorker(
          */
         @Suppress("TooGenericExceptionCaught") // every non-cancellation attempt failure gets a bin
         internal fun classify(e: Throwable, attemptsSoFar: Int, maxAttempts: Int): ExtractionFailure {
-            fun providerFailure(attempts: Int, reason: String, fromOpenBreaker: Boolean): ExtractionFailure =
+            fun providerAttempt(attempts: Int, failure: ProviderFailure, fromOpenBreaker: Boolean): ExtractionFailure =
                 if (attempts >= maxAttempts) {
-                    ExtractionFailure.GaveUp(attempts, reason)
+                    ExtractionFailure.GaveUp(attempts, failure.reason)
                 } else {
-                    ExtractionFailure.ProviderDown(attempts, reason, fromOpenBreaker)
+                    ExtractionFailure.ProviderDown(attempts, failure.reason, fromOpenBreaker)
                 }
 
+            // ExtractionInvalid is content, not a provider failure: it keeps
+            // its own bin; every other failure folds the shared provider ADT.
             return try {
                 throw e
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (invalid: ExtractionInvalid) {
                 ExtractionFailure.Invalid(invalid.reason, invalid.raw)
-            } catch (open: CircuitBreakerOpenException) {
-                // A breaker-open rejection defers FOR FREE — the provider's state,
-                // never the turn's budget (16/11 measured cascade: one giant turn
-                // opened the breaker and 12 queued turns burned to gave-up without
-                // a single model call).
-                providerFailure(attemptsSoFar, open.message ?: open.toString(), fromOpenBreaker = true)
-            } catch (other: Exception) {
-                providerFailure(attemptsSoFar + 1, other.message ?: other.toString(), fromOpenBreaker = false)
+            } catch (other: Throwable) {
+                classifyProviderFailure(other).fold(
+                    timedOut = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
+                    transport = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
+                    breakerOpen = { providerAttempt(attemptsSoFar, it, fromOpenBreaker = true) },
+                    delegate = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
+                    unexpected = { providerAttempt(attemptsSoFar + 1, it, fromOpenBreaker = false) },
+                )
             }
         }
 

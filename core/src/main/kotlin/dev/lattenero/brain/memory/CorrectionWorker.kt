@@ -1,7 +1,8 @@
 package dev.lattenero.brain.memory
 
 import arrow.core.Either
-import kap.CircuitBreakerOpenException
+import dev.lattenero.brain.embeddings.ProviderFailure
+import dev.lattenero.brain.embeddings.classifyProviderFailure
 import kap.Concurrency
 import kap.Delay
 import kap.HeartbeatInterval
@@ -23,7 +24,6 @@ import kap.evalGraph
 import kap.process
 import kap.repeat
 import kap.traverseSettled
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
@@ -31,7 +31,11 @@ import java.time.OffsetDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val log = LoggerFactory.getLogger("agent-brain.memory")
+private const val LOGGER_NAME = "agent-brain.memory"
+private const val DEFERRED_LINE = "correction extraction deferred for {} (stays pending): {}"
+private const val DEFERRED_BREAKER_LINE = "correction extraction deferred for {} (breaker open, stays pending)"
+
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 /**
  * Why one correction's extraction did not propose (plan U8) — the bins as
@@ -154,24 +158,26 @@ class CorrectionWorker(
     }
 
     /** The provider failed: the row is untouched (stays pending), one honest line. */
-    @Suppress("TooGenericExceptionCaught") // every provider failure becomes the deferred bin
-    private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome =
-        try {
-            throw error
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (open: CircuitBreakerOpenException) {
-            // An open breaker is the provider's self-healing state (16/11 law):
-            // it reads as any other outage here — the row stays pending for free.
-            log.warn("correction extraction deferred for {} (breaker open, stays pending)", row.id)
-            CorrectionOutcome.Deferred(row.id, open.message ?: open.toString())
-        } catch (other: Exception) {
-            log.warn(
-                "correction extraction deferred for {} (stays pending): {}",
-                row.id, other.message ?: other.toString(),
-            )
-            CorrectionOutcome.Deferred(row.id, other.message ?: other.toString())
-        }
+    private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome {
+        val failure = classifyProviderFailure(error)
+        return failure.fold(
+            timedOut = { deferredOutcome(row, it) },
+            transport = { deferredOutcome(row, it) },
+            breakerOpen = {
+                // An open breaker is the provider's self-healing state (16/11 law):
+                // it reads like any other outage here — the row stays pending for free.
+                log.warn(DEFERRED_BREAKER_LINE, row.id)
+                CorrectionOutcome.Deferred(row.id, it.reason)
+            },
+            delegate = { deferredOutcome(row, it) },
+            unexpected = { deferredOutcome(row, it) },
+        )
+    }
+
+    private fun deferredOutcome(row: CorrectionRow, failure: ProviderFailure): CorrectionOutcome {
+        log.warn(DEFERRED_LINE, row.id, failure.reason)
+        return CorrectionOutcome.Deferred(row.id, failure.reason)
+    }
 
     /** The judge answered without a usable rule: the evidence stamp lands, the row stays pending. */
     private suspend fun degraded(row: CorrectionRow, invalid: ExtractionInvalid): CorrectionOutcome {

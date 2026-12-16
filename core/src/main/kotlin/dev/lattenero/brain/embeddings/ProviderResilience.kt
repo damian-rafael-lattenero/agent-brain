@@ -41,12 +41,13 @@ object ProviderResilience {
  * phase names itself), as does the retry log (each pipeline says what it
  * retries).
  *
- * The optional [translateFailure] is the pure error mapper applied at the
- * chain's edge through kap's recoverWith, after the breaker: every
- * non-cancellation failure crosses it once and continues as [Kap.failed] of
- * the mapped error. The identity default keeps kap's vocabulary; a caller
- * with a domain error maps timeout/breaker failures inside the graph here
- * instead of wrapping evalGraph in a try/catch.
+ * The optional [translateFailure] is the pure mapper over [ProviderFailure]
+ * applied at the chain's edge through kap's recoverWith, after the breaker:
+ * every non-cancellation failure is classified once into the ADT and crosses
+ * the mapper once, continuing as [Kap.failed] of the mapped error. The
+ * identity default rethrows each case's cause, keeping kap's own vocabulary;
+ * a caller with a domain error folds the ADT inside the graph here instead
+ * of wrapping evalGraph in a try/catch.
  */
 @Suppress("LongParameterList") // one explicit chain contract; a config bag hides the wiring
 fun <A> Kap<A>.withProviderResilience(
@@ -54,7 +55,7 @@ fun <A> Kap<A>.withProviderResilience(
     attempts: Int,
     backoffBase: Duration,
     breaker: CircuitBreaker,
-    translateFailure: (Throwable) -> Throwable = { error -> error },
+    translateFailure: (ProviderFailure) -> Throwable = { failure -> failure.cause },
     onRetry: suspend (attempt: Int, error: Throwable, nextDelay: Duration) -> Unit,
 ): Kap<A> {
     val schedule = {
@@ -64,5 +65,5 @@ fun <A> Kap<A>.withProviderResilience(
     return timeoutAsFailure(Timeout(timeout))
         .retry(schedule, onRetry)
         .withCircuitBreaker(breaker)
-        .recoverWith { error -> Kap.failed(translateFailure(error)) }
+        .recoverWith { error -> Kap.failed(translateFailure(classifyProviderFailure(error))) }
 }
