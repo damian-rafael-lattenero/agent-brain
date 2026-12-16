@@ -65,7 +65,6 @@ import kap.Process
 import kap.ProcessHandle
 import kap.evalGraph
 import kap.catchingResult
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -195,7 +194,7 @@ fun main(args: Array<String>) {
 suspend fun run(args: Array<String>): Int {
     val command = args.firstOrNull() ?: return usage()
     val rest = args.drop(1)
-    return try {
+    return catchingResult {
         when (command) {
             "serve" -> serve()
             "migrate" -> migrate(status = "--status" in rest)
@@ -221,16 +220,17 @@ suspend fun run(args: Array<String>): Int {
             "rank-train" -> rankTrain(rest)
             else -> usage()
         }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Throwable) {
-        classifyCommandFailure(error).fold(
-            domain = { failure ->
-                fail(CLI_COMMAND_FAILED_LINE.format(Locale.ROOT, failure.area.label, failure.cause.message))
-            },
-            unexpected = { failure -> throw failure.cause },
-        )
-    }
+    }.fold(
+        onSuccess = { it },
+        onFailure = { error ->
+            classifyCommandFailure(error).fold(
+                domain = { failure ->
+                    fail(CLI_COMMAND_FAILED_LINE.format(Locale.ROOT, failure.area.label, failure.cause.message))
+                },
+                unexpected = { failure -> throw failure.cause },
+            )
+        },
+    )
 }
 
 /**

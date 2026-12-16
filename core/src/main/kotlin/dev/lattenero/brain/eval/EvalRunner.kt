@@ -19,9 +19,9 @@ import dev.lattenero.brain.rag.RetrievalTrace
 import kap.Kap
 import kap.Resource
 import kap.bracket
+import kap.catchingResult
 import kap.evalGraph
 import kap.recover
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
@@ -737,9 +737,8 @@ private class RecallGrader(private val suite: EvalSuite, private val options: Ev
     }
 
     /** One recall case, or the transient provider failure that defers it to the second pass. */
-    @Suppress("TooGenericExceptionCaught") // edge classification: non-transient failures rethrow untouched
     private suspend fun gradeOne(brain: Brain, case: RecallCase, index: Int, total: Int): RecallGrade =
-        try {
+        catchingResult {
             val result = recallCase(case, inputs(brain, case))
             log.info(
                 RECALL_CASE_LOG,
@@ -750,9 +749,7 @@ private class RecallGrader(private val suite: EvalSuite, private val options: Ev
                 result.durationMs,
             )
             RecallGrade.Graded(index, result)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
+        }.getOrElse { error ->
             val failure = classifyProviderFailure(error)
             if (failure.isTransient) {
                 log.warn(

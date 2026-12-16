@@ -470,11 +470,8 @@ object BrainServer {
             ManagedServer(server, hook)
         },
         release = { managed ->
-            try {
-                Runtime.getRuntime().removeShutdownHook(managed.shutdownHook)
-            } catch (_: IllegalStateException) {
-                // The JVM is already shutting down and the hook is running.
-            }
+            runCatching { Runtime.getRuntime().removeShutdownHook(managed.shutdownHook) }
+                .fold(onSuccess = { Unit }, onFailure = { Unit }) // JVM already shutting down: hook is running
             managed.server.stop(SHUTDOWN_GRACE_MS, SHUTDOWN_TIMEOUT_MS)
             log.info("agent-brain HTTP server stopped")
         },
