@@ -11,7 +11,6 @@ import dev.lattenero.brain.embeddings.ProviderHealth
 import dev.lattenero.brain.eval.EvalLedger
 import dev.lattenero.brain.eval.StoredRun
 import dev.lattenero.brain.memory.MemoryKind
-import dev.lattenero.brain.memory.MemoryRequestException
 import dev.lattenero.brain.memory.MemorySaveRequest
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemoryService
@@ -22,7 +21,6 @@ import dev.lattenero.brain.rag.IndexRequest
 import dev.lattenero.brain.rag.Indexer
 import dev.lattenero.brain.rag.QueryRequest
 import dev.lattenero.brain.rag.QuerySource
-import dev.lattenero.brain.rag.RagQueryException
 import dev.lattenero.brain.rag.RagQueryLogger
 import dev.lattenero.brain.rag.RagService
 import org.slf4j.LoggerFactory
@@ -53,6 +51,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import java.util.Locale
+
+private const val BAD_QUERY_HINT = "bad query"
+private const val BAD_REQUEST_HINT = "bad request"
+private const val BODY_ERROR_LINE = "%s: %s"
 
 private val log = LoggerFactory.getLogger("agent-brain")
 
@@ -146,6 +149,8 @@ val responseJson = Json {
 @Serializable
 data class ErrorResponse(val error: String)
 
+private data class ApiReply(val status: HttpStatusCode, val body: ErrorResponse)
+
 /**
  * Receive and decode the request body, answering a decode failure with a 400
  * that names the expected shape ([hint]). Cancellation is not a decode
@@ -154,16 +159,23 @@ data class ErrorResponse(val error: String)
  * [badRequest] are the effect edges, so the law is provable without an HTTP
  * engine.
  */
+@Suppress("TooGenericExceptionCaught") // decode boundary: every non-cancellation failure is a bad body
 internal suspend fun <T> receiveBodyOrBadRequest(
     hint: String,
     receive: suspend () -> T,
     badRequest: suspend (String) -> Unit,
 ): T? = try {
     receive()
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    badRequest("$hint: ${e.message}")
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Throwable) {
+    val reason: String = classifyApiError(error).fold(
+        badRequest = { BODY_ERROR_LINE.format(Locale.ROOT, hint, it.reason) },
+        unavailable = { BODY_ERROR_LINE.format(Locale.ROOT, hint, it.reason) },
+        unexpected = { BODY_ERROR_LINE.format(Locale.ROOT, hint, it.cause.message) },
+        fatal = { rethrowApiFailure(it.cause) },
+    )
+    badRequest(reason)
     null
 }
 
@@ -175,39 +187,50 @@ private suspend fun ApplicationCall.respondBadRequest(hint: String, reason: Stri
     respond(HttpStatusCode.BadRequest, ErrorResponse(reason ?: hint))
 }
 
-/** Typed route catches replace a generic exception-class check; cancellation always propagates. */
-private suspend fun ApplicationCall.runRagOrBadRequest(block: suspend () -> Unit) {
+/** Route failure classification: 400 for bad input, 503 for provider outage, rethrow for bugs. */
+@Suppress("TooGenericExceptionCaught") // route boundary: classify every failure once
+private suspend fun ApplicationCall.runApiOrBadRequest(hint: String, block: suspend () -> Unit) {
     try {
         block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: RagQueryException) {
-        respondBadRequest("bad query", e.message)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Throwable) {
+        val reply: ApiReply = classifyApiError(error).fold(
+            badRequest = { ApiReply(HttpStatusCode.BadRequest, ErrorResponse(it.reason ?: hint)) },
+            unavailable = { ApiReply(HttpStatusCode.ServiceUnavailable, ErrorResponse(it.reason ?: hint)) },
+            unexpected = { rethrowApiFailure(it.cause) },
+            fatal = { rethrowApiFailure(it.cause) },
+        )
+        respond(reply.status, reply.body)
     }
+}
+
+private suspend fun ApplicationCall.runRagOrBadRequest(block: suspend () -> Unit) {
+    runApiOrBadRequest(BAD_QUERY_HINT, block)
 }
 
 private suspend fun ApplicationCall.runMemoryOrBadRequest(block: suspend () -> Unit) {
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: MemoryRequestException) {
-        respondBadRequest("bad request", e.message)
-    }
+    runApiOrBadRequest(BAD_REQUEST_HINT, block)
 }
 
+@Suppress("TooGenericExceptionCaught") // argument boundary: classify every failure once
 internal suspend fun runIllegalArgumentOrBadRequest(
     hint: String,
     badRequest: suspend (String) -> Unit,
     block: suspend () -> Unit,
-): Unit =
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IllegalArgumentException) {
-        badRequest(e.message ?: hint)
-    }
+): Unit = try {
+    block()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Throwable) {
+    val reason: String? = classifyApiError(error).fold(
+        badRequest = { it.reason },
+        unavailable = { rethrowApiFailure(it.failure.cause) },
+        unexpected = { rethrowApiFailure(it.cause) },
+        fatal = { rethrowApiFailure(it.cause) },
+    )
+    badRequest(reason ?: hint)
+}
 
 private suspend fun ApplicationCall.runIllegalArgumentOrBadRequest(hint: String, block: suspend () -> Unit): Unit =
     runIllegalArgumentOrBadRequest(hint, { respondBadRequest(hint, it) }, block)

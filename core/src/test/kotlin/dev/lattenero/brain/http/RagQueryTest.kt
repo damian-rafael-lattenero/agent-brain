@@ -6,7 +6,9 @@ import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.chat.FakeChatProvider
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.embeddings.BaseProvider
 import dev.lattenero.brain.embeddings.FakeProvider
+import dev.lattenero.brain.embeddings.ProviderUnavailable
 import dev.lattenero.brain.rag.AnswerOutcome
 import dev.lattenero.brain.rag.AnswerResponse
 import dev.lattenero.brain.rag.AnswerService
@@ -32,6 +34,10 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.slf4j.LoggerFactory
+
+private const val LOGGER_NAME = "agent-brain.ragquery.test"
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 @Tag("e2e")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -115,6 +121,28 @@ class RagQueryTest {
                 setBody("""{"nope": 1}""")
             }
             assertThat(garbage.status).isEqualTo(HttpStatusCode.BadRequest)
+        }
+    }
+
+    @Test
+    fun `a provider outage on query answers 503 service unavailable`() = testApplication {
+        val broken = object : BaseProvider() {
+            override val name = "broken"
+            override val model = "broken-model"
+            override val dim = config.embedDim
+
+            override suspend fun embedAll(texts: List<String>): List<FloatArray> =
+                throw ProviderUnavailable("provider down")
+        }
+        Brain.resource(config, broken).use { brain ->
+            application { brainModule(brain.config, brain.readiness, brain.bus, brain.rag) }
+            log.info("provider outage probe: posting query")
+            val response = client.post("/rag/query") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"query": "kafka compatible broker keyed by session", "k": 1}""")
+            }
+            assertThat(response.status).isEqualTo(HttpStatusCode.ServiceUnavailable)
+            assertThat(response.bodyAsText()).contains("provider down")
         }
     }
 
