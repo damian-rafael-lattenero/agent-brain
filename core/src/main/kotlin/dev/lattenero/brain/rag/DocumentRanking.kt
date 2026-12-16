@@ -1,6 +1,8 @@
 package dev.lattenero.brain.rag
 
-import java.sql.SQLException
+import kap.Kap
+import kap.evalGraph
+import kap.recover
 
 /** One retrieval leg's ordered hits: a query text's chunk list or document-card list. */
 internal data class LegHits(
@@ -189,12 +191,14 @@ internal object DocumentCoverage {
     ): DocumentCoverageScores = if (reader == null || terms.isEmpty() || documents.isEmpty()) {
         emptyMap()
     } else {
-        try {
+        Kap {
             reader.contents(documents.map { it.docId.value }.toSet())
                 .entries.associate { (id, text) -> DocId(id) to lexicalCoverage(text, terms) }
-        } catch (e: SQLException) {
-            onFailure(e.message ?: "SQLException")
-            emptyMap()
         }
+            .recover { error ->
+                onFailure(error.message ?: error.toString())
+                emptyMap()
+            }
+            .evalGraph()
     }
 }

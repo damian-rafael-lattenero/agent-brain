@@ -5,6 +5,7 @@ import kap.CircuitBreakerOpenException
 import kap.Kap
 import kap.KapTimeoutException
 import kap.evalGraph
+import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 import java.util.Locale
 import kotlin.time.Duration
@@ -40,23 +41,46 @@ class ResilientEmbeddingProvider(
 ) : EmbeddingProvider by delegate {
 
     override suspend fun embed(texts: List<String>): List<FloatArray> =
-        try {
-            Kap { delegate.embed(texts) }
-                .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
-                    log.warn(RETRY_LOG, attempt, delay, error.toString())
-                }
-                .evalGraph()
-        } catch (e: KapTimeoutException) {
-            // The chain's timeout is a kap failure, not a ProviderException:
-            // read-path callers (CLI, HTTP, MCP) speak ProviderException, so
-            // the boundary translates it (measured 16/12: the sentinel's rag
-            // check reported only the stack frame `Main.kt:190`).
-            throw ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), e)
-        } catch (e: CircuitBreakerOpenException) {
-            throw ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, e.message), e, transient = true)
-        }
+        Kap { delegate.embed(texts) }
+            .withProviderResilience(
+                timeout,
+                attempts,
+                backoffBase,
+                breaker,
+                translateFailure = readFailure(timeout, attempts),
+            ) { attempt, error, delay ->
+                log.warn(RETRY_LOG, attempt, delay, error.toString())
+            }
+            .evalGraph()
 
     companion object {
         val DEFAULT_BACKOFF_BASE = 200.milliseconds
     }
 }
+
+/**
+ * Pure failure vocabulary at the read-path boundary: the chain's kap timeout
+ * becomes [ProviderUnavailable], an open/half-open breaker a transient
+ * [ProviderException], a delegate [ProviderException] keeps its type, and any
+ * other throwable passes unchanged (a bug stays a bug). The typed catch ladder
+ * is the classifier arm because TypeInspectionGate forbids `is`/`as` over the
+ * foreign Throwable hierarchy; the mapper is a pure value-to-value function
+ * applied inside the graph.
+ */
+@Suppress("TooGenericExceptionCaught")
+private fun readFailure(timeout: Duration, attempts: Int): (Throwable) -> Throwable =
+    { error ->
+        try {
+            throw error
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: KapTimeoutException) {
+            ProviderUnavailable(TIMEOUT_MESSAGE.format(Locale.ROOT, timeout, attempts), e)
+        } catch (e: CircuitBreakerOpenException) {
+            ProviderException(BREAKER_MESSAGE.format(Locale.ROOT, e.message), e, transient = true)
+        } catch (e: ProviderException) {
+            e
+        } catch (e: Throwable) {
+            e
+        }
+    }

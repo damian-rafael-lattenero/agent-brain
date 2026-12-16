@@ -3,8 +3,14 @@ package dev.lattenero.brain.embeddings
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.config.ConfigException
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
+import kap.Kap
+import kap.evalGraph
+import kap.map
+import kap.recover
 import kotlinx.serialization.Serializable
+import java.util.Locale
+
+private const val PROBE_OK_DETAIL = "embedded %d probe(s)"
 
 /**
  * A provider failure. [transient] answers one question: may the SAME request
@@ -73,16 +79,13 @@ abstract class BaseProvider : EmbeddingProvider {
 
     protected abstract suspend fun embedAll(texts: List<String>): List<FloatArray>
 
-    override suspend fun health(): ProviderHealth = try {
-        val vectors = embed(listOf(PROBE))
-        ProviderHealth(name, model, dim, ok = true, detail = "embedded ${vectors.size} probe(s)")
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ProviderException) {
-        ProviderHealth(name, model, dim, ok = false, detail = e.message ?: e.toString())
-    } catch (e: Exception) {
-        ProviderHealth(name, model, dim, ok = false, detail = e.toString())
-    }
+    override suspend fun health(): ProviderHealth =
+        Kap { embed(listOf(PROBE)) }
+            .map { vectors ->
+                ProviderHealth(name, model, dim, ok = true, detail = PROBE_OK_DETAIL.format(Locale.ROOT, vectors.size))
+            }
+            .recover { error -> ProviderHealth(name, model, dim, ok = false, detail = error.toString()) }
+            .evalGraph()
 
     companion object {
         const val PROBE = "agent-brain readiness probe"

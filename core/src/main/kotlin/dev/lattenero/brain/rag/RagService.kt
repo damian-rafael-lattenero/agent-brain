@@ -1,17 +1,19 @@
 package dev.lattenero.brain.rag
 
-import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.embeddings.EmbeddingProvider
-import dev.lattenero.brain.embeddings.ProviderException
+import kap.Kap
+import kap.bestEffort
+import kap.evalGraph
+import kap.map
+import kap.recover
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import java.sql.SQLException
 
 /**
  * `rerank` is the product default: the second stage named by the policy's
@@ -159,16 +161,21 @@ class RagService(
      * decomposition, HyDE, rerank) rides this shape, so a slow chat relay
      * degrades the stage instead of holding the query.
      */
-    private suspend fun chatAnswer(stage: String, call: suspend () -> ChatResult): ChatResult? {
-        val timed: ChatResult? = try {
-            withTimeoutOrNull(readChatDeadline) { call() }
-        } catch (e: ChatException) {
-            log.warn(CHAT_FAILED_LINE, stage, e.message)
-            return null
-        }
-        if (timed == null) log.warn(CHAT_TIMEOUT_LINE, stage, readChatDeadline)
-        return timed
-    }
+    private suspend fun chatAnswer(stage: String, call: suspend () -> ChatResult): ChatResult? =
+        Kap { withTimeoutOrNull(readChatDeadline) { call() } }
+            .map { result ->
+                if (result == null) {
+                    log.warn(CHAT_TIMEOUT_LINE, stage, readChatDeadline)
+                    null
+                } else {
+                    result
+                }
+            }
+            .recover { error ->
+                log.warn(CHAT_FAILED_LINE, stage, error.message)
+                null
+            }
+            .evalGraph()
 
     /** The public shape: callers that only serve a query do not pay for a trace they never read. */
     suspend fun query(request: QueryRequest): QueryResponse = execute(request).response
@@ -343,15 +350,12 @@ class RagService(
         val base = searchFused(legs, k, hyde, relaxed)
         val subQueries = decompose(text)
         val subLegs = subQueries.flatMap { sub ->
-            try {
-                retrieve(QueryExpansion.LegRole.SUB_QUERY, sub, k, relaxed)
-            } catch (e: ProviderException) {
-                log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
-                emptyList()
-            } catch (e: SQLException) {
-                log.warn("multi-hop: the sub-query leg failed ({}) — the other legs stand", e.message)
-                emptyList()
-            }
+            Kap { retrieve(QueryExpansion.LegRole.SUB_QUERY, sub, k, relaxed) }
+                .recover { error ->
+                    log.warn(SUB_QUERY_FAILED_LINE, error.message)
+                    emptyList()
+                }
+                .evalGraph()
         }
         return fuse(base.found + subLegs, k)
     }
@@ -434,8 +438,11 @@ class RagService(
         private const val CHAT_FAILED_LINE = "{}: chat call failed ({}): the stage degrades"
         private const val CHAT_TIMEOUT_LINE = "{}: chat call exceeded {}: the stage degrades"
         private const val RERANK_UNPARSABLE_LINE = "rerank: unparsable verdict ({} chars): {}"
+        private const val SUB_QUERY_FAILED_LINE = "multi-hop: the sub-query leg failed ({}) — the other legs stand"
     }
 }
+
+private const val CROSS_RERANK_FAILED_LINE = "cross rerank: the model call failed ({}) — the selection order stands"
 
 /** The second stage's result: the served hits, whether it was asked for, and whether it rode. */
 private data class RerankOutcome(val hits: List<Hit>, val requested: Boolean, val reranked: Boolean)
@@ -484,12 +491,10 @@ private class RerankDispatch(
     ): Pair<List<Hit>, Boolean> {
         val wired = crossEncoder
             ?: throw RagQueryException("cross rerank requested but no cross-encoder is wired")
-        val scores = try {
-            wired.score(query, candidates.map { it.content })
-        } catch (e: CrossEncoderException) {
-            log.warn("cross rerank: the model call failed ({}) — the selection order stands", e.message)
-            return candidates.take(k) to false
-        }
+        val scores: List<Double>? = Kap { wired.score(query, candidates.map { it.content }) }
+            .bestEffort { error -> log.warn(CROSS_RERANK_FAILED_LINE, error.message) }
+            .evalGraph()
+        if (scores == null) return candidates.take(k) to false
         val ordered = CrossEncoderRerank.select(candidates, scores, k)
         return if (stage == RerankStage.CROSS_THEN_LISTWISE && listwise != null) {
             listwise(query, ordered).first to true

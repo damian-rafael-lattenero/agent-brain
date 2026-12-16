@@ -1,6 +1,8 @@
 package dev.lattenero.brain.memory
 
-import kotlinx.coroutines.CancellationException
+import kap.Kap
+import kap.evalGraph
+import kap.recover
 
 /**
  * What one edge-building pass did, as a value: the counts per kind, or the
@@ -78,15 +80,10 @@ class EdgeBuilder(private val graph: MemoryGraphStore, private val halfLifeDays:
     }
 
     /** The degrade seam: any failure of the pass becomes [EdgeOutcome.Failed], never an exception.
-     *  Cancellation is NOT ours to swallow: it propagates untouched (fleet audit 17/11 —
-     *  runCatching over suspend laundered CE into Failed; the CE-arm ladder is the law).
-     *  The final Throwable arm is the doctrine's own Convert-to-value shape. */
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun guard(block: suspend () -> EdgeOutcome): EdgeOutcome = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        EdgeOutcome.Failed(e.message ?: e.toString())
-    }
+     *  kap's recover rethrows cancellation untouched (fleet audit 17/11 — runCatching over
+     *  suspend laundered CE into Failed) and converts every other failure to a value. */
+    private suspend fun guard(block: suspend () -> EdgeOutcome): EdgeOutcome =
+        Kap { block() }
+            .recover { error -> EdgeOutcome.Failed(error.message ?: error.toString()) }
+            .evalGraph()
 }

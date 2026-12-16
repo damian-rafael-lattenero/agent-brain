@@ -6,6 +6,7 @@ import kap.Kap
 import kap.RepeatCount
 import kap.Schedule
 import kap.Timeout
+import kap.recoverWith
 import kap.retry
 import kap.timeoutAsFailure
 import kap.withCircuitBreaker
@@ -39,12 +40,21 @@ object ProviderResilience {
  * by the circuit breaker. The phase trace stays at the call site (each
  * phase names itself), as does the retry log (each pipeline says what it
  * retries).
+ *
+ * The optional [translateFailure] is the pure error mapper applied at the
+ * chain's edge through kap's recoverWith, after the breaker: every
+ * non-cancellation failure crosses it once and continues as [Kap.failed] of
+ * the mapped error. The identity default keeps kap's vocabulary; a caller
+ * with a domain error maps timeout/breaker failures inside the graph here
+ * instead of wrapping evalGraph in a try/catch.
  */
+@Suppress("LongParameterList") // one explicit chain contract; a config bag hides the wiring
 fun <A> Kap<A>.withProviderResilience(
     timeout: Duration,
     attempts: Int,
     backoffBase: Duration,
     breaker: CircuitBreaker,
+    translateFailure: (Throwable) -> Throwable = { error -> error },
     onRetry: suspend (attempt: Int, error: Throwable, nextDelay: Duration) -> Unit,
 ): Kap<A> {
     val schedule = {
@@ -54,4 +64,5 @@ fun <A> Kap<A>.withProviderResilience(
     return timeoutAsFailure(Timeout(timeout))
         .retry(schedule, onRetry)
         .withCircuitBreaker(breaker)
+        .recoverWith { error -> Kap.failed(translateFailure(error)) }
 }

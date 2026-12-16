@@ -1,11 +1,17 @@
 package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.db.Database
-import kotlinx.coroutines.CancellationException
+import kap.Kap
+import kap.bestEffort
+import kap.evalGraph
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.time.OffsetDateTime
+import java.util.Locale
+
+private const val INSERT_FAILED_LINE = "rag query log: the insert failed (%s) — the query was still served"
+private const val EVIDENCE_VERDICT_LINE = "source %s: logged as evidence, never a usage case"
 
 /**
  * The application-specific eval's raw material: every REAL query the HTTP
@@ -57,72 +63,68 @@ class RagQueryLogger(private val db: Database) {
     }
 
     /**
-     * The catch is generic ON PURPOSE: the law is "never break the serve path",
-     * and any failure shape (SQL state, pool exhaustion, serialization) must
-     * degrade to a stderr line. The CE arm comes first (plan U15) and
-     * rethrows — a cancelled caller never reads a swallowed cancellation.
-     * The suppression is the audit's receipt: the generic catch IS the
-     * contract here, not a shortcut.
+     * Best-effort by construction: kap's bestEffort turns any insert failure
+     * shape (SQL state, pool exhaustion, serialization) into a stderr line and
+     * rethrows cancellation untouched (plan U15) — the query was still served.
      */
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun write(entry: LogEntry) {
+        Kap { insert(entry) }
+            .bestEffort { error -> System.err.println(INSERT_FAILED_LINE.format(Locale.ROOT, error.message)) }
+            .evalGraph()
+    }
+
+    private suspend fun insert(entry: LogEntry) {
         val entersQueue: Boolean = entry.source == QuerySource.Agent
-        try {
-            val chunkIds: String = json.encodeToString(
-                ListSerializer(Long.serializer()),
-                entry.hits.map { it.chunkId.value },
-            )
-            val topUris: String = json.encodeToString(
-                ListSerializer(String.serializer()),
-                entry.hits.map { it.uri },
-            )
-            val latencyMs = entry.latencyMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            val verdicts = if (entersQueue) {
-                null
+        val chunkIds: String = json.encodeToString(
+            ListSerializer(Long.serializer()),
+            entry.hits.map { it.chunkId.value },
+        )
+        val topUris: String = json.encodeToString(
+            ListSerializer(String.serializer()),
+            entry.hits.map { it.uri },
+        )
+        val latencyMs = entry.latencyMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val verdicts = if (entersQueue) {
+            null
+        } else {
+            EVIDENCE_VERDICT_LINE.format(Locale.ROOT, entry.source.wire)
+        }
+        val at = OffsetDateTime.now()
+        db.withDriver { brainDb ->
+            val answer = entry.answer
+            if (answer == null) {
+                brainDb.ragQueryLogQueries.insertRagQueryLog(
+                    query = entry.query,
+                    chunkIds = chunkIds,
+                    topUris = topUris,
+                    latencyMs = latencyMs,
+                    source = entry.source.wire,
+                    graded = !entersQueue,
+                    verdicts = verdicts,
+                    at = at,
+                )
             } else {
-                "source ${entry.source.wire}: logged as evidence, never a usage case"
+                val answerLog = answer.log()
+                brainDb.ragQueryLogQueries.insertRagAnswerLog(
+                    query = entry.query,
+                    chunkIds = chunkIds,
+                    topUris = topUris,
+                    latencyMs = latencyMs,
+                    source = entry.source.wire,
+                    graded = !entersQueue,
+                    verdicts = verdicts,
+                    at = at,
+                    answerStatus = answerLog.status.wire,
+                    answerText = answerLog.text,
+                    answerCitations = json.encodeToString(
+                        ListSerializer(Citation.serializer()),
+                        answerLog.citations,
+                    ),
+                    embedModel = answer.embedModel,
+                    chatModel = answer.chatModel,
+                    answerFailure = answerLog.failure,
+                )
             }
-            val at = OffsetDateTime.now()
-            db.withDriver { brainDb ->
-                val answer = entry.answer
-                if (answer == null) {
-                    brainDb.ragQueryLogQueries.insertRagQueryLog(
-                        query = entry.query,
-                        chunkIds = chunkIds,
-                        topUris = topUris,
-                        latencyMs = latencyMs,
-                        source = entry.source.wire,
-                        graded = !entersQueue,
-                        verdicts = verdicts,
-                        at = at,
-                    )
-                } else {
-                    val answerLog = answer.log()
-                    brainDb.ragQueryLogQueries.insertRagAnswerLog(
-                        query = entry.query,
-                        chunkIds = chunkIds,
-                        topUris = topUris,
-                        latencyMs = latencyMs,
-                        source = entry.source.wire,
-                        graded = !entersQueue,
-                        verdicts = verdicts,
-                        at = at,
-                        answerStatus = answerLog.status.wire,
-                        answerText = answerLog.text,
-                        answerCitations = json.encodeToString(
-                            ListSerializer(Citation.serializer()),
-                            answerLog.citations,
-                        ),
-                        embedModel = answer.embedModel,
-                        chatModel = answer.chatModel,
-                        answerFailure = answerLog.failure,
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            System.err.println("rag query log: the insert failed (${e.message}) — the query was still served")
         }
     }
 }

@@ -99,6 +99,19 @@ class ResilientEmbeddingProviderTest {
     }
 
     @Test
+    fun `an unexpected failure passes through undecorated`() = runTest {
+        val broken = object : BaseProvider() {
+            override val name = "broken"
+            override val model = "broken-model"
+            override val dim = 8
+            override suspend fun embedAll(texts: List<String>): List<FloatArray> =
+                throw IllegalStateException("schema bug")
+        }
+        assertThatThrownBy { runBlocking { resilient(broken, attempts = 1).embed(listOf("x")) } }
+            .hasMessage("schema bug")
+    }
+
+    @Test
     fun `identity and readiness delegate to the wrapped provider`() {
         val fake = FakeProvider(8)
         val wrapped = resilient(fake)

@@ -2,9 +2,11 @@ package dev.lattenero.brain.memory
 
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.json.JsonFields
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
+import kap.Kap
+import kap.Timeout
+import kap.evalGraph
+import kap.recover
+import kap.timeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -15,9 +17,13 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
+import java.util.Locale
 import kotlin.time.Duration
 
-private val log = LoggerFactory.getLogger("agent-brain.memory.verdict")
+private const val LOGGER_NAME = "agent-brain.memory.verdict"
+private const val SKIPPED_TIMEOUT_LINE = "verdict call timed out after %s"
+
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 /**
  * The relation between two memory statements, as the model judges it — the
@@ -117,21 +123,18 @@ object VerdictParser {
  */
 class VerdictJudge(private val chat: ChatProvider, private val timeout: Duration) {
     /** ONE verdict call per pair. Never throws (structured-concurrency cancellation excepted). */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException") // every provider failure is the skipped bin
     suspend fun judge(old: String, new: String): VerdictAttempt =
-        try {
-            withTimeout(timeout) {
-                val result = chat.completeJson(SYSTEM_PROMPT, userMessage(old, new), SCHEMA)
-                val element = VerdictParser.element(result.text)
-                VerdictAttempt.Decided(VerdictParser.parseElement(element), rationale(element))
-            }
-        } catch (e: TimeoutCancellationException) {
-            VerdictAttempt.Skipped("verdict call timed out after $timeout")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            VerdictAttempt.Skipped(e.message ?: e.toString())
+        Kap {
+            val result = chat.completeJson(SYSTEM_PROMPT, userMessage(old, new), SCHEMA)
+            val element = VerdictParser.element(result.text)
+            VerdictAttempt.Decided(VerdictParser.parseElement(element), rationale(element))
         }
+            .timeout(
+                Timeout(timeout),
+                Kap.of(VerdictAttempt.Skipped(SKIPPED_TIMEOUT_LINE.format(Locale.ROOT, timeout))),
+            )
+            .recover { error -> VerdictAttempt.Skipped(error.message ?: error.toString()) }
+            .evalGraph()
 
     /** Best-effort rationale for the report; an absent or non-string field degrades to empty. */
     private fun rationale(element: JsonElement?): String =

@@ -28,9 +28,11 @@ import dev.lattenero.brain.rag.RagService
 import org.slf4j.LoggerFactory
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import io.ktor.http.HttpStatusCode
+import kap.Kap
 import kap.KapTypeSafe
 import kap.ProcessHandle
 import kap.evalGraph
+import kap.recover
 import kotlin.time.TimeSource
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -119,22 +121,21 @@ class Readiness(
         )
     }
 
-    private suspend fun dbCheck(): DbCheck = try {
-        val state = migrator.status()
-        val pingable = db.ping()
-        val dimOk = state.embedDim == config.embedDim
-        DbCheck(
-            ok = pingable && state.pending.isEmpty() && dimOk,
-            applied = state.applied.size,
-            pending = state.pending,
-            embedDim = state.embedDim,
-            expectedEmbedDim = config.embedDim,
-        )
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        DbCheck(ok = false, expectedEmbedDim = config.embedDim, detail = e.toString())
-    }
+    private suspend fun dbCheck(): DbCheck =
+        Kap {
+            val state = migrator.status()
+            val pingable = db.ping()
+            val dimOk = state.embedDim == config.embedDim
+            DbCheck(
+                ok = pingable && state.pending.isEmpty() && dimOk,
+                applied = state.applied.size,
+                pending = state.pending,
+                embedDim = state.embedDim,
+                expectedEmbedDim = config.embedDim,
+            )
+        }
+            .recover { error -> DbCheck(ok = false, expectedEmbedDim = config.embedDim, detail = error.toString()) }
+            .evalGraph()
 }
 
 val responseJson = Json {
