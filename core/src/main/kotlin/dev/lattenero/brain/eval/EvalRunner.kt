@@ -1,7 +1,8 @@
 package dev.lattenero.brain.eval
 
 import dev.lattenero.brain.Brain
-import dev.lattenero.brain.chat.ChatException
+import dev.lattenero.brain.chat.CHAT_CALL_FAILED
+import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.embeddings.ProviderException
@@ -293,40 +294,42 @@ class EvalRunner(
     /** Retrieval plus one composed answer: a turn as the bot's caller would spend it. */
     private suspend fun groundedCases(brain: Brain): List<CaseResult> =
         suite.cases.mapNotNull { it.groundedOrNull() }.map { case ->
-        val mark = options.timeSource.markNow()
-        val hits = brain.rag.query(QueryRequest(case.question, k = case.k)).hits
-        val user = renderContext(case.question, hits)
-        val result = try {
-            brain.chat.completeJson(GROUNDED_SYSTEM, user, GROUNDED_SCHEMA)
-        } catch (e: ChatException) {
-            return@map CaseResult(
-                id = case.id,
-                ok = false,
-                durationMs = mark.elapsedNow().inWholeMilliseconds,
-                tokensEstimated = true,
-                question = case.question,
-                expectedUri = case.uri,
-                failure = "chat call failed: ${e.message}",
+            val mark = options.timeSource.markNow()
+            val hits = brain.rag.query(QueryRequest(case.question, k = case.k)).hits
+            val user = renderContext(case.question, hits)
+            brain.chat.call { completeJson(GROUNDED_SYSTEM, user, GROUNDED_SCHEMA) }.fold(
+                answered = { result ->
+                    val answer = EvalAssertions.parseGrounded(result.text)
+                    val check = EvalAssertions.grounded(case, hits, answer)
+                    CaseResult(
+                        id = case.id,
+                        ok = check.ok,
+                        durationMs = mark.elapsedNow().inWholeMilliseconds,
+                        promptTokens = result.promptTokens?.toLong()
+                            ?: Tokens.estimate(GROUNDED_SYSTEM) + Tokens.estimate(user),
+                        completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
+                        tokensEstimated = result.promptTokens == null || result.completionTokens == null,
+                        question = case.question,
+                        expectedUri = case.uri,
+                        supported = check.answerSupports,
+                        citedUris = check.citedUris,
+                        answer = answer?.answer,
+                        failure = check.failure,
+                    )
+                },
+                failed = { failure ->
+                    CaseResult(
+                        id = case.id,
+                        ok = false,
+                        durationMs = mark.elapsedNow().inWholeMilliseconds,
+                        tokensEstimated = true,
+                        question = case.question,
+                        expectedUri = case.uri,
+                        failure = failure.text(CHAT_CALL_FAILED),
+                    )
+                },
             )
         }
-        val answer = EvalAssertions.parseGrounded(result.text)
-        val check = EvalAssertions.grounded(case, hits, answer)
-        CaseResult(
-            id = case.id,
-            ok = check.ok,
-            durationMs = mark.elapsedNow().inWholeMilliseconds,
-            promptTokens = result.promptTokens?.toLong()
-                ?: Tokens.estimate(GROUNDED_SYSTEM) + Tokens.estimate(user),
-            completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
-            tokensEstimated = result.promptTokens == null || result.completionTokens == null,
-            question = case.question,
-            expectedUri = case.uri,
-            supported = check.answerSupports,
-            citedUris = check.citedUris,
-            answer = answer?.answer,
-            failure = check.failure,
-        )
-    }
 
     /** The production prompt, schema and parse bins: one raw call per case, no retries, so latency is the call's. */
     private suspend fun extractionCase(brain: Brain, case: ExtractionCase): CaseResult {
@@ -342,31 +345,35 @@ class EvalRunner(
         )
         val user = transcript.render(MemoryExtractor.TRANSCRIPT_CAP)
         val mark = options.timeSource.markNow()
-        val result = try {
-            brain.chat.completeJson(MemoryExtractor.SYSTEM_PROMPT, user, MemoryExtractor.SCHEMA)
-        } catch (e: ChatException) {
-            return CaseResult(
-                id = case.id,
-                ok = false,
-                durationMs = mark.elapsedNow().inWholeMilliseconds,
-                tokensEstimated = true,
-                failure = "chat call failed: ${e.message}",
-            )
-        }
-        val check = EvalAssertions.extraction(case.expect, MemoryExtractor.parseBins(result.text))
-        return CaseResult(
-            id = case.id,
-            ok = check.ok,
-            durationMs = mark.elapsedNow().inWholeMilliseconds,
-            promptTokens = result.promptTokens?.toLong()
-                ?: Tokens.estimate(MemoryExtractor.SYSTEM_PROMPT) + Tokens.estimate(user),
-            completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
-            tokensEstimated = result.promptTokens == null || result.completionTokens == null,
-            facts = check.facts,
-            decisions = check.decisions,
-            preferences = check.preferences,
-            summary = check.summary,
-            failure = check.failure,
+        return brain.chat.call {
+            completeJson(MemoryExtractor.SYSTEM_PROMPT, user, MemoryExtractor.SCHEMA)
+        }.fold(
+            answered = { result ->
+                val check = EvalAssertions.extraction(case.expect, MemoryExtractor.parseBins(result.text))
+                CaseResult(
+                    id = case.id,
+                    ok = check.ok,
+                    durationMs = mark.elapsedNow().inWholeMilliseconds,
+                    promptTokens = result.promptTokens?.toLong()
+                        ?: Tokens.estimate(MemoryExtractor.SYSTEM_PROMPT) + Tokens.estimate(user),
+                    completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
+                    tokensEstimated = result.promptTokens == null || result.completionTokens == null,
+                    facts = check.facts,
+                    decisions = check.decisions,
+                    preferences = check.preferences,
+                    summary = check.summary,
+                    failure = check.failure,
+                )
+            },
+            failed = { failure ->
+                CaseResult(
+                    id = case.id,
+                    ok = false,
+                    durationMs = mark.elapsedNow().inWholeMilliseconds,
+                    tokensEstimated = true,
+                    failure = failure.text(CHAT_CALL_FAILED),
+                )
+            },
         )
     }
 

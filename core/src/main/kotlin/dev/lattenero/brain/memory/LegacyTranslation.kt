@@ -1,9 +1,9 @@
 // lang-ok: quoted record — the owner's call is a verbatim quote with its English rendering beside it.
 package dev.lattenero.brain.memory
 
-import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
 import dev.lattenero.brain.chat.ChatResult
+import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.json.JsonFields
 import kotlinx.serialization.json.Json
@@ -19,6 +19,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.LocalDate
+import java.util.Locale
+
+private const val JUDGE_CALL_FAILED_LINE = "translate: the judge call failed (%s) — the batch stays untranslated"
 
 /**
  * The English-corpus migration (the owner's call 19/11 — "no me molestaría
@@ -123,12 +126,15 @@ class LegacyTranslation(
      */
     private suspend fun translateBatch(rows: List<Pair<Long, String>>, dryRun: Boolean): BatchResult {
         if (dryRun) return BatchResult(rows.size, rows.size, parseFailed = false)
-        val verdict: ChatResult? = try {
-            judge.completeJson(SYSTEM, renderBatch(rows.map { it.second }), SCHEMA)
-        } catch (e: ChatException) {
-            System.err.println("translate: the judge call failed (${e.message}) — the batch stays untranslated")
-            null
-        }
+        val verdict: ChatResult? = judge.call {
+            completeJson(SYSTEM, renderBatch(rows.map { it.second }), SCHEMA)
+        }.fold(
+            answered = { it },
+            failed = { failure ->
+                System.err.println(JUDGE_CALL_FAILED_LINE.format(Locale.ROOT, failure.reason))
+                null
+            },
+        )
         val parsed: Map<Int, String>? = verdict?.let {
             try {
                 TranslationBatch.parse(it.text, rows.size)

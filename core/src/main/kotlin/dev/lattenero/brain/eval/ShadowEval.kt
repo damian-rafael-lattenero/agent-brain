@@ -1,7 +1,8 @@
 package dev.lattenero.brain.eval
 
-import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.JUDGE_CALL_FAILED
+import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.json.JsonFields
@@ -18,8 +19,11 @@ import kotlinx.serialization.json.putJsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
+import java.util.Locale
 import java.util.UUID
 import kotlin.time.TimeSource
+
+private const val UNPARSABLE_VERDICT = "unparsable verdict: %s"
 
 /**
  * The shadow judge (plan v2 T1): the bot's COMPLETED turns, judge-graded
@@ -138,43 +142,47 @@ class ShadowEval(
         val prompt: String = fieldContent(promptRow.orEmpty(), "prompt").orEmpty()
         val user = renderTurn(prompt, reply)
         val mark = TimeSource.Monotonic.markNow()
-        return try {
-            val result = judge.completeJson(SYSTEM, user, SCHEMA)
-            val verdict = ShadowVerdict.parse(result.text)
-            CaseResult(
-                id = id,
-                ok = verdict.score >= PASS_SCORE,
-                durationMs = mark.elapsedNow().inWholeMilliseconds,
-                promptTokens = result.promptTokens?.toLong() ?: Tokens.estimate(SYSTEM) + Tokens.estimate(user),
-                completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
-                tokensEstimated = result.promptTokens == null || result.completionTokens == null,
-                question = prompt.ifBlank { null },
-                answer = reply.take(REPLY_CAP),
-                verdict = verdict.score.toString(),
-                summary = verdict.reason.take(REASON_CAP),
-                failure = null,
-            )
-        } catch (e: ChatException) {
-            CaseResult(
-                id = id,
-                ok = false,
-                durationMs = mark.elapsedNow().inWholeMilliseconds,
-                tokensEstimated = true,
-                question = prompt.ifBlank { null },
-                answer = reply.take(REPLY_CAP),
-                failure = "judge call failed: ${e.message}",
-            )
-        } catch (e: IllegalArgumentException) {
-            CaseResult(
-                id = id,
-                ok = false,
-                durationMs = mark.elapsedNow().inWholeMilliseconds,
-                tokensEstimated = true,
-                question = prompt.ifBlank { null },
-                answer = reply.take(REPLY_CAP),
-                failure = "unparsable verdict: ${e.message}",
-            )
-        }
+        return judge.call { completeJson(SYSTEM, user, SCHEMA) }.fold(
+            answered = { result ->
+                try {
+                    val verdict = ShadowVerdict.parse(result.text)
+                    CaseResult(
+                        id = id,
+                        ok = verdict.score >= PASS_SCORE,
+                        durationMs = mark.elapsedNow().inWholeMilliseconds,
+                        promptTokens = result.promptTokens?.toLong() ?: Tokens.estimate(SYSTEM) + Tokens.estimate(user),
+                        completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
+                        tokensEstimated = result.promptTokens == null || result.completionTokens == null,
+                        question = prompt.ifBlank { null },
+                        answer = reply.take(REPLY_CAP),
+                        verdict = verdict.score.toString(),
+                        summary = verdict.reason.take(REASON_CAP),
+                        failure = null,
+                    )
+                } catch (e: IllegalArgumentException) {
+                    CaseResult(
+                        id = id,
+                        ok = false,
+                        durationMs = mark.elapsedNow().inWholeMilliseconds,
+                        tokensEstimated = true,
+                        question = prompt.ifBlank { null },
+                        answer = reply.take(REPLY_CAP),
+                        failure = UNPARSABLE_VERDICT.format(Locale.ROOT, e.message),
+                    )
+                }
+            },
+            failed = { failure ->
+                CaseResult(
+                    id = id,
+                    ok = false,
+                    durationMs = mark.elapsedNow().inWholeMilliseconds,
+                    tokensEstimated = true,
+                    question = prompt.ifBlank { null },
+                    answer = reply.take(REPLY_CAP),
+                    failure = failure.text(JUDGE_CALL_FAILED),
+                )
+            },
+        )
     }
 
     private fun renderTurn(prompt: String, reply: String): String = buildString {

@@ -1,7 +1,8 @@
 package dev.lattenero.brain.eval
 
-import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.JUDGE_CALL_FAILED
+import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.FailedGraded
 import dev.lattenero.brain.json.JsonValues
@@ -179,21 +180,28 @@ class CorpusDoctor(private val db: Database, private val judge: ChatProvider) {
         if (degraded != null) {
             return DoctorCase(row.query, row.at.toString(), topUris, DoctorCause.UNCLASSIFIED, evidence = degraded)
         }
-        return try {
-            val result = judge.completeJson(SYSTEM, renderContext(row.query, chunks), SCHEMA)
-            val verdict = DoctorVerdict.parse(result.text)
-            DoctorCase(
-                query = row.query,
-                at = row.at.toString(),
-                servedUris = topUris,
-                cause = verdict.cause,
-                targetUri = verdict.targetUri.ifEmpty { null },
-                proposal = verdict.proposal.ifEmpty { null },
-            )
-        } catch (e: ChatException) {
-            DoctorCase(row.query, row.at.toString(), topUris, DoctorCause.UNCLASSIFIED,
-                evidence = "judge call failed: ${e.message}")
-        }
+        return judge.call { completeJson(SYSTEM, renderContext(row.query, chunks), SCHEMA) }.fold(
+            answered = { result ->
+                val verdict = DoctorVerdict.parse(result.text)
+                DoctorCase(
+                    query = row.query,
+                    at = row.at.toString(),
+                    servedUris = topUris,
+                    cause = verdict.cause,
+                    targetUri = verdict.targetUri.ifEmpty { null },
+                    proposal = verdict.proposal.ifEmpty { null },
+                )
+            },
+            failed = { failure ->
+                DoctorCase(
+                    query = row.query,
+                    at = row.at.toString(),
+                    servedUris = topUris,
+                    cause = DoctorCause.UNCLASSIFIED,
+                    evidence = failure.text(JUDGE_CALL_FAILED),
+                )
+            },
+        )
     }
 
     private data class DiagnosedChunk(val id: Long, val uri: String, val content: String)

@@ -1,7 +1,8 @@
 package dev.lattenero.brain.eval
 
-import dev.lattenero.brain.chat.ChatException
 import dev.lattenero.brain.chat.ChatProvider
+import dev.lattenero.brain.chat.JUDGE_CALL_FAILED
+import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.sq.UngradedSample
 import dev.lattenero.brain.json.JsonValues
@@ -21,8 +22,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.OffsetDateTime
+import java.util.Locale
 import java.util.UUID
 import kotlin.time.TimeSource
+
+private const val UNPARSABLE_VERDICT = "unparsable verdict: %s"
+private const val NO_RELEVANT_CHUNK = "no served chunk graded relevant"
 
 /**
  * The application-specific eval (the real-questions suite's missing sibling):
@@ -197,29 +202,33 @@ class UsageEval(
             )
         }
         val user = renderGradingContext(entry.query, chunks)
-        return try {
-            val result = judge.completeJson(SYSTEM, user, SCHEMA)
-            val verdict = UsageVerdict.parse(result.text, chunks.size)
-            CaseResult(
-                id = entry.rowId.toString(),
-                ok = verdict.ranks.isNotEmpty(),
-                durationMs = entry.latencyMs.toLong(),
-                promptTokens = result.promptTokens?.toLong() ?: Tokens.estimate(SYSTEM) + Tokens.estimate(user),
-                completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
-                tokensEstimated = result.promptTokens == null || result.completionTokens == null,
-                question = entry.query,
-                topUri = entry.topUris.firstOrNull(),
-                rank = verdict.ranks.firstOrNull(),
-                relevantCount = verdict.ranks.size,
-                answerEvidence = entry.answer,
-                verdictText = result.text.take(VERDICT_EVIDENCE_CAP),
-                failure = if (verdict.ranks.isEmpty()) "no served chunk graded relevant" else null,
-            )
-        } catch (e: ChatException) {
-            entry.gradingFailure("judge call failed: ${e.message}")
-        } catch (e: IllegalArgumentException) {
-            entry.gradingFailure("unparsable verdict: ${e.message}")
-        }
+        return judge.call { completeJson(SYSTEM, user, SCHEMA) }.fold(
+            answered = { result ->
+                try {
+                    val verdict = UsageVerdict.parse(result.text, chunks.size)
+                    CaseResult(
+                        id = entry.rowId.toString(),
+                        ok = verdict.ranks.isNotEmpty(),
+                        durationMs = entry.latencyMs.toLong(),
+                        promptTokens = result.promptTokens?.toLong() ?: Tokens.estimate(SYSTEM) + Tokens.estimate(user),
+                        completionTokens = result.completionTokens?.toLong() ?: Tokens.estimate(result.text),
+                        tokensEstimated = result.promptTokens == null || result.completionTokens == null,
+                        question = entry.query,
+                        topUri = entry.topUris.firstOrNull(),
+                        rank = verdict.ranks.firstOrNull(),
+                        relevantCount = verdict.ranks.size,
+                        answerEvidence = entry.answer,
+                        verdictText = result.text.take(VERDICT_EVIDENCE_CAP),
+                        failure = if (verdict.ranks.isEmpty()) NO_RELEVANT_CHUNK else null,
+                    )
+                } catch (e: IllegalArgumentException) {
+                    entry.gradingFailure(UNPARSABLE_VERDICT.format(Locale.ROOT, e.message))
+                }
+            },
+            failed = { failure ->
+                entry.gradingFailure(failure.text(JUDGE_CALL_FAILED))
+            },
+        )
     }
 
     private suspend fun markGraded(case: CaseResult) {
