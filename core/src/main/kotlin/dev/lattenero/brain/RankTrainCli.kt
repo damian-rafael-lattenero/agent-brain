@@ -4,11 +4,44 @@ import dev.lattenero.brain.rag.ListwiseRanker
 import dev.lattenero.brain.rag.PairwiseTrainer
 import dev.lattenero.brain.rag.RankerDatasetReader
 import dev.lattenero.brain.rag.RankerModel
+import kap.catchingResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+
+private const val RANK_TRAIN_FAIL_PREFIX = "rank-train: "
+
+private sealed interface RankTrainFailure {
+    val cause: Throwable
+
+    fun <R> fold(expected: (Expected) -> R, unexpected: (Unexpected) -> R): R
+
+    data class Expected(override val cause: Exception) : RankTrainFailure {
+        override fun <R> fold(expected: (Expected) -> R, unexpected: (Unexpected) -> R): R = expected(this)
+    }
+
+    data class Unexpected(override val cause: Throwable) : RankTrainFailure {
+        override fun <R> fold(expected: (Expected) -> R, unexpected: (Unexpected) -> R): R = unexpected(this)
+    }
+}
+
+@Suppress("TooGenericExceptionCaught")
+private fun classifyRankTrainFailure(error: Throwable): RankTrainFailure = try {
+    throw error
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (e: IOException) {
+    RankTrainFailure.Expected(e)
+} catch (e: SerializationException) {
+    RankTrainFailure.Expected(e)
+} catch (e: IllegalArgumentException) {
+    RankTrainFailure.Expected(e)
+} catch (e: Throwable) {
+    RankTrainFailure.Unexpected(e)
+}
 
 private val rankJson = Json { prettyPrint = true }
 
@@ -35,18 +68,19 @@ fun rankTrain(args: List<String>): Int {
     }
 }
 
-private fun trainingExit(out: Path, reports: List<Path>): Int = try {
-    train(out, reports)
-} catch (e: IOException) {
-    println("rank-train: ${e.message}")
-    EXIT_FAIL
-} catch (e: SerializationException) {
-    println("rank-train: ${e.message}")
-    EXIT_FAIL
-} catch (e: IllegalArgumentException) {
-    println("rank-train: ${e.message}")
-    EXIT_FAIL
-}
+private fun trainingExit(out: Path, reports: List<Path>): Int =
+    catchingResult { train(out, reports) }.fold(
+        onSuccess = { it },
+        onFailure = { error ->
+            classifyRankTrainFailure(error).fold(
+                expected = { e ->
+                    println(RANK_TRAIN_FAIL_PREFIX + e.cause.message)
+                    EXIT_FAIL
+                },
+                unexpected = { e -> throw e.cause },
+            )
+        },
+    )
 
 private fun train(out: Path, reports: List<Path>): Int {
     val dataset = RankerDatasetReader.fromReports(reports)

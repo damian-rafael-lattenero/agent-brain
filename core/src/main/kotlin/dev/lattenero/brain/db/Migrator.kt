@@ -1,8 +1,17 @@
 package dev.lattenero.brain.db
 
 import dev.lattenero.brain.config.Config
+import kap.catchingResult
+import org.slf4j.LoggerFactory
 import java.sql.Connection
-import java.sql.SQLException
+import java.util.Locale
+
+private const val MIGRATION_LOGGER_NAME = "agent-brain.migrator"
+private const val MIGRATION_APPLY_LOG = "applying migration {}"
+private const val MIGRATION_FAILED_LINE = "migration failed: %s"
+private const val INSERT_MIGRATION_SQL = "INSERT INTO schema_migrations (name) VALUES (?)"
+
+private val log = LoggerFactory.getLogger(MIGRATION_LOGGER_NAME)
 
 class MigrationException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
@@ -105,21 +114,28 @@ class Migrator(
             ensureLedger(conn)
             val applied = appliedNames(conn).toSet()
             val done = mutableListOf<String>()
-            try {
+            val migrationRun = catchingResult {
                 for (migration in migrations) {
                     if (migration.name in applied) continue
+                    log.info(MIGRATION_APPLY_LOG, migration.name)
                     // One transaction per migration: applied progress survives a later failure.
                     conn.inTransaction {
                         it.createStatement().use { st -> st.execute(Migrations.render(migration.sql, embedDim)) }
-                        it.prepareStatement("INSERT INTO schema_migrations (name) VALUES (?)").use { ps ->
+                        it.prepareStatement(INSERT_MIGRATION_SQL).use { ps ->
                             ps.setString(1, migration.name)
                             ps.executeUpdate()
                         }
                     }
                     done += migration.name
                 }
-            } catch (e: SQLException) {
-                throw MigrationException("migration failed: ${e.message}", e)
+            }
+            migrationRun.exceptionOrNull()?.let(::classifyMigrationFailure)?.let { failure ->
+                throw failure.fold(
+                    sql = {
+                        MigrationException(MIGRATION_FAILED_LINE.format(Locale.ROOT, it.cause.message), it.cause)
+                    },
+                    unexpected = { it.cause },
+                )
             }
             val stored = storedEmbedDim(conn)
             if (stored != null && stored != embedDim) {

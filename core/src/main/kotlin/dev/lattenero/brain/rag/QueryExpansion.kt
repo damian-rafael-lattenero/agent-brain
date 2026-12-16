@@ -1,8 +1,8 @@
 package dev.lattenero.brain.rag
 
 import dev.lattenero.brain.json.JsonFields
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -29,7 +29,7 @@ import kotlinx.serialization.json.putJsonObject
  */
 object QueryExpansion {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private const val KEY_QUERY = "query"
 
     private const val MAX_QUERY_CHARS = 400
 
@@ -134,9 +134,8 @@ object QueryExpansion {
      * case and whitespace (an English query restates to itself).
      */
     fun parse(raw: String, original: String): String? {
-        val restated = runCatching {
-            JsonFields.fieldContentOrNull(json.parseToJsonElement(raw.trim()), "query")
-        }.getOrNull()?.trim().orEmpty()
+        val restated = JsonFields.fieldContentOrNull(JsonValues.parseOrNull(raw.trim()), KEY_QUERY)
+            ?.trim().orEmpty()
         if (restated.isEmpty()) return null
         return restated.takeUnless { normalize(it) == normalize(original) }
     }

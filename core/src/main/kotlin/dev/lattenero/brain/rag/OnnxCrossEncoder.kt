@@ -2,23 +2,42 @@ package dev.lattenero.brain.rag
 
 import ai.djl.Device
 import ai.djl.Model
-import ai.djl.ModelException
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.djl.inference.Predictor
 import ai.djl.ndarray.NDList
 import ai.djl.ndarray.NDManager
 import ai.djl.translate.Batchifier
-import ai.djl.translate.TranslateException
 import ai.djl.translate.Translator
 import ai.djl.translate.TranslatorContext
 import ai.djl.util.PairList
+import kap.catchingResult
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
 import java.util.concurrent.Executors
+
+private const val INFERENCE_FAILED_LINE = "cross-encoder inference failed: %s"
+private const val LOAD_FAILED_LINE = "cross-encoder model failed to load: %s"
+private const val CROSS_ENCODER_NAME = "cross-encoder"
+private const val INTRA_OP_OPTION = "intraOpNumThreads"
+private const val INTER_OP_OPTION = "interOpNumThreads"
+private const val INTER_OP_THREADS = "1"
+private const val OPT_LEVEL_OPTION = "optLevel"
+private const val OPT_LEVEL_VALUE = "ALL_OPT"
+
+private fun crossEncoderError(error: Throwable): CrossEncoderException =
+    classifyCrossEncoderFailure(error).fold(
+        inference = {
+            CrossEncoderException(INFERENCE_FAILED_LINE.format(Locale.ROOT, it.cause.message), it.cause)
+        },
+        load = {
+            CrossEncoderException(LOAD_FAILED_LINE.format(Locale.ROOT, it.cause.message), it.cause)
+        },
+        unexpected = { throw it.cause },
+    )
 
 /**
  * The production cross-encoder: bge-reranker-base exported to int8 ONNX. The
@@ -53,14 +72,14 @@ class OnnxCrossEncoder private constructor(
         }
         val input = NDList(manager.create(ids), manager.create(masks))
         return try {
-            val output = predictor.predict(input)
+            val output = catchingResult { predictor.predict(input) }
+                .getOrElse { error -> throw crossEncoderError(error) }
             try {
-                output.singletonOrThrow().toFloatArray().map { it.toDouble() }
+                catchingResult { output.singletonOrThrow().toFloatArray().map { it.toDouble() } }
+                    .getOrElse { error -> throw crossEncoderError(error) }
             } finally {
                 output.close()
             }
-        } catch (e: TranslateException) {
-            throw CrossEncoderException("cross-encoder inference failed: ${e.message}", e)
         } finally {
             input.close()
         }
@@ -113,23 +132,20 @@ class OnnxCrossEncoder private constructor(
         }
 
         /** DJL's loader: the one place its checked failures become our value. */
-        private fun loadModel(modelFile: Path, threads: Int): Model = try {
-            Model.newInstance("cross-encoder", Device.cpu(), ENGINE).apply {
-                load(
-                    modelFile,
-                    null,
-                    mapOf(
-                        "intraOpNumThreads" to threads.toString(),
-                        "interOpNumThreads" to "1",
-                        "optLevel" to "ALL_OPT",
-                    ),
-                )
-            }
-        } catch (e: IOException) {
-            throw CrossEncoderException("cross-encoder model failed to load: ${e.message}", e)
-        } catch (e: ModelException) {
-            throw CrossEncoderException("cross-encoder model failed to load: ${e.message}", e)
-        }
+        private fun loadModel(modelFile: Path, threads: Int): Model =
+            catchingResult {
+                Model.newInstance(CROSS_ENCODER_NAME, Device.cpu(), ENGINE).apply {
+                    load(
+                        modelFile,
+                        null,
+                        mapOf(
+                            INTRA_OP_OPTION to threads.toString(),
+                            INTER_OP_OPTION to INTER_OP_THREADS,
+                            OPT_LEVEL_OPTION to OPT_LEVEL_VALUE,
+                        ),
+                    )
+                }
+            }.getOrElse { error -> throw crossEncoderError(error) }
     }
 }
 

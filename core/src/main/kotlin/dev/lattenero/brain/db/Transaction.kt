@@ -1,6 +1,5 @@
 package dev.lattenero.brain.db
 
-import kotlinx.coroutines.CancellationException
 import java.sql.Connection
 
 /**
@@ -12,19 +11,12 @@ import java.sql.Connection
  * succeeding one commits, and `autoCommit` is `true` again on success,
  * failure and cancel alike.
  */
-@Suppress("TooGenericExceptionCaught") // every non-cancellation failure must roll back
 fun <T> Connection.inTransaction(block: (Connection) -> T): T {
     autoCommit = false
     try {
-        val result = block(this)
-        commit()
-        return result
-    } catch (e: CancellationException) {
-        rollback()
-        throw e
-    } catch (e: Exception) {
-        rollback()
-        throw e
+        val outcome = runCatching { block(this).also { commit() } }
+        outcome.exceptionOrNull()?.let { rollback() }
+        return outcome.getOrThrow()
     } finally {
         autoCommit = true
     }

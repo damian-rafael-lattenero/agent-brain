@@ -1,9 +1,6 @@
 package dev.lattenero.brain
 
 import dev.lattenero.brain.config.Config
-import dev.lattenero.brain.config.ConfigException
-import dev.lattenero.brain.db.MigrationException
-import dev.lattenero.brain.embeddings.ProviderException
 import dev.lattenero.brain.http.BrainServer
 import dev.lattenero.brain.http.HttpClients
 import dev.lattenero.brain.http.ReadyResponse
@@ -42,7 +39,6 @@ import dev.lattenero.brain.memory.DreamReport
 import dev.lattenero.brain.memory.EdgeBackfillReport
 import dev.lattenero.brain.memory.Memory
 import dev.lattenero.brain.memory.MemoryDedup
-import dev.lattenero.brain.memory.MemoryRequestException
 import dev.lattenero.brain.memory.MemorySaveRequest
 import dev.lattenero.brain.memory.MemorySearchRequest
 import dev.lattenero.brain.memory.MemorySearchResponse
@@ -65,13 +61,11 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import dev.lattenero.brain.rag.QueryRequest
 import dev.lattenero.brain.rag.QueryResponse
-import dev.lattenero.brain.rag.RagQueryException
 import kap.Process
-import kap.ProcessExhaustedException
 import kap.ProcessHandle
-import kap.ProcessStoppedException
 import kap.evalGraph
 import kap.catchingResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,15 +80,22 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.io.IOException
 import java.nio.file.Path
-import java.sql.SQLException
 import java.time.OffsetDateTime
+import java.util.Locale
 import kotlin.system.exitProcess
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-private val log = LoggerFactory.getLogger("agent-brain")
+private const val MAIN_LOGGER_NAME = "agent-brain"
+private const val CLI_COMMAND_FAILED_LINE = "%s: %s"
+private const val INDEX_FAIL_PREFIX = "index: "
+private const val INDEX_REPOS_FAIL_PREFIX = "index-repos: "
+private const val EVAL_FAIL_PREFIX = "eval: "
+private const val HEALTH_UNREACHABLE_LINE = "health: %s unreachable (%s)"
+private const val PROCESS_STOPPED_LINE = "process {} stopped: {}"
+
+private val log = LoggerFactory.getLogger(MAIN_LOGGER_NAME)
 
 const val EXIT_OK = 0
 const val EXIT_FAIL = 1
@@ -190,6 +191,7 @@ fun main(args: Array<String>) {
     exitProcess(runBlocking { run(args) })
 }
 
+@Suppress("TooGenericExceptionCaught", "CyclomaticComplexMethod") // CLI boundary: dispatch + classifyCommandFailure
 suspend fun run(args: Array<String>): Int {
     val command = args.firstOrNull() ?: return usage()
     val rest = args.drop(1)
@@ -219,18 +221,15 @@ suspend fun run(args: Array<String>): Int {
             "rank-train" -> rankTrain(rest)
             else -> usage()
         }
-    } catch (e: ConfigException) {
-        fail("config: ${e.message}")
-    } catch (e: MigrationException) {
-        fail("migrate: ${e.message}")
-    } catch (e: ProviderException) {
-        fail("embed: ${e.message}")
-    } catch (e: RagQueryException) {
-        fail("query: ${e.message}")
-    } catch (e: MemoryRequestException) {
-        fail("memory: ${e.message}")
-    } catch (e: SQLException) {
-        fail("database: ${e.message}")
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Throwable) {
+        classifyCommandFailure(error).fold(
+            domain = { failure ->
+                fail(CLI_COMMAND_FAILED_LINE.format(Locale.ROOT, failure.area.label, failure.cause.message))
+            },
+            unexpected = { failure -> throw failure.cause },
+        )
     }
 }
 
@@ -311,13 +310,17 @@ private suspend fun holdUntilCancelled() {
 private fun CoroutineScope.startProcess(process: Process<*>): ProcessHandle<*> {
     val handle = process.startIn(this)
     launch {
-        try {
-            handle.await()
-        } catch (e: ProcessExhaustedException) {
-            log.error(PROCESS_EXHAUSTED_LINE, handle.name, e.cause?.message)
-            exitProcess(EXIT_FAIL)
-        } catch (e: ProcessStoppedException) {
-            log.info("process {} stopped: {}", handle.name, e.message)
+        catchingResult { handle.await() }.exceptionOrNull()?.let { error ->
+            classifyProcessFailure(error).fold(
+                exhausted = { e ->
+                    log.error(PROCESS_EXHAUSTED_LINE, handle.name, e.cause.message)
+                    exitProcess(EXIT_FAIL)
+                },
+                stopped = { e ->
+                    log.info(PROCESS_STOPPED_LINE, handle.name, e.cause.message)
+                },
+                unexpected = { e -> throw e.cause },
+            )
         }
     }
     return handle
@@ -347,15 +350,16 @@ private suspend fun index(args: List<String>): Int {
     if (globs.isEmpty()) return fail("index: no globs given and ${config.corpusFile} is empty or missing")
     return withBrain(config) { brain ->
         brain.migrator.apply()
-        val report = try {
+        val report = catchingResult {
             brain.indexer.indexGlobs(
                 globs,
                 force,
                 extraPrunedPathParts = if (repoPrune) Corpus.REPO_PRUNED_PATH_PARTS else emptyList(),
             )
-        } catch (e: IllegalArgumentException) {
-            return@withBrain fail("index: ${e.message}")
-        }
+        }.fold(
+            onSuccess = { it },
+            onFailure = { e -> return@withBrain fail(INDEX_FAIL_PREFIX + e.message) },
+        )
         printJson(responseJson.encodeToJsonElement(IndexReport.serializer(), report))
         if (report.failed.isEmpty()) EXIT_OK else EXIT_FAIL
     }
@@ -394,19 +398,18 @@ internal suspend fun indexRepos(args: List<String>, repos: Repos = Repos()): Int
     return runRepoIndex(request, repos)
 }
 
-private suspend fun runRepoIndex(request: RepoArgs, repos: Repos): Int {
-    val plan = try {
-        repos.plan(request.names)
-    } catch (e: IllegalArgumentException) {
-        return fail("index-repos: ${e.message}")
-    }
-    return if (request.dryRun) {
-        printJson(responseJson.encodeToJsonElement(RepoScanReport.serializer(), plan.report))
-        EXIT_OK
-    } else {
-        indexPlan(plan, request.force)
-    }
-}
+private suspend fun runRepoIndex(request: RepoArgs, repos: Repos): Int =
+    catchingResult { repos.plan(request.names) }.fold(
+        onSuccess = { plan ->
+            if (request.dryRun) {
+                printJson(responseJson.encodeToJsonElement(RepoScanReport.serializer(), plan.report))
+                EXIT_OK
+            } else {
+                indexPlan(plan, request.force)
+            }
+        },
+        onFailure = { e -> fail(INDEX_REPOS_FAIL_PREFIX + e.message) },
+    )
 
 private suspend fun indexPlan(plan: Repos.Plan, force: Boolean): Int {
     if (plan.repositories.none { it.present }) {
@@ -512,7 +515,7 @@ private suspend fun evalSuite(invocation: EvalInvocation): Int {
 }
 
 private suspend fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, strict: Boolean): Int {
-    val report = try {
+    val report = catchingResult {
         val models = ModelSpec.parseList(matrixSpec)
         val suites = if (invocation.gate == null) {
             invocation.suites
@@ -520,9 +523,7 @@ private suspend fun evalMatrix(invocation: EvalInvocation, matrixSpec: String, s
             invocation.suites.map { it.copy(gate = invocation.gate) }
         }
         EvalMatrixRunner(invocation.config, suites, models, invocation.prices).run()
-    } catch (e: IllegalArgumentException) {
-        return fail("eval: ${e.message}")
-    }
+    }.getOrElse { e -> return fail(EVAL_FAIL_PREFIX + e.message) }
     val markdown = EvalMatrixMarkdown.render(report)
     val json = responseJson.encodeToString(EvalMatrixReport.serializer(), report)
     writeArtifact(invocation.outDir, "matrix-${stamp(report.startedAt)}", markdown, json)
@@ -996,15 +997,18 @@ private suspend fun health(url: String?): Int {
     val config = Config.load()
     val target = url ?: "http://${config.httpHost}:${config.httpPort}/ready"
     return withBrain(config) { brain ->
-        try {
+        catchingResult {
             val response = brain.httpClient.get(target)
             val body = response.bodyAsText()
             println(body)
             val parsed = catchingResult { HttpClients.json.decodeFromString<ReadyResponse>(body) }
             if (response.status.value == 200 && parsed.getOrNull()?.ok == true) EXIT_OK else EXIT_FAIL
-        } catch (e: IOException) {
-            fail("health: $target unreachable (${e.message})")
-        }
+        }.fold(
+            onSuccess = { it },
+            onFailure = { e ->
+                fail(HEALTH_UNREACHABLE_LINE.format(Locale.ROOT, target, e.message))
+            },
+        )
     }
 }
 

@@ -8,6 +8,7 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.embeddings.ProviderFailure
 import dev.lattenero.brain.embeddings.classifyProviderFailure
 import dev.lattenero.brain.embeddings.isTransient
+import dev.lattenero.brain.io.FileIO
 import dev.lattenero.brain.memory.MemoryExtractor
 import dev.lattenero.brain.memory.Transcript
 import dev.lattenero.brain.rag.AnswerEvidence
@@ -19,6 +20,7 @@ import kap.Kap
 import kap.Resource
 import kap.bracket
 import kap.evalGraph
+import kap.recover
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
@@ -37,6 +39,15 @@ private const val RECALL_DEFERRED_LOG = "eval {}: case {}/{} deferred (transient
 private const val RECALL_BOTH_PASSES_FAILED = "transient provider failure on both passes: %s"
 private const val RECALL_LOGGER_NAME = "agent-brain.eval.recall"
 private const val NO_RANK = "-"
+private const val DROP_DATABASE_LINE = "DROP DATABASE IF EXISTS %s WITH (FORCE)"
+private const val DROP_LOG = "eval: dropping throwaway database {}"
+private const val DROP_FAILED_LINE = "eval: could not drop %s: %s"
+private const val CORPUS_REMOVE_LOG = "eval: removing eval corpus tree {}"
+private const val CORPUS_REMOVE_FAILED_LINE = "eval: could not remove the corpus tree %s: %s"
+private const val EVAL_LOGGER_NAME = "agent-brain.eval"
+private const val CORPUS_NOT_REMOVED_LINE = "eval: corpus tree %s was not fully removed"
+
+private val log = LoggerFactory.getLogger(EVAL_LOGGER_NAME)
 
 /** One graded case: the verdict plus every number the report needs, flat so JSON and SQL agree. */
 @Serializable
@@ -192,18 +203,17 @@ class EvalRunner(
             name
         },
         release = { name ->
-            try {
+            Kap {
+                log.info(DROP_LOG, name)
                 withAdminConnection { conn ->
-                    conn.createStatement().use { it.execute("DROP DATABASE IF EXISTS $name WITH (FORCE)") }
+                    conn.createStatement().use { it.execute(DROP_DATABASE_LINE.format(Locale.ROOT, name)) }
                 }
-            } catch (e: CancellationException) {
-                // A cancelled run must not swallow the cancellation here: the
-                // drop failure would be silent and the throwaway eval database
-                // would leak (at-least-once for cleanup too).
-                throw e
-            } catch (e: Exception) {
-                System.err.println("eval: could not drop $name: ${e.message}")
+                Unit
             }
+                .recover { error ->
+                    System.err.println(DROP_FAILED_LINE.format(Locale.ROOT, name, error.message))
+                }
+                .evalGraph()
         },
     )
 
@@ -469,11 +479,12 @@ class EvalRunner(
                 dir
             },
             release = { dir ->
-                val removed = runCatching { dir.toFile().deleteRecursively() }.getOrElse { e ->
-                    System.err.println("eval: could not remove the corpus tree $dir: ${e.message}")
+                log.info(CORPUS_REMOVE_LOG, dir)
+                val removed = FileIO.deleteRecursively(dir).getOrElse { e ->
+                    System.err.println(CORPUS_REMOVE_FAILED_LINE.format(Locale.ROOT, dir, e.message))
                     false
                 }
-                if (!removed) System.err.println("eval: corpus tree $dir was not fully removed")
+                if (!removed) System.err.println(CORPUS_NOT_REMOVED_LINE.format(Locale.ROOT, dir))
             },
         )
 

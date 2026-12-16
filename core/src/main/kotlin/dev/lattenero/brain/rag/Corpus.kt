@@ -1,11 +1,14 @@
 package dev.lattenero.brain.rag
 
+import dev.lattenero.brain.io.FileIO
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.PathMatcher
 import java.nio.file.Paths
 import java.security.MessageDigest
+
+private const val NOT_UTF8_SUFFIX = ": not UTF-8"
 
 /**
  * The corpus is a list of absolute globs (the cv repo's markdown tree, the
@@ -76,10 +79,13 @@ class Corpus(
                             skipped += "$uri: $size bytes > $maxBytes"
                             return@forEach
                         }
-                        val content = try {
-                            Files.readString(path)
-                        } catch (e: java.nio.charset.MalformedInputException) {
-                            skipped += "$uri: not UTF-8"
+                        val content = FileIO.readUtf8(path).fold(
+                            read = { it },
+                            invalidUtf8 = { null },
+                            failed = { error -> throw error },
+                        )
+                        if (content == null) {
+                            skipped += uri + NOT_UTF8_SUFFIX
                             return@forEach
                         }
                         val counted = English.count(content)

@@ -4,12 +4,14 @@ import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.eval.Cost
 import dev.lattenero.brain.eval.PriceTable
 import dev.lattenero.brain.json.JsonFields
-import kotlinx.coroutines.CancellationException
+import kap.catchingResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.slf4j.LoggerFactory
 import java.math.BigDecimal
 import java.time.OffsetDateTime
+
+private const val TURN_COSTS_FAILED_LINE = "turn_costs projection failed for {} ({})"
 
 /** One turn's ledger row — the pure projection of a bus event (priced, with its known flag). */
 data class TurnCostRow(
@@ -124,34 +126,33 @@ class TurnCosts(
 ) {
 
     /** Projects one event; the whole ledger's entry point (bus handler). */
-    // any failure is ONE log line: the source event is durable, the projection is derived
-    @Suppress("TooGenericExceptionCaught")
     suspend fun project(event: BusEvent) {
-        try {
-            TurnCostMap.signal(event)?.let { signal ->
-                feedback(event, signal)
-                return
-            }
-            val row = TurnCostMap.row(event, prices) ?: return
-            db.withDriver { brainDb ->
-                brainDb.turnCostsQueries.insertTurnCost(
-                    eventId = row.eventId,
-                    sid = row.sid,
-                    turn = row.turn,
-                    model = row.model,
-                    tokensIn = row.tokensIn,
-                    tokensOut = row.tokensOut,
-                    tokensTotal = row.tokensTotal,
-                    durationMs = row.durationMs,
-                    costUsd = row.costUsd,
-                    costKnown = row.costKnown,
-                    at = row.at,
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e // cancellation is not a projection failure
-        } catch (e: Exception) {
-            log.warn("turn_costs projection failed for {} ({})", event.id, e.message)
+        catchingResult { projectOrThrow(event) }.exceptionOrNull()?.let { error ->
+            log.warn(TURN_COSTS_FAILED_LINE, event.id, error.message)
+        }
+    }
+
+    // any failure is ONE log line: the source event is durable, the projection is derived
+    private suspend fun projectOrThrow(event: BusEvent) {
+        TurnCostMap.signal(event)?.let { signal ->
+            feedback(event, signal)
+            return
+        }
+        val row = TurnCostMap.row(event, prices) ?: return
+        db.withDriver { brainDb ->
+            brainDb.turnCostsQueries.insertTurnCost(
+                eventId = row.eventId,
+                sid = row.sid,
+                turn = row.turn,
+                model = row.model,
+                tokensIn = row.tokensIn,
+                tokensOut = row.tokensOut,
+                tokensTotal = row.tokensTotal,
+                durationMs = row.durationMs,
+                costUsd = row.costUsd,
+                costKnown = row.costKnown,
+                at = row.at,
+            )
         }
     }
 

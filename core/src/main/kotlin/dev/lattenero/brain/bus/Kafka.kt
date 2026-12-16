@@ -21,6 +21,7 @@ import kap.RestartDelay
 import kap.RestartPolicy
 import kap.Schedule
 import kap.TotalItems
+import kap.catchingResult
 import kap.evalGraph
 import kap.process
 import kap.recover
@@ -45,7 +46,10 @@ import java.util.concurrent.ExecutionException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration as KDuration
 
-private val log = LoggerFactory.getLogger("agent-brain.kafka")
+private const val KAFKA_LOGGER_NAME = "agent-brain.kafka"
+private const val KAFKA_CLOSE_FAILED_LINE = "consumer close: {}"
+
+private val log = LoggerFactory.getLogger(KAFKA_LOGGER_NAME)
 
 // Kafka's Properties API carries serializer/deserializer CLASS NAMES, not
 // values; these are its documented wire strings, with no reflection here.
@@ -58,6 +62,57 @@ typealias Partition = Int
 typealias Offset = Long
 typealias PartitionOffsets = Map<Partition, Offset>
 
+/** Kafka's adapter failures: an idempotent create's existing topic, a library failure, or a bug. */
+sealed interface KafkaFailure {
+    val cause: Throwable
+
+    fun <R> fold(
+        topicExists: (TopicExists) -> R,
+        failed: (Failed) -> R,
+        unexpected: (Unexpected) -> R,
+    ): R
+
+    data class TopicExists(override val cause: TopicExistsException) : KafkaFailure {
+        override fun <R> fold(
+            topicExists: (TopicExists) -> R,
+            failed: (Failed) -> R,
+            unexpected: (Unexpected) -> R,
+        ): R = topicExists(this)
+    }
+
+    data class Failed(override val cause: Exception) : KafkaFailure {
+        override fun <R> fold(
+            topicExists: (TopicExists) -> R,
+            failed: (Failed) -> R,
+            unexpected: (Unexpected) -> R,
+        ): R = failed(this)
+    }
+
+    data class Unexpected(override val cause: Throwable) : KafkaFailure {
+        override fun <R> fold(
+            topicExists: (TopicExists) -> R,
+            failed: (Failed) -> R,
+            unexpected: (Unexpected) -> R,
+        ): R = unexpected(this)
+    }
+}
+
+/** The one typed catch ladder at the Kafka adapter edge; cancellation propagates. */
+@Suppress("TooGenericExceptionCaught")
+private fun classifyKafkaFailure(error: Throwable): KafkaFailure = try {
+    throw error
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (exists: TopicExistsException) {
+    KafkaFailure.TopicExists(exists)
+} catch (wrapped: ExecutionException) {
+    classifyKafkaFailure(wrapped.cause ?: wrapped)
+} catch (e: Exception) {
+    KafkaFailure.Failed(e)
+} catch (e: Throwable) {
+    KafkaFailure.Unexpected(e)
+}
+
 /** Topic creation is idempotent; Redpanda would auto-create, but partitions are a decision, not a default. */
 object KafkaTopics {
     fun ensure(config: Config, topic: String = config.kafkaTopic) {
@@ -67,42 +122,36 @@ object KafkaTopics {
             put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, ADMIN_TIMEOUT_MS)
         }
         AdminClient.create(props).use { admin ->
-            try {
+            catchingResult {
                 admin.createTopics(listOf(NewTopic(topic, config.kafkaPartitions, 1.toShort()))).all().get()
-            } catch (e: ExecutionException) {
-                if (!topicAlreadyExists(e.cause ?: e)) throw e
+            }.exceptionOrNull()?.let { error ->
+                classifyKafkaFailure(error).fold(
+                    topicExists = { },
+                    failed = { throw it.cause },
+                    unexpected = { throw it.cause },
+                )
             }
         }
     }
 
-    // JUSTIFIED third-party adapter exception: Kafka wraps the topic's
-    // TopicExistsException inside ExecutionException, whose only recovery is
-    // this typed catch. Other library failures are rethrown as a value `false`.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private fun topicAlreadyExists(error: Throwable): Boolean =
-        try {
-            throw error
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (exists: TopicExistsException) {
-            true
-        } catch (other: Exception) {
-            false
-        }
-
-    fun reachable(bootstrap: String): Boolean = try {        val props = Properties().apply {
+    fun reachable(bootstrap: String): Boolean = catchingResult {
+        val props = Properties().apply {
             put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap)
             put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, PROBE_TIMEOUT_MS)
             put(AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, PROBE_TIMEOUT_MS)
         }
         AdminClient.create(props).use { it.listTopics().names().get() }
         true
-    } catch (e: CancellationException) {
-        // the calling thread was cancelled — not a reachability answer
-        throw e
-    } catch (e: Exception) {
-        false
-    }
+    }.fold(
+        onSuccess = { it },
+        onFailure = { error ->
+            classifyKafkaFailure(error).fold(
+                topicExists = { false },
+                failed = { false },
+                unexpected = { throw it.cause },
+            )
+        },
+    )
 
     const val ADMIN_TIMEOUT_MS = 10_000
     const val PROBE_TIMEOUT_MS = 3_000
@@ -386,12 +435,11 @@ class KafkaBusConsumer private constructor(
     // cancellation is already absorbed at this border, and the close must never
     // throw — a CancellationException here is the consumer's own close
     // complaint, not structured cancellation to propagate.
-    @Suppress("CancellationArmBeforeCatchAll")
     private fun closeQuietly(consumer: KafkaConsumer<String, String>) {
-        try {
+        catchingResult {
             consumer.close(org.apache.kafka.clients.consumer.CloseOptions.timeout(Duration.ofSeconds(CLOSE_TIMEOUT_S)))
-        } catch (e: Exception) {
-            log.debug("consumer close: {}", e.message)
+        }.exceptionOrNull()?.let { error ->
+            log.debug(KAFKA_CLOSE_FAILED_LINE, error.message)
         }
     }
 
