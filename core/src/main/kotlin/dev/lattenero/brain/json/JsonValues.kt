@@ -18,6 +18,10 @@ import kotlinx.serialization.json.jsonPrimitive
 object JsonValues {
     private val json = Json
 
+    /** Parses untrusted JSON text once; malformed text is an absent value. */
+    fun parseOrNull(text: String): JsonElement? =
+        runCatching { json.parseToJsonElement(text) }.getOrNull()
+
     fun objectOrNull(element: JsonElement?): JsonObject? =
         element?.let { runCatching { it.jsonObject }.getOrNull() }
 

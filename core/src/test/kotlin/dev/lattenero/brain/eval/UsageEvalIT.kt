@@ -11,7 +11,6 @@ import dev.lattenero.brain.rag.AnswerEvidence
 import dev.lattenero.brain.rag.Citation
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -249,13 +248,14 @@ class UsageEvalIT {
 
     @Test
     fun `verdict parse laws - range, dedup, unparsable`() {
-        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[1,3]}""", 5).ranks).containsExactly(1, 3)
+        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[1,3]}""", 5))
+            .isEqualTo(UsageEval.UsageVerdict(listOf(1, 3)))
         // Out-of-range and duplicates are noise, dropped; the rest sorted.
-        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[0,2,2,9]}""", 5).ranks).containsExactly(2)
-        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[]}""", 5).ranks).isEmpty()
-        assertThatThrownBy { UsageEval.UsageVerdict.parse("not json at all", 5) }
-            .hasMessageContaining("not json at all")
-        assertThatThrownBy { UsageEval.UsageVerdict.parse("""{"other":[]}""", 5) }
-            .hasMessage("missing 'relevant'")
+        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[0,2,2,9]}""", 5))
+            .isEqualTo(UsageEval.UsageVerdict(listOf(2)))
+        assertThat(UsageEval.UsageVerdict.parse("""{"relevant":[]}""", 5))
+            .isEqualTo(UsageEval.UsageVerdict(emptyList()))
+        assertThat(UsageEval.UsageVerdict.parse("not json at all", 5)).isNull()
+        assertThat(UsageEval.UsageVerdict.parse("""{"other":[]}""", 5)).isNull()
     }
 }

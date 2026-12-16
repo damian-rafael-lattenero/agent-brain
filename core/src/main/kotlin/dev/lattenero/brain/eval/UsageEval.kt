@@ -17,16 +17,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.OffsetDateTime
-import java.util.Locale
 import java.util.UUID
 import kotlin.time.TimeSource
 
-private const val UNPARSABLE_VERDICT = "unparsable verdict: %s"
+private const val UNPARSABLE_VERDICT = "unparsable verdict: malformed judge JSON"
 private const val NO_RELEVANT_CHUNK = "no served chunk graded relevant"
 
 /**
@@ -204,8 +201,10 @@ class UsageEval(
         val user = renderGradingContext(entry.query, chunks)
         return judge.call { completeJson(SYSTEM, user, SCHEMA) }.fold(
             answered = { result ->
-                try {
-                    val verdict = UsageVerdict.parse(result.text, chunks.size)
+                val verdict = UsageVerdict.parse(result.text, chunks.size)
+                if (verdict == null) {
+                    entry.gradingFailure(UNPARSABLE_VERDICT)
+                } else {
                     CaseResult(
                         id = entry.rowId.toString(),
                         ok = verdict.ranks.isNotEmpty(),
@@ -221,8 +220,6 @@ class UsageEval(
                         verdictText = result.text.take(VERDICT_EVIDENCE_CAP),
                         failure = if (verdict.ranks.isEmpty()) NO_RELEVANT_CHUNK else null,
                     )
-                } catch (e: IllegalArgumentException) {
-                    entry.gradingFailure(UNPARSABLE_VERDICT.format(Locale.ROOT, e.message))
                 }
             },
             failed = { failure ->
@@ -291,17 +288,19 @@ class UsageEval(
     /** The judge's verdict: which 1-based chunks genuinely help. Out-of-range indices are noise, dropped. */
     data class UsageVerdict(val ranks: List<Int>) {
         companion object {
-            private val json = Json { ignoreUnknownKeys = true }
+            private const val KEY_RELEVANT = "relevant"
 
-            fun parse(text: String, k: Int): UsageVerdict {
-                val root = json.parseToJsonElement(text).jsonObject
-                val relevant = root["relevant"]?.jsonArray ?: throw IllegalArgumentException("missing 'relevant'")
-                val ranks = relevant.mapNotNull(JsonValues::intOrNull)
-                    .filter { it in 1..k }
-                    .distinct()
-                    .sorted()
-                return UsageVerdict(ranks)
-            }
+            fun parse(text: String, k: Int): UsageVerdict? =
+                JsonValues.objectOrNull(JsonValues.parseOrNull(text))?.let { root ->
+                    JsonValues.arrayOrNull(root[KEY_RELEVANT])?.let { relevant ->
+                        UsageVerdict(
+                            relevant.mapNotNull(JsonValues::intOrNull)
+                                .filter { it in 1..k }
+                                .distinct()
+                                .sorted(),
+                        )
+                    }
+                }
         }
     }
 

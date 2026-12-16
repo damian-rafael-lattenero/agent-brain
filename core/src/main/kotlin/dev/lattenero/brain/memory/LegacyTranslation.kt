@@ -6,22 +6,18 @@ import dev.lattenero.brain.chat.ChatResult
 import dev.lattenero.brain.chat.call
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.json.JsonFields
-import kotlinx.serialization.json.Json
+import dev.lattenero.brain.json.JsonValues
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.time.LocalDate
 import java.util.Locale
 
 private const val JUDGE_CALL_FAILED_LINE = "translate: the judge call failed (%s) — the batch stays untranslated"
+private const val UNPARSABLE_VERDICT_LINE = "translate: unparsable verdict — the batch stays untranslated"
 
 /**
  * The English-corpus migration (the owner's call 19/11 — "no me molestaría
@@ -135,14 +131,10 @@ class LegacyTranslation(
                 null
             },
         )
-        val parsed: Map<Int, String>? = verdict?.let {
-            try {
-                TranslationBatch.parse(it.text, rows.size)
-            } catch (e: IllegalArgumentException) {
-                System.err.println("translate: unparsable verdict (${e.message}) — the batch stays untranslated")
-                null
-            }
+        val parsed: Map<Int, String>? = verdict?.let { result ->
+            TranslationBatch.parse(result.text, rows.size)
         }
+        if (verdict != null && parsed == null) System.err.println(UNPARSABLE_VERDICT_LINE)
         // Positional join: the judge's n is the 1-based index of the batch.
         val englishByPosition: Map<Int, String> = parsed.orEmpty()
         val translated: Int = rows.foldIndexed(0) { index, acc, row ->
@@ -173,20 +165,22 @@ class LegacyTranslation(
 
     /** The judge's translation batch: POSITION n → English text. */
     object TranslationBatch {
-        private val json = Json { ignoreUnknownKeys = true }
+        private const val KEY_ITEMS = "items"
+        private const val KEY_N = "n"
+        private const val KEY_EN = "en"
 
-        fun parse(text: String, expectedMax: Int): Map<Int, String> {
-            val root = json.parseToJsonElement(text)
-            val items = JsonFields.fieldArrayOrNull(root, "items")
-                ?: throw IllegalArgumentException("missing 'items'")
-            // mapNotNull: the per-item skips are lambda returns, not loop jumps.
-            return items.mapNotNull { element ->
-                val n = JsonFields.fieldIntOrNull(element, "n") ?: return@mapNotNull null
-                val en = JsonFields.fieldContentOrNull(element, "en") ?: return@mapNotNull null
-                if (n !in 1..expectedMax || en.isBlank()) return@mapNotNull null
-                n to en.trim()
-            }.toMap()
-        }
+        fun parse(text: String, expectedMax: Int): Map<Int, String>? =
+            JsonValues.parseOrNull(text)?.let { root ->
+                JsonFields.fieldArrayOrNull(root, KEY_ITEMS)?.let { items ->
+                    // mapNotNull: the per-item skips are lambda returns, not loop jumps.
+                    items.mapNotNull { element ->
+                        val n = JsonFields.fieldIntOrNull(element, KEY_N) ?: return@mapNotNull null
+                        val en = JsonFields.fieldContentOrNull(element, KEY_EN) ?: return@mapNotNull null
+                        if (n !in 1..expectedMax || en.isBlank()) return@mapNotNull null
+                        n to en.trim()
+                    }.toMap()
+                }
+            }
     }
 
     companion object {

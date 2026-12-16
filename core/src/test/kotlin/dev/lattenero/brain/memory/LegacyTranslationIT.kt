@@ -120,18 +120,16 @@ class LegacyTranslationIT {
 
     @Test
     fun `the verdict parse keeps positional numbers and rejects a missing items array`() {
-        val parsed = LegacyTranslation.TranslationBatch.parse(
-            """{"items":[{"n":1,"en":"a"},{"n":4,"en":"out of band"}]}""", 2,
+        val parsed = requireNotNull(
+            LegacyTranslation.TranslationBatch.parse(
+                """{"items":[{"n":1,"en":"a"},{"n":4,"en":"out of band"}]}""", 2,
+            ),
         )
         // Out-of-band positions are noise, dropped.
         assertThat(parsed.keys).containsExactly(1)
         assertThat(parsed[1]).isEqualTo("a")
 
-        org.assertj.core.api.Assertions.assertThatThrownBy {
-            LegacyTranslation.TranslationBatch.parse("rambled", 2)
-        }.hasMessageContaining("items")
-        org.assertj.core.api.Assertions.assertThatThrownBy {
-            LegacyTranslation.TranslationBatch.parse("""{"other":[]}""", 2)
-        }.hasMessage("missing 'items'")
+        assertThat(LegacyTranslation.TranslationBatch.parse("rambled", 2)).isNull()
+        assertThat(LegacyTranslation.TranslationBatch.parse("""{"other":[]}""", 2)).isNull()
     }
 }

@@ -9,7 +9,6 @@ import dev.lattenero.brain.db.Migrator
 import dev.lattenero.brain.db.sq.BrainDb
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -129,12 +128,10 @@ class ShadowEvalIT {
 
     @Test
     fun `verdict parse laws - score range, reason, unparsable`() {
-        assertThat(ShadowEval.ShadowVerdict.parse("""{"score":5,"reason":"ok"}""").score).isEqualTo(5)
-        assertThatThrownBy { ShadowEval.ShadowVerdict.parse("""{"score":9,"reason":"x"}""") }
-            .hasMessage("score 9 outside 1..5")
-        assertThatThrownBy { ShadowEval.ShadowVerdict.parse("""{"reason":"no score"}""") }
-            .hasMessage("missing 'score'")
-        assertThatThrownBy { ShadowEval.ShadowVerdict.parse("rambled") }
-            .hasMessageContaining("not a JSON object")
+        assertThat(ShadowEval.ShadowVerdict.parse("""{"score":5,"reason":"ok"}"""))
+            .isEqualTo(ShadowEval.ShadowVerdict(5, "ok"))
+        assertThat(ShadowEval.ShadowVerdict.parse("""{"score":9,"reason":"x"}""")).isNull()
+        assertThat(ShadowEval.ShadowVerdict.parse("""{"reason":"no score"}""")).isNull()
+        assertThat(ShadowEval.ShadowVerdict.parse("rambled")).isNull()
     }
 }

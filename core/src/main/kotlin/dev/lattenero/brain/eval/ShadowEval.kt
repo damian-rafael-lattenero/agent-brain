@@ -19,11 +19,10 @@ import kotlinx.serialization.json.putJsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
-import java.util.Locale
 import java.util.UUID
 import kotlin.time.TimeSource
 
-private const val UNPARSABLE_VERDICT = "unparsable verdict: %s"
+private const val UNPARSABLE_VERDICT = "unparsable verdict: malformed judge JSON"
 
 /**
  * The shadow judge (plan v2 T1): the bot's COMPLETED turns, judge-graded
@@ -144,8 +143,18 @@ class ShadowEval(
         val mark = TimeSource.Monotonic.markNow()
         return judge.call { completeJson(SYSTEM, user, SCHEMA) }.fold(
             answered = { result ->
-                try {
-                    val verdict = ShadowVerdict.parse(result.text)
+                val verdict = ShadowVerdict.parse(result.text)
+                if (verdict == null) {
+                    CaseResult(
+                        id = id,
+                        ok = false,
+                        durationMs = mark.elapsedNow().inWholeMilliseconds,
+                        tokensEstimated = true,
+                        question = prompt.ifBlank { null },
+                        answer = reply.take(REPLY_CAP),
+                        failure = UNPARSABLE_VERDICT,
+                    )
+                } else {
                     CaseResult(
                         id = id,
                         ok = verdict.score >= PASS_SCORE,
@@ -158,16 +167,6 @@ class ShadowEval(
                         verdict = verdict.score.toString(),
                         summary = verdict.reason.take(REASON_CAP),
                         failure = null,
-                    )
-                } catch (e: IllegalArgumentException) {
-                    CaseResult(
-                        id = id,
-                        ok = false,
-                        durationMs = mark.elapsedNow().inWholeMilliseconds,
-                        tokensEstimated = true,
-                        question = prompt.ifBlank { null },
-                        answer = reply.take(REPLY_CAP),
-                        failure = UNPARSABLE_VERDICT.format(Locale.ROOT, e.message),
                     )
                 }
             },
@@ -193,18 +192,18 @@ class ShadowEval(
     /** The judge's verdict: one rubric score over the named criteria + a one-line reason. */
     data class ShadowVerdict(val score: Int, val reason: String) {
         companion object {
-            private val json = Json { ignoreUnknownKeys = true }
+            private const val KEY_SCORE = "score"
+            private const val KEY_REASON = "reason"
 
-            fun parse(text: String): ShadowVerdict {
-                val root = JsonValues.objectOrNull(json.parseToJsonElement(text))
-                    ?: throw IllegalArgumentException("verdict is not a JSON object")
-                val score = JsonValues.intOrNull(root["score"])
-                    ?: throw IllegalArgumentException("missing 'score'")
-                // require: the caller grades this case FAILED on the message.
-                require(score in MIN_SCORE..MAX_SCORE) { "score $score outside $MIN_SCORE..$MAX_SCORE" }
-                val reason = JsonValues.contentOrNull(root["reason"]).orEmpty()
-                return ShadowVerdict(score, reason)
-            }
+            fun parse(text: String): ShadowVerdict? =
+                JsonValues.objectOrNull(JsonValues.parseOrNull(text))?.let { root ->
+                    val score = JsonValues.intOrNull(root[KEY_SCORE])
+                    if (score == null || score !in MIN_SCORE..MAX_SCORE) {
+                        null
+                    } else {
+                        ShadowVerdict(score, JsonValues.contentOrNull(root[KEY_REASON]).orEmpty())
+                    }
+                }
         }
     }
 
