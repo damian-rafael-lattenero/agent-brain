@@ -219,7 +219,7 @@ data class Config(
         const val BUS_TRANSPORT_KAFKA = "kafka"
         val BUS_TRANSPORTS: Set<String> = setOf(BUS_TRANSPORT_FILE, BUS_TRANSPORT_KAFKA)
 
-        /** The read path's embed deadline knob: env AB_READ_TIMEOUT_S over config.json over 10 s. */
+        /** The read path's embed deadline knob: env AB_READ_TIMEOUT_S over config.json over 20 s. */
         const val READ_TIMEOUT_S = "read_timeout_s"
 
         val TEXT_DEFAULTS: Map<String, String> = linkedMapOf(
@@ -278,7 +278,7 @@ data class Config(
             "embed_breaker_failures" to 5,
             "embed_breaker_reset_s" to 30,
             "kafka_partitions" to 3,
-            READ_TIMEOUT_S to 10,
+            READ_TIMEOUT_S to 20,
         )
 
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = linkedMapOf(
