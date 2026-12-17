@@ -2,7 +2,7 @@
   "name": "real-questions",
   "kind": "recall",
   "gate": 0.8,
-  "description": "The day's real questions, as asked: every question below was asked by the owner or the agent during the 16/11 extraction-cascade arc (English since the 26/11 sweep), and each must retrieve the document that holds its answer in the top 5 hybrid hits. Unlike recall-core (curated paraphrase pairs), this suite is the usage truth: it grows every time a real question exposes a gap. MEASURED 16/11 night: 7/8 (gate 0.8 PASSES) after the bilingual second leg (QueryExpansion: a chat restatement in English fused with the original by RRF) and the two corpus gaps it exposed were filled (worker-queue.md; the degeneration paragraph in extraction-model.md). The one remaining miss was the queue question whose Spanish wording was ambiguous travel vocabulary — the distractor won that one legitimately, an honest edge worth keeping in mind. Translated to English on 26/11 (the English sweep): every question keeps its intent and its expected uri, and the verbatim Spanish originals stay in git history.",
+  "description": "The day's real questions, as asked: every question below was asked by the owner or the agent during the 16/11 extraction-cascade arc (English since the 26/11 sweep), and each must retrieve the document that holds its answer in the top 5 hybrid hits. Unlike recall-core (curated paraphrase pairs), this suite is the usage truth: it grows every time a real question exposes a gap. MEASURED 17/12: 8/8 on both axes after giants-repetition-pattern was retargeted to extraction-model.md, where its degeneration paragraph lives (the case still pointed at quarantine.md, which never carried the repetition loop). The earlier 16/11 baseline was 7/8 after the bilingual second leg and the worker-queue.md / extraction-model.md corpus fills; the Spanish originals stay in git history.",
   "cases": [
     {
       "type": "recall",
@@ -50,8 +50,8 @@
       "type": "recall",
       "id": "giants-repetition-pattern",
       "question": "what to do when the model repeats the same sentence until it fills the cap",
-      "uri": "/quarantine.md",
-      "needles": ["quarantine"]
+      "uri": "/extraction-model.md",
+      "needles": ["repetition", "cap"]
     },
     {
       "type": "recall",
