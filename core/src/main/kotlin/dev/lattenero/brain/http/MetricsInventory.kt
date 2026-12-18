@@ -1,5 +1,6 @@
 package dev.lattenero.brain.http
 
+import dev.lattenero.brain.embeddings.EmbedReadMetrics
 import dev.lattenero.brain.memory.EdgeKind
 
 /**
@@ -146,3 +147,43 @@ private const val HELP_BREAKER =
     "The embedding breaker's state, one-hot over Closed/Open/HalfOpen (MemoryStatus.breaker)."
 private const val NAME_EDGES = "brain_memory_edges_total"
 private const val HELP_EDGES = "Memory-to-memory edges by kind (MemoryStatus.edgesByKind)."
+
+// ── embed read path ─────────────────────────────────────────────────────
+
+internal fun embedReadFamilies(metrics: EmbedReadMetrics): List<MetricFamily> = listOfNotNull(
+    family(
+        NAME_EMBED_READ_CALLS, HELP_EMBED_READ_CALLS, TYPE_COUNTER,
+        sample(NAME_EMBED_READ_CALLS, EMPTY_LABELS, metrics.calls),
+    ),
+    family(
+        NAME_EMBED_READ_FAILURES, HELP_EMBED_READ_FAILURES, TYPE_COUNTER,
+        sample(NAME_EMBED_READ_FAILURES, EMPTY_LABELS, metrics.failures),
+    ),
+    family(
+        NAME_EMBED_READ_TIMEOUTS, HELP_EMBED_READ_TIMEOUTS, TYPE_COUNTER,
+        sample(NAME_EMBED_READ_TIMEOUTS, EMPTY_LABELS, metrics.timeouts),
+    ),
+    metrics.p50Ms?.let {
+        family(
+            NAME_EMBED_READ_P50, HELP_EMBED_READ_P50, TYPE_GAUGE,
+            sample(NAME_EMBED_READ_P50, EMPTY_LABELS, seconds(it)),
+        )
+    },
+    metrics.p95Ms?.let {
+        family(
+            NAME_EMBED_READ_P95, HELP_EMBED_READ_P95, TYPE_GAUGE,
+            sample(NAME_EMBED_READ_P95, EMPTY_LABELS, seconds(it)),
+        )
+    },
+)
+
+private const val NAME_EMBED_READ_CALLS = "brain_embed_read_calls_total"
+private const val HELP_EMBED_READ_CALLS = "Read-path embedding calls since process start (EmbedReadMetrics.calls)."
+private const val NAME_EMBED_READ_FAILURES = "brain_embed_read_failures_total"
+private const val HELP_EMBED_READ_FAILURES = "Read-path embedding calls that failed (EmbedReadMetrics.failures)."
+private const val NAME_EMBED_READ_TIMEOUTS = "brain_embed_read_timeouts_total"
+private const val HELP_EMBED_READ_TIMEOUTS = "Read-path embed calls that hit the deadline (EmbedReadMetrics.timeouts)."
+private const val NAME_EMBED_READ_P50 = "brain_embed_read_p50_seconds"
+private const val HELP_EMBED_READ_P50 = "Nearest-rank p50 of recent read-path embed calls (EmbedReadMetrics.p50Ms)."
+private const val NAME_EMBED_READ_P95 = "brain_embed_read_p95_seconds"
+private const val HELP_EMBED_READ_P95 = "Nearest-rank p95 of recent read-path embed calls (EmbedReadMetrics.p95Ms)."

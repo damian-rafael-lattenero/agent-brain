@@ -83,6 +83,24 @@ export def score-line [embed: EvalScore, rerank: EvalScore]: nothing -> Text {
     $"embed ($embed.passed)/($embed.total) · rerank ($rerank.passed)/($rerank.total)"
 }
 
+# pure: the read-path embedding latency/timeout snapshot as one summary fragment
+export def embed-read-line [stats: EndpointAnswer]: nothing -> Text {
+    if ($stats | is-empty) { return "embed-read n/a" }
+    let calls: Count = ($stats.calls? | default 0 | into int)
+    let timeouts: Count = ($stats.timeouts? | default 0 | into int)
+    if $calls == 0 { return "embed-read calls 0 timeouts 0" }
+    let p50: Count = ($stats.p50Ms? | default 0 | into int)
+    let p95: Count = ($stats.p95Ms? | default 0 | into int)
+    $"embed-read p50 ($p50)ms p95 ($p95)ms calls ($calls) timeouts ($timeouts)"
+}
+
+# effect: HTTP — the live /health carries the read-path embedding snapshot
+def fetch-embed-read []: nothing -> EndpointAnswer {
+    log-step "embed-read: GET /health"
+    let h: EndpointAnswer = (try { http get -m 5sec http://127.0.0.1:8765/health } catch { null })
+    if $h == null { null } else { ($h | get -o embedRead | default null) }
+}
+
 # pure: the night is green only when both axes pass their gate
 export def night-ok [embed: EvalScore, rerank: EvalScore]: nothing -> OkFlag {
     ($embed.ok and $rerank.ok)
@@ -346,6 +364,8 @@ def main []: nothing -> nothing {
     let learningLeg: NightLeg = (leg-learning)
     let busLeg: NightLeg = (leg-bus)
     let healthLeg: NightLeg = (leg-health)
+    let embedRead: EndpointAnswer = (fetch-embed-read)
+    let embedReadLine: Text = (embed-read-line $embedRead)
 
     let embedDetail: Text = $"($score.passed)/($score.total) gate ($score.gate)"
     let rerankDetail: Text = $"($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate)"
@@ -367,6 +387,7 @@ def main []: nothing -> nothing {
         let mark: Text = (ok-mark $l.ok)
         print $"($mark) ($l.name): ($l.detail)"
     }
+    print $embedReadLine
     print $"verdict: ($verdict.passed)/($verdict.total) ok=($verdict.ok)"
 
     let state: StateAnswer = {postmaster_start: $pg.start}
@@ -381,6 +402,7 @@ def main []: nothing -> nothing {
         failing: $verdict.failing
         embed: {passed: $score.passed, total: $score.total, ok: $score.ok}
         rerank: {passed: $rerankScore.passed, total: $rerankScore.total, ok: $rerankScore.ok}
+        embed_read: $embedRead
         legs: $allLegs
     } | to json -r)
     log-step $"nightly ledger: appending to ($LEDGER)"
@@ -388,12 +410,12 @@ def main []: nothing -> nothing {
 
     let scores: Text = (score-line $score $rerankScore)
     let headline: Text = (night-line $verdict)
-    let msg: Text = $"($headline) · ($scores)"
+    let msg: Text = $"($headline) · ($scores) · ($embedReadLine)"
     log-step "announce: sending the night's verdict"
     if $verdict.ok {
         announce $msg
     } else {
         let red: Text = ($allLegs | where {|l| not $l.ok} | each {|l| $"($l.name): ($l.detail)"} | str join " | ")
-        announce-loud $"<b>($headline)</b> · ($scores) — ($red)"
+        announce-loud $"<b>($headline)</b> · ($scores) · ($embedReadLine) — ($red)"
     }
 }

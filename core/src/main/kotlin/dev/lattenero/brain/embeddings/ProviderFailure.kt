@@ -112,3 +112,7 @@ val ProviderFailure.isTransient: Boolean
         breakerOpen = { true },
         delegate = { it.cause.transient },
     )
+
+/** True only when the provider call crossed its deadline (the cause carries provider-level timeouts too). */
+val ProviderFailure.isTimeout: Boolean
+    get() = foldDefault(base = { false }, timedOut = { true })

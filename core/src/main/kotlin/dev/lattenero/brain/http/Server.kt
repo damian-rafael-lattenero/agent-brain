@@ -6,6 +6,7 @@ import dev.lattenero.brain.bus.TurnCosts
 import dev.lattenero.brain.config.Config
 import dev.lattenero.brain.db.Database
 import dev.lattenero.brain.db.Migrator
+import dev.lattenero.brain.embeddings.EmbedReadMetrics
 import dev.lattenero.brain.embeddings.EmbeddingProvider
 import dev.lattenero.brain.embeddings.ProviderHealth
 import dev.lattenero.brain.eval.EvalLedger
@@ -97,6 +98,7 @@ data class HealthResponse(
     val version: String,
     val config: JsonObject,
     val workers: List<WorkerHealth> = emptyList(),
+    val embedRead: EmbedReadMetrics? = null,
 )
 
 /**
@@ -255,6 +257,7 @@ fun Application.brainModule(
     metricsRegistry: PrometheusMeterRegistry? = null,
     ragQueryLogger: RagQueryLogger? = null,
     answer: AnswerService? = null,
+    embedReadStats: (() -> EmbedReadMetrics)? = null,
 ) {
     install(ContentNegotiation) { json(responseJson) }
     routing {
@@ -265,6 +268,7 @@ fun Application.brainModule(
                     VERSION,
                     config.snapshot(),
                     workers.map(::workerHealth),
+                    embedRead = embedReadStats?.invoke(),
                 ),
             )
         }
@@ -279,7 +283,7 @@ fun Application.brainModule(
         // The Meter registry's families (the worker's cycle counters) append
         // after the snapshot families when the brain carries a registry.
         get("/metrics") {
-            val snapshot = metricsSnapshot(bus, rag, memory, busProcess)
+            val snapshot = metricsSnapshot(bus, rag, memory, busProcess, embedReadStats?.invoke())
             val body = (renderMetrics(snapshot) + metricsRegistry?.scrape().orEmpty()).trimEnd('\n')
             call.respondText(if (body.isEmpty()) body else body + "\n", ContentType.parse(METRICS_CONTENT_TYPE))
         }
@@ -452,12 +456,13 @@ object BrainServer {
         metricsRegistry: PrometheusMeterRegistry? = null,
         ragQueryLogger: RagQueryLogger? = null,
         answer: AnswerService? = null,
+        embedReadStats: (() -> EmbedReadMetrics)? = null,
     ): kap.Resource<ManagedServer> = kap.Resource(
         acquire = {
             val server = embeddedServer(CIO, host = config.httpHost, port = config.httpPort) {
                 brainModule(
                     config, readiness, bus, rag, indexer, memory, busProcess, workers, evalLedger,
-                    metricsRegistry, ragQueryLogger, answer,
+                    metricsRegistry, ragQueryLogger, answer, embedReadStats,
                 )
             }
             server.start(wait = false)

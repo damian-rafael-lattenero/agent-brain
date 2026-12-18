@@ -118,7 +118,7 @@ class Brain private constructor(
      * wears the chain twice. Its own breaker: an ingest burst failing must not
      * fail a query fast, and vice versa.
      */
-    val readEmbeddings: EmbeddingProvider = ResilientEmbeddingProvider(
+    val readEmbeddings: ResilientEmbeddingProvider = ResilientEmbeddingProvider(
         delegate = provider,
         // The READ path carries the caller's deadline, not the ingest pipeline's:
         // 60 s x 3 attempts outlived every consumer (hook 2 s, bot turns), so a

@@ -2,6 +2,7 @@ package dev.lattenero.brain.http
 
 import dev.lattenero.brain.bus.BusPipeline
 import dev.lattenero.brain.bus.BusStatus
+import dev.lattenero.brain.embeddings.EmbedReadMetrics
 import dev.lattenero.brain.memory.MemoryService
 import dev.lattenero.brain.memory.MemoryStatus
 import dev.lattenero.brain.rag.RagService
@@ -30,6 +31,7 @@ data class MetricsSnapshot(
     val bus: BusMetrics? = null,
     val rag: RagMetrics? = null,
     val memory: MemoryMetrics? = null,
+    val embedRead: EmbedReadMetrics? = null,
 )
 
 /**
@@ -126,10 +128,12 @@ suspend fun metricsSnapshot(
     rag: RagService?,
     memory: MemoryService?,
     busProcess: ProcessHandle<*>?,
+    embedRead: EmbedReadMetrics? = null,
 ): MetricsSnapshot = MetricsSnapshot(
     bus = bus?.let { BusMetrics.of(it.status(busProcess)) },
     rag = rag?.let { RagMetrics.of(it.stats()) },
     memory = memory?.let { MemoryMetrics.of(it.status()) },
+    embedRead = embedRead,
 )
 
 /** The scraped body content type (Prometheus' text exposition, v0.0.4). */
@@ -141,5 +145,6 @@ fun renderMetrics(snapshot: MetricsSnapshot): String = renderExposition(
         snapshot.bus?.let(::busFamilies),
         snapshot.rag?.let(::ragFamilies),
         snapshot.memory?.let(::memoryFamilies),
+        snapshot.embedRead?.let(::embedReadFamilies),
     ).flatten(),
 )

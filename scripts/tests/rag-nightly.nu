@@ -3,7 +3,7 @@
 # kind: unit
 # kind: e2e
 use std/assert
-use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line night-ok leg night-verdict night-line ok-mark]
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark]
 
 type Score = record<passed: int, total: int, gate: float, ok: bool, misses: list<string>>
 type Line = string
@@ -17,6 +17,9 @@ assert (night-ok $embed $rerank) "both axes above their gate is a green night"
 assert (not (night-ok $embed ($rerank | update passed 5 | update ok false))) "a rerank miss is a red night"
 let line: Line = (score-line $embed $rerank)
 assert equal $line "embed 7/8 · rerank 8/8" "the Telegram line names both axes"
+assert equal (embed-read-line {calls: 4, failures: 1, timeouts: 1, p50Ms: 1200, p95Ms: 9000}) "embed-read p50 1200ms p95 9000ms calls 4 timeouts 1"
+assert equal (embed-read-line null) "embed-read n/a"
+assert equal (embed-read-line {calls: 0, failures: 0, timeouts: 0}) "embed-read calls 0 timeouts 0"
 
 let green: LegRows = [(leg "substrate" true "ready") (leg "learning" true "backlog 0")]
 let greenVerdict: VerdictRow = (night-verdict $green)

@@ -5,6 +5,7 @@ import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.VERSION
 import dev.lattenero.brain.embeddings.BaseProvider
+import dev.lattenero.brain.embeddings.EmbedReadMetrics
 import dev.lattenero.brain.embeddings.FakeProvider
 import dev.lattenero.brain.embeddings.ProviderUnavailable
 import io.ktor.client.request.get
@@ -19,6 +20,12 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.slf4j.LoggerFactory
+
+private const val LOGGER_NAME = "agent-brain.serverready.test"
+private const val HEALTH_PROBE_LOG = "health probe: requesting /health"
+
+private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 /** Real database, real routes, in-process server; only the embedding model is fake. */
 @Tag("e2e")
@@ -46,6 +53,25 @@ class ServerReadyTest {
             assertThat(body["config"]!!.jsonObject["pg_password_set"]!!.jsonPrimitive.content).isEqualTo("true")
             assertThat(body["config"]!!.jsonObject["glm"]!!.jsonObject["key_set"]!!.jsonPrimitive.content).isEqualTo("true")
             assertThat(response.bodyAsText()).doesNotContain(secret)
+        }
+    }
+
+    @Test
+    fun `health exposes the read-path embed stats when wired`() = testApplication {
+        val stats = EmbedReadMetrics(calls = 3, failures = 1, timeouts = 1, p50Ms = 1_200, p95Ms = 9_000)
+        Brain.resource(sharedConfig, FakeProvider(768)).use { brain ->
+            application { brainModule(brain.config, brain.readiness, embedReadStats = { stats }) }
+            log.info(HEALTH_PROBE_LOG)
+            val response = client.get("/health")
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            val body = json.parseToJsonElement(response.bodyAsText()).jsonObject
+            val embedRead = requireNotNull(body["embedRead"]).jsonObject
+            val calls = requireNotNull(embedRead["calls"]).jsonPrimitive.content
+            val timeouts = requireNotNull(embedRead["timeouts"]).jsonPrimitive.content
+            val p95 = requireNotNull(embedRead["p95Ms"]).jsonPrimitive.content
+            assertThat(calls).isEqualTo("3")
+            assertThat(timeouts).isEqualTo("1")
+            assertThat(p95).isEqualTo("9000")
         }
     }
 

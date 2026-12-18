@@ -2,11 +2,15 @@ package dev.lattenero.brain.embeddings
 
 import kap.CircuitBreaker
 import kap.Kap
+import kap.Ref
+import kap.SyncCell
+import kap.catchingResult
 import kap.evalGraph
 import org.slf4j.LoggerFactory
 import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private const val LOGGER_NAME = "agent-brain.embed.resilient"
 private const val RETRY_LOG = "embedding call retry {} in {} after {}: {}"
@@ -29,26 +33,48 @@ private val log = LoggerFactory.getLogger(LOGGER_NAME)
  * Telegram cannot tell apart from a real outage. The ingest pipeline keeps
  * its own chain and receives the RAW provider, so no call wears it twice.
  */
+@Suppress("LongParameterList") // one explicit dependency contract; timeSource keeps metrics tests deterministic
 class ResilientEmbeddingProvider(
     private val delegate: EmbeddingProvider,
     private val timeout: Duration,
     private val breaker: CircuitBreaker,
     private val attempts: Int = ProviderResilience.DEFAULT_ATTEMPTS,
     private val backoffBase: Duration = DEFAULT_BACKOFF_BASE,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : EmbeddingProvider by delegate {
+    private val readStats: SyncCell<EmbedReadWindow> = Ref.sync(EmbedReadWindow())
 
-    override suspend fun embed(texts: List<String>): List<FloatArray> =
-        Kap { delegate.embed(texts) }
-            .withProviderResilience(
-                timeout,
-                attempts,
-                backoffBase,
-                breaker,
-                translateFailure = readFailure(timeout, attempts),
-            ) { attempt, error, delay ->
-                log.warn(RETRY_LOG, attempt, delay, error.toString())
-            }
-            .evalGraph()
+    override suspend fun embed(texts: List<String>): List<FloatArray> {
+        val mark = timeSource.markNow()
+        val outcome = catchingResult {
+            Kap { delegate.embed(texts) }
+                .withProviderResilience(
+                    timeout,
+                    attempts,
+                    backoffBase,
+                    breaker,
+                    translateFailure = readFailure(timeout, attempts),
+                ) { attempt, error, delay ->
+                    log.warn(RETRY_LOG, attempt, delay, error.toString())
+                }
+                .evalGraph()
+        }
+        val durationMs = mark.elapsedNow().inWholeMilliseconds
+        return outcome.fold(
+            onSuccess = { vectors ->
+                readStats.update { it.record(durationMs, failed = false, timedOut = false) }
+                vectors
+            },
+            onFailure = { error ->
+                val timedOut = classifyProviderFailure(error.cause ?: error).isTimeout
+                readStats.update { it.record(durationMs, failed = true, timedOut = timedOut) }
+                throw error
+            },
+        )
+    }
+
+    /** The read-path embedding stats as one immutable snapshot. */
+    fun stats(): EmbedReadMetrics = readStats.get().snapshot()
 
     companion object {
         val DEFAULT_BACKOFF_BASE = 200.milliseconds

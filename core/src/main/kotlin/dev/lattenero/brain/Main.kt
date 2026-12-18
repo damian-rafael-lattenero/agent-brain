@@ -282,6 +282,7 @@ private suspend fun serve(): Int {
                     evalLedger = brain.evalLedger,
                     metricsRegistry = brain.metricsRegistry, ragQueryLogger = brain.ragQueryLog,
                     answer = brain.answer,
+                    embedReadStats = { brain.readEmbeddings.stats() },
                 ).use {
                     holdUntilCancelled()
                 }
