@@ -34,7 +34,8 @@ class Chunker(
     internal data class Piece(val heading: String, val text: String)
 
     fun chunk(title: String, text: String, markdown: Boolean = true): List<Chunk> {
-        val pieces = sections(title, text, markdown).flatMap { split(it) }
+        val pieces = (if (markdown) sections(title, text, markdown = true) else CodeSections.of(title, text))
+            .flatMap { split(it) }
         if (pieces.isEmpty()) return emptyList()
         val chunks = ArrayList<Chunk>()
         var heading = pieces.first().heading

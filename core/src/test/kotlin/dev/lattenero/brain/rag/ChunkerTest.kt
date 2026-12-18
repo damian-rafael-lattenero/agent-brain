@@ -137,6 +137,91 @@ class ChunkerTest {
     }
 
     @Test
+    fun `kotlin class chunks split at methods and keep kdoc with the method`() {
+        val text = """
+            package demo
+
+            data class Example(val id: Int)
+
+            class Worker {
+                /** Does alpha work. */
+                fun alpha(input: String): String {
+                    val value = input.repeat(60)
+                    return value
+                }
+
+                fun beta(input: String): String {
+                    val other = input.uppercase()
+                    return other
+                }
+            }
+        """.trimIndent()
+        val chunks = Chunker(targetChars = 200, overlapChars = 0)
+            .chunk("demo/Worker.kt", text, markdown = false)
+        assertThat(chunks.size).isGreaterThan(1)
+        val alpha = chunks.first { "fun alpha" in it.content }
+        assertThat(alpha.content).contains("Does alpha work.").contains("input.repeat(60)")
+        val beta = chunks.first { "fun beta" in it.content }
+        assertThat(beta.content).contains("input.uppercase()").doesNotContain("fun alpha")
+        assertThat(chunks.joinToString("\n") { it.content })
+            .contains("package demo")
+            .contains("data class Example")
+            .contains("class Worker")
+        assertThat(chunks.map { it.ordinal }).isEqualTo(chunks.indices.toList())
+    }
+
+    @Test
+    fun `nushell commands split at def while constants stay attached`() {
+        val text = """
+            # Fleet worker
+            const MAX_ITEMS = 10
+
+            def alpha []: nothing -> string {
+                let one = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                let two = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                "alpha-output"
+            }
+
+            def beta []: nothing -> string {
+                let three = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                "beta-output"
+            }
+        """.trimIndent()
+        val chunks = Chunker(targetChars = 200, overlapChars = 0)
+            .chunk("scripts/worker.nu", text, markdown = false)
+        assertThat(chunks.size).isGreaterThan(1)
+        assertThat(chunks.first().content).contains("const MAX_ITEMS")
+        assertThat(chunks.any { "def alpha" in it.content }).isTrue()
+        assertThat(chunks.any { "def beta" in it.content && "def alpha" !in it.content }).isTrue()
+        assertThat(chunks.joinToString("\n") { it.content })
+            .contains("# Fleet worker")
+            .contains("def beta")
+    }
+
+    @Test
+    fun `python functions split at top level and keep decorators attached`() {
+        val text = """
+            import os
+
+            def alpha():
+                one = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                two = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                return one + two
+
+            @decorator
+            def beta():
+                three = "cccccccccccccccccccccccccccccccccccccccc"
+                return three
+        """.trimIndent()
+        val chunks = Chunker(targetChars = 200, overlapChars = 0)
+            .chunk("scripts/worker.py", text, markdown = false)
+        assertThat(chunks.size).isGreaterThan(1)
+        assertThat(chunks.any { "def alpha" in it.content }).isTrue()
+        assertThat(chunks.any { "@decorator" in it.content && "def beta" in it.content }).isTrue()
+        assertThat(chunks.joinToString("\n") { it.content }).contains("import os")
+    }
+
+    @Test
     fun `deterministic and parameter-checked`() {
         val text = "# A\n" + "x ".repeat(500) + "\n# B\ny"
         assertThat(chunker.chunk("T", text)).isEqualTo(chunker.chunk("T", text))
