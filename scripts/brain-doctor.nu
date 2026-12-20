@@ -52,6 +52,21 @@ export type CasePayloads = list<CasePayload>
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const KB_NOTES: KbNotesPath = "/Users/lattenero/Projects/nushell-kb/notes"
 
+# The embed leg's key is env-only (Config.kt's opencodeKey); launchd carries no
+# env, so read the durable file per call — serve-brain.nu's relay,
+# health-check.nu's pattern. The judge/chat legs already fall back to this same
+# file; the relay is the exact missing piece (20/12: the doctor failed LOUD on
+# "embed: opencode API key is not set").
+export type KeyPath = path
+export type ApiKey = string
+
+const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+def cli [args: ArgList]: nothing -> ShellRun {
+    let key: ApiKey = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { '' })
+    with-env {OPENCODE_API_KEY: $key} { run-external $BIN ...$args | complete }
+}
+
 # Above this failure rate the line speaks LOUD: the corpus is failing a third
 # of what the judge grades — worth the owner's eyes now, not Sunday scroll.
 const LOUD_RATE: LoudRate = 0.4
@@ -74,7 +89,7 @@ def main [
         return
     }
     let args: ArgList = (["doctor", "--days", ($days | into string), "--limit", ($limit | into string)])
-    let run: ShellRun = (do { run-external $BIN ...$args } | complete)
+    let run: ShellRun = (cli $args)
     if $run.exit_code != 0 {
         # fold-stderr (nushell-fp proc.nu): the fold born in THIS script goes
         # home — the complete record's stderr arrives string OR list-of-lines,
@@ -129,13 +144,13 @@ def repair-case [case: CasePayload]: nothing -> RepairText {
             if not ($notePath | path exists) {
                 $"# TODO corpus gap — write me\n\nQuery that missed: ($case.query)\nJudge cause: ($case.cause)\n\nProposal:\n\n($case.proposal)\n" | save -f $notePath
             }
-            let idx: ShellRun = (do { ^$BIN index $notePath } | complete)
+            let idx: ShellRun = (cli ["index" $notePath])
             $"scaffolded + indexed ($notePath | path basename) — index exit ($idx.exit_code)"
         }
         "STALE_DOC" => {||
             let target: TargetUri = ($case.targetUri? | default "")
             if ($target | is-empty) { return "no targetUri — nothing to refresh" }
-            let idx: ShellRun = (do { ^$BIN index $target } | complete)
+            let idx: ShellRun = (cli ["index" $target])
             $"reindexed ($target | path basename) — index exit ($idx.exit_code)"
         }
         _ => {|| $"cause ($case.cause) is prose for the owner — no mechanical repair" }
@@ -148,7 +163,7 @@ def repair-case [case: CasePayload]: nothing -> RepairText {
 }
 
 def apply-proposal [n: ApplyIndex, --days: Days = 7]: nothing -> nothing {
-    let run: ShellRun = (do { run-external $BIN "doctor" "--days" ($days | into string) "--limit" "30" } | complete)
+    let run: ShellRun = (cli ["doctor" "--days" ($days | into string) "--limit" "30"])
     if $run.exit_code != 0 {
         print "apply: the doctor run failed — nothing to apply"
         exit 1

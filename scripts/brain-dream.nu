@@ -33,6 +33,21 @@ export type DreamReport = any
 const BIN: BinPath = "/Users/lattenero/Projects/agent-brain/core/build/install/agent-brain/bin/agent-brain"
 const ARTIFACTS: ArtifactsPath = "/Users/lattenero/Projects/agent-brain/evals/artifacts"
 
+# The embed leg's key is env-only (Config.kt's opencodeKey); launchd carries no
+# env, so read the durable file per call — serve-brain.nu's relay,
+# health-check.nu's pattern. The judge/chat legs already fall back to this same
+# file; the relay is the exact missing piece (20/12: dream failed LOUD on
+# "embed: opencode API key is not set").
+export type KeyPath = path
+export type ApiKey = string
+
+const KEY_FILE: KeyPath = "/Users/lattenero/.zcode/agent-brain/judge-api-key"
+
+def cli [args: ArgList]: nothing -> ShellRun {
+    let key: ApiKey = (if ($KEY_FILE | path exists) { open --raw $KEY_FILE | str trim } else { '' })
+    with-env {OPENCODE_API_KEY: $key} { run-external $BIN ...$args | complete }
+}
+
 # pure
 export def why-line [errText: ErrorText]: nothing -> WhyText {
     if ($errText | is-empty) { return "no stderr" }
@@ -59,7 +74,7 @@ def main [
     let artifact: ArtifactPath = ($"($ARTIFACTS)/dream-($stamp).json")
     let mode: ModeText = (if $dry_run { "dry-run" } else { "apply" })
 
-    let run: ShellRun = (do { run-external $BIN ...$args } | complete)
+    let run: ShellRun = (cli $args)
     if $run.exit_code != 0 {
         # fold-stderr (nushell-fp proc.nu): the complete record's stderr
         # arrives string OR list-of-lines — one fold, everywhere (the 15/11
