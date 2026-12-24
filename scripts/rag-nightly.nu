@@ -43,6 +43,7 @@ export type Texts = list<string>
 export type PgProbe = record<leg: NightLeg, start: Text>
 export type LayerResult = record<layer: Text, ok: OkFlag, detail: Text>
 export type LayerResults = list<LayerResult>
+export type MemoryProbe = record<hits: Count, error: Text>
 
 # boundary: the eval report is untrusted CLI JSON; only its documented fields are read, with defaults.
 export type ScoreAnswer = any
@@ -218,18 +219,30 @@ def leg-rag []: nothing -> NightLeg {
     (leg "rag-e2e" ($hits > 0) $detail)
 }
 
+const MEMORY_ERROR_CAP: Count = 240
+
+# pure: the memory probe's outcome as one bounded, single-line Telegram detail
+export def memory-detail [outcome: MemoryProbe, ms: Count]: nothing -> Text {
+    if $outcome.hits < 0 {
+        let reason: Text = ($outcome.error | lines | str join " " | str trim | str substring 0..($MEMORY_ERROR_CAP - 1))
+        $"/memory/search failed in ($ms) ms: ($reason)"
+    } else {
+        $"($outcome.hits) memories in ($ms) ms"
+    }
+}
+
 # effect: HTTP — the production memory read edge with a real query under 15 s
 def leg-memory []: nothing -> NightLeg {
     log-step "memory-e2e: POST /memory/search under 15 s"
     let body: Text = ({"query": "kap functional design", "k": 2} | to json -r)
     let t0: Count = (date now | into int)
-    let hits: Count = (try {
+    let outcome: MemoryProbe = (try {
         let r: EndpointAnswer = (http post -m 15sec --content-type application/json http://127.0.0.1:8765/memory/search $body)
-        ($r | get -o memories | default [] | length)
-    } catch { -1 })
+        {hits: ($r | get -o memories | default [] | length), error: ""}
+    } catch {|err| {hits: -1, error: $err.msg} })
     let ms: Count = (((date now | into int) - $t0) // 1_000_000)
-    let detail: Text = (if $hits < 0 { "/memory/search failed or exceeded 15 s" } else { $"($hits) memories in ($ms) ms" })
-    (leg "memory-e2e" ($hits > 0) $detail)
+    let detail: Text = (memory-detail $outcome $ms)
+    (leg "memory-e2e" ($outcome.hits > 0) $detail)
 }
 
 # effect: HTTP+docker — the learning pipeline's health: the worker's beat, the
