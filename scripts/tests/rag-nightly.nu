@@ -3,13 +3,19 @@
 # kind: unit
 # kind: e2e
 use std/assert
-use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail]
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail transport-reason parse-ready-body ready-summary classify-ready run-ready-probes]
 
 type Score = record<passed: int, total: int, gate: float, ok: bool, misses: list<string>>
 type Line = string
 type LegRow = record<name: string, ok: bool, detail: string>
 type LegRows = list<LegRow>
 type VerdictRow = record<ok: bool, passed: int, total: int, failing: list<string>>
+type Probe = record<kind: string, http_status: int, status: string, db_ok: bool, embed_ok: bool, reason: string, ms: int>
+type Decision = record<done: bool, ok: bool, detail: string>
+type ProbeThunks = list<closure>
+type GapFn = closure
+# boundary: literal HTTP bodies fed into the boundary parser under test
+type HttpBody = any
 
 let embed: Score = {passed: 7, total: 8, gate: 0.8, ok: true, misses: []}
 let rerank: Score = {passed: 8, total: 8, gate: 0.8, ok: true, misses: []}
@@ -49,4 +55,62 @@ assert equal ($cappedFailure | str length) (($failurePrefix | str length) + 240)
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/fake-api-key.txt") "test-opencode-key"
 assert equal (read-embedding-key "/Users/lattenero/Projects/agent-brain/scripts/tests/absent-api-key.txt") ""
 
-print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail"
+# --- substrate /ready readiness: honest causes + bounded retry ---
+
+# nu's timeout msg is bare "I/O error": the reason must name the timeout/refusal, never "over 8 s".
+assert equal (transport-reason "I/O error" "Io(IoError { kind: Std(TimedOut, Sealed), span: Span[1..2] })" 30012) "timed out after 30012 ms"
+assert equal (transport-reason "I/O error" "Io(IoError { kind: Std(ConnectionRefused) })" 4) "connection refused after 4 ms"
+assert ((transport-reason "I/O error" "Io(other)" 9) | str contains "I/O error")
+
+# The 2026-12-27 failure shape: a remote embed probe answering ok AFTER 8 s (11,200 ms) is READY.
+let slow_ok_body: HttpBody = {status: "ok", version: "test", checks: {db: {ok: true}, embed: {ok: true, detail: "embedded 1 probe(s)"}}}
+let slow_ok: Probe = (parse-ready-body 200 $slow_ok_body 11200)
+assert ($slow_ok.db_ok and $slow_ok.embed_ok)
+let slow_decision: Decision = (classify-ready $slow_ok 1 3)
+assert ($slow_decision.done and $slow_decision.ok)
+assert equal $slow_decision.detail "ready ok db true embed true in 11200 ms"
+
+# Tonight's exact sequence: transport timeout at 8,005 ms on attempt 1, ready on attempt 2;
+# the third (poison) thunk must NEVER run once attempt 2 is ready.
+let timeout_probe: Probe = {kind: "transport", http_status: -1, status: "", db_ok: false, embed_ok: false, reason: (transport-reason "I/O error" "Std(TimedOut)" 8005), ms: 8005}
+assert (not (classify-ready $timeout_probe 1 3).done) "a timeout on attempt 1 retries instead of reddening immediately"
+let no_wait: GapFn = {|attempt| $attempt | ignore }
+let recovered: LegRow = (run-ready-probes [{ $timeout_probe } { $slow_ok } { $timeout_probe }] $no_wait)
+assert ($recovered.ok and $recovered.name == "substrate")
+assert equal $recovered.detail "ready ok db true embed true in 11200 ms [attempt 2/3]" "second-attempt success stops the fold before the third probe"
+
+# Immediate readiness does not touch attempt 2 or 3 at all.
+let instant: LegRow = (run-ready-probes [{ $slow_ok } { $timeout_probe } { $timeout_probe }] $no_wait)
+assert $instant.ok
+assert equal $instant.detail "ready ok db true embed true in 11200 ms"
+
+# Persistent timeouts stay red and report the real transport reason, never a misleading "over 8 s".
+let dead: LegRow = (run-ready-probes [{ $timeout_probe } { $timeout_probe } { $timeout_probe }] $no_wait)
+assert (not $dead.ok)
+assert ($dead.detail | str contains "not ready after 3 attempts")
+assert ($dead.detail | str contains "timed out after 8005 ms")
+assert (not ($dead.detail | str contains "over 8 s"))
+
+# A 503 degraded body (kept via http get -e -f) surfaces checks.embed.detail, not a generic guess.
+let embed_503_body: HttpBody = {status: "degraded", checks: {db: {ok: true}, embed: {ok: false, detail: "ProviderException: opencode/qwen3-embedding-8b HTTP 429 rate limit"}}}
+let p503: Probe = (parse-ready-body 503 $embed_503_body 340)
+assert ($p503.db_ok and (not $p503.embed_ok))
+assert ($p503.reason | str contains "embed: ProviderException: opencode/qwen3-embedding-8b HTTP 429 rate limit")
+let degraded_leg: LegRow = (run-ready-probes [{ $p503 } { $p503 } { $p503 }] $no_wait)
+assert (not $degraded_leg.ok)
+assert ($degraded_leg.detail | str contains "HTTP 503 status=degraded")
+assert ($degraded_leg.detail | str contains "HTTP 429 rate limit")
+
+# Non-record bodies (string error pages, null) parse without throwing incompatible_path_access.
+let nf_probe: Probe = (parse-ready-body 404 "Not Found" 15)
+assert ((not $nf_probe.db_ok) and (not $nf_probe.embed_ok))
+assert ($nf_probe.reason | str contains "unexpected HTTP 404")
+let null_probe: Probe = (parse-ready-body 200 null 5)
+assert (not (classify-ready $null_probe 1 3).ok) "an unparsable body never classifies as green"
+
+# Pending migrations with detail=null name the exact migrations instead of a blank reason.
+let mig_body: HttpBody = {status: "degraded", checks: {db: {ok: false, detail: null, pending: ["0043_add_index"]}, embed: {ok: true}}}
+let p_mig: Probe = (parse-ready-body 503 $mig_body 20)
+assert equal $p_mig.reason "db: pending migrations 0043_add_index"
+
+print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail, substrate retry + diagnostics"

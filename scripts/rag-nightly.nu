@@ -44,6 +44,19 @@ export type PgProbe = record<leg: NightLeg, start: Text>
 export type LayerResult = record<layer: Text, ok: OkFlag, detail: Text>
 export type LayerResults = list<LayerResult>
 export type MemoryProbe = record<hits: Count, error: Text>
+export type Duration = duration
+export type JobId = int
+export type HttpStatus = int
+export type ReadyProbe = record<kind: Text, http_status: HttpStatus, status: Text, db_ok: OkFlag, embed_ok: OkFlag, reason: Text, ms: Count>
+export type ReadyDecision = record<done: OkFlag, ok: OkFlag, detail: LegDetail>
+export type ReadyProbeFn = closure
+export type ReadyGapFn = closure
+export type ReadyProbeFns = list<ReadyProbeFn>
+export type RuleWhen = closure
+export type RuleRender = closure
+export type RuleRow = record<when: RuleWhen, render: RuleRender>
+export type RuleRows = list<RuleRow>
+export type ReadyFold = record<attempt: Count, total: Count, done: OkFlag, leg: NightLeg>
 
 # boundary: the eval report is untrusted CLI JSON; only its documented fields are read, with defaults.
 export type ScoreAnswer = any
@@ -169,18 +182,141 @@ export def ok-mark [ok: OkFlag]: nothing -> Text {
     if $ok { "✓" } else { "✗" }
 }
 
-# effect: HTTP — the substrate answer (pg + embed probe) under an 8 s budget
-def leg-ready []: nothing -> NightLeg {
-    log-step "substrate: GET /ready under 8 s"
+const READY_URL: Text = "http://127.0.0.1:8765/ready"
+# /ready runs provider.health() (a real remote opencode/qwen3-embedding-8b call)
+# under http_timeout_s (60 s), while the brain's own read deadline is 30 s and
+# the read-path embed p95 tail reached 8–14 s across the December ledgers. The
+# old single 8 s client cut turned a transient remote latency spike into a red
+# substrate leg (27/12 at 04:10:34: cut at 8005 ms while postgres, health 9/9,
+# rag-e2e (10.8 s) and memory-e2e (8.8 s) all proved the stack was serving).
+const READY_ATTEMPT_TIMEOUT: Duration = 30sec
+const READY_MAX_ATTEMPTS: Count = 3
+
+# pure: the first matching rule row — the caller runs ONLY the winner's thunk
+def pick-rule [rules: RuleRows]: nothing -> RuleRow {
+    ($rules | where {|r| do $r.when } | first)
+}
+
+# pure: why an HTTP GET threw — nu's timeout msg is only "I/O error"; debug names TimedOut
+export def transport-reason [msg: Text, debug: Text, ms: Count]: nothing -> Text {
+    let clean: Text = ($debug | str replace --all (char newline) " " | str trim)
+    let rules: RuleRows = [
+        {when: {|| $clean | str contains "TimedOut"}, render: {|| $"timed out after ($ms) ms"}}
+        {when: {|| $clean | str contains "ConnectionRefused"}, render: {|| $"connection refused after ($ms) ms"}}
+        {when: {|| true}, render: {|| (if ($clean | is-empty) { $msg } else { $"($msg) [($clean | str substring 0..159)]" })}}
+    ]
+    let hit: RuleRow = (pick-rule $rules)
+    do $hit.render
+}
+
+# pure: the db failure reason from a parsed /ready body (detail, else pending migrations, else ping/dim)
+def db-reason [body: EndpointAnswer]: nothing -> Text {
+    let detail: Text = (try { $body.checks.db.detail | into string } catch { "" } | default "")
+    let pending: Texts = (try { $body.checks.db.pending | default [] | each {|p| $p | into string } } catch { [] })
+    let rules: RuleRows = [
+        {when: {|| ($detail | is-not-empty) and ($detail != "null")}, render: {|| $"db: ($detail)"}}
+        {when: {|| $pending | is-not-empty}, render: {|| $"db: pending migrations ($pending | str join ', ')"}}
+        {when: {|| true}, render: {|| "db: check failed (ping or embed_dim mismatch)"}}
+    ]
+    let hit: RuleRow = (pick-rule $rules)
+    do $hit.render
+}
+
+# pure: the embed failure reason from a parsed /ready body
+def embed-reason [body: EndpointAnswer]: nothing -> Text {
+    let detail: Text = (try { $body.checks.embed.detail | into string } catch { "" } | default "")
+    if ($detail | is-not-empty) and ($detail != "null") { return $"embed: ($detail)" }
+    "embed: probe failed"
+}
+
+# pure (on already-fetched bytes): parse one HTTP answer ONCE into typed fields — never throws on non-record bodies
+export def parse-ready-body [http_status: HttpStatus, body: EndpointAnswer, ms: Count]: nothing -> ReadyProbe {
+    let status: Text = (try { $body.status | into string } catch { "" } | default "")
+    let db_ok: OkFlag = (try { $body.checks.db.ok | into bool } catch { false })
+    let embed_ok: OkFlag = (try { $body.checks.embed.ok | into bool } catch { false })
+    let parts: Texts = ([
+        (if ($status | is-empty) { $"unexpected HTTP ($http_status) body without readiness status" } else { "" })
+        (if ($status | is-empty) or $db_ok { "" } else { db-reason $body })
+        (if ($status | is-empty) or $embed_ok { "" } else { embed-reason $body })
+    ] | where {|p| $p | is-not-empty })
+    let reason: Text = (if ($parts | is-empty) { $"status ($status) over HTTP ($http_status)" } else { $parts | str join "; " })
+    {kind: "answered", http_status: $http_status, status: $status, db_ok: $db_ok, embed_ok: $embed_ok, reason: $reason, ms: $ms}
+}
+
+# pure: a short one-line summary of a probe outcome (healthy or failed)
+export def ready-summary [outcome: ReadyProbe]: nothing -> Text {
+    if $outcome.kind == "transport" { return $outcome.reason }
+    let st: Text = (if ($outcome.status | is-empty) { "?" } else { $outcome.status })
+    if ($outcome.reason | is-empty) { return $"HTTP ($outcome.http_status) status=($st)" }
+    $"HTTP ($outcome.http_status) status=($st): ($outcome.reason)"
+}
+
+# pure: one probe outcome + attempt position -> stop (with the leg's detail) or retry
+export def classify-ready [outcome: ReadyProbe, attempt: Count, max_attempts: Count]: nothing -> ReadyDecision {
+    let summary: Text = (ready-summary $outcome)
+    let rules: RuleRows = [
+        {when: {|| $outcome.kind == "answered" and $outcome.http_status == 200 and $outcome.status == "ok" and $outcome.db_ok and $outcome.embed_ok},
+         render: {||
+             let suffix: Text = (if $attempt > 1 { $" [attempt ($attempt)/($max_attempts)]" } else { "" })
+             {done: true, ok: true, detail: $"ready ok db true embed true in ($outcome.ms) ms($suffix)"}
+         }}
+        {when: {|| $attempt < $max_attempts},
+         render: {|| {done: false, ok: false, detail: $"attempt ($attempt)/($max_attempts) not ready: ($summary)"}}}
+        {when: {|| true},
+         render: {|| {done: true, ok: false, detail: $"GET /ready not ready after ($attempt) attempts with budget ($READY_ATTEMPT_TIMEOUT) each: ($summary)"}}}
+    ]
+    let hit: RuleRow = (pick-rule $rules)
+    do $hit.render
+}
+
+# effect (on the injected thunks): one fold step — once done, remaining attempt thunks are never evaluated
+def step-ready [p: ReadyProbeFn, gap: ReadyGapFn, acc: ReadyFold]: nothing -> ReadyFold {
+    if $acc.done { return $acc }
+    let attempt: Count = ($acc.attempt + 1)
+    let outcome: ReadyProbe = (do $p)
+    let decision: ReadyDecision = (classify-ready $outcome $attempt $acc.total)
+    if not $decision.done {
+        log-step $"substrate: ($decision.detail)"
+        do $gap $attempt
+    }
+    {attempt: $attempt, total: $acc.total, done: $decision.done, leg: (leg "substrate" $decision.ok $decision.detail)}
+}
+
+# effect: bounded retry as a fold over lazy attempt thunks (no mut, no while) — green on the first ready answer
+export def run-ready-probes [probes: ReadyProbeFns, gap: ReadyGapFn]: nothing -> NightLeg {
+    let init: ReadyFold = {attempt: 0, total: ($probes | length), done: false, leg: (leg "substrate" false "not probed")}
+    let final: ReadyFold = ($probes | reduce -f $init {|p, acc| step-ready $p $gap $acc })
+    $final.leg
+}
+
+# effect: event-bound backoff gap — silent timer job + job recv --timeout (lib/retry.nu's exact law), never sleep
+def await-ready-gap [attempt: Count]: nothing -> nothing {
+    let gap: Duration = ($attempt * 2sec)
+    log-step $"substrate: next readiness attempt in ($gap)"
+    let timer: JobId = (job spawn --auto-kill { try { job recv --timeout 1day } catch { } })
+    try { job recv --timeout $gap } catch { }
+    try { job kill $timer } catch { }
+}
+
+# effect: HTTP — one real GET /ready (with -e -f so a 503's diagnostic JSON body is KEPT, never thrown away)
+def probe-ready-http []: nothing -> ReadyProbe {
     let t0: Count = (date now | into int)
-    let r: EndpointAnswer = (try { http get -m 8sec http://127.0.0.1:8765/ready } catch { null })
-    let ms: Count = (((date now | into int) - $t0) // 1_000_000)
-    if $r == null { return (leg "substrate" false $"GET /ready over 8 s \(($ms) ms\) — embedder or pg slow") }
-    let status: Text = ($r | get -o status | default "" | into string)
-    let db_ok: OkFlag = (try { $r.checks.db.ok } catch { false })
-    let embed_ok: OkFlag = (try { $r.checks.embed.ok } catch { false })
-    let ok: OkFlag = ($status == "ok") and $db_ok and $embed_ok
-    (leg "substrate" $ok $"ready ($status) db ($db_ok) embed ($embed_ok) in ($ms) ms")
+    try {
+        let r: EndpointAnswer = (http get -e -f -m $READY_ATTEMPT_TIMEOUT $READY_URL)
+        parse-ready-body ($r.status | into int) $r.body (((date now | into int) - $t0) // 1_000_000)
+    } catch {|err|
+        let ms: Count = (((date now | into int) - $t0) // 1_000_000)
+        let msg: Text = (try { $err.msg | into string } catch { "http get failed" })
+        let debug: Text = (try { $err.debug | into string } catch { "" })
+        {kind: "transport", http_status: -1, status: "", db_ok: false, embed_ok: false, reason: (transport-reason $msg $debug $ms), ms: $ms}
+    }
+}
+
+# effect: HTTP — /ready substrate verdict (pg + migrations + real embed probe), up to 3 attempts of 30 s
+export def leg-ready []: nothing -> NightLeg {
+    log-step $"substrate: GET /ready — up to ($READY_MAX_ATTEMPTS) attempts of ($READY_ATTEMPT_TIMEOUT) each"
+    let probes: ReadyProbeFns = (1..$READY_MAX_ATTEMPTS | each {|_n| { probe-ready-http } })
+    run-ready-probes $probes {|attempt| await-ready-gap $attempt }
 }
 
 # effect: docker+psql — the database's own uptime and connection headroom, plus
