@@ -177,6 +177,56 @@ def failed-score [gate: Gate]: nothing -> EvalScore {
     {passed: 0, total: 0, gate: $gate, ok: false, misses: []}
 }
 
+const EVAL_DETAIL_CAP: Count = 280
+
+# pure: the last non-blank line, bounded — indexes via get so an empty list can NEVER return nothing
+def last-nonempty-line [text: Text, fallback: Text]: nothing -> Text {
+    let non_empty: Texts = ($text | lines | each {|l| $l | str trim } | where {|l| $l | is-not-empty })
+    if ($non_empty | is-empty) { return $fallback }
+    ($non_empty | get (($non_empty | length) - 1) | str substring 0..($EVAL_DETAIL_CAP - 1))
+}
+
+# pure: first non-empty text among candidates, else fallback
+def first-nonempty-text [texts: Texts, fallback: Text]: nothing -> Text {
+    let hits: Texts = ($texts | where {|t| $t | is-not-empty })
+    if ($hits | is-empty) { return $fallback }
+    ($hits | get 0)
+}
+
+# pure: one failing case's short reason (judge summary with newlines folded, else generic label)
+def case-fail-reason [c: EndpointAnswer]: nothing -> Text {
+    let summary: Text = (try { $c.summary | default "" | into string } catch { "" } | str replace --all (char newline) " " | str trim)
+    if ($summary | is-not-empty) { return $summary }
+    "case failed"
+}
+
+# pure: score head plus the first failure reason when present
+def with-first-fail [head: Text, fails: Texts]: nothing -> Text {
+    if ($fails | is-empty) { return $head }
+    $"($head): ($fails | get 0)"
+}
+
+# pure: a parsed EvalReport's non-zero-exit detail ("2/3 below gate 0.7: <first miss summary>"), bounded
+def report-fail-detail [passed: Count, total: Count, gate: Gate, cases: EndpointAnswer]: nothing -> Text {
+    let fails: Texts = (try { $cases | where {|c| not ($c.ok? | default false) } | each {|c| case-fail-reason $c } } catch { [] })
+    let detail: Text = (with-first-fail $"($passed)/($total) below gate ($gate)" $fails)
+    $detail | str substring 0..($EVAL_DETAIL_CAP - 1)
+}
+
+# pure: why usage/shadow exited non-zero — an EvalReport JSON on stdout (below gate: exit 1 by design
+# with empty stderr), else the last stderr/stdout line, else fallback. The old `stderr | lines | last`
+# bound to Text crashed with type_mismatch on an empty stderr BEFORE writing the ledger or Telegram.
+export def judge-failure-detail [stdout: Text, stderr: Text, fallback: Text]: nothing -> Text {
+    let parsed: EndpointAnswer = (try { $stdout | from json } catch { null })
+    let passed: Count = (try { $parsed.passed | into int } catch { -1 })
+    let total: Count = (try { $parsed.total | into int } catch { -1 })
+    let gate: Gate = (try { $parsed.gate | into float } catch { -1.0 })
+    if ($passed >= 0) and ($total > 0) and ($gate >= 0.0) { return (report-fail-detail $passed $total $gate $parsed.cases) }
+    let from_err: Text = (last-nonempty-line $stderr "")
+    let from_out: Text = (last-nonempty-line $stdout "")
+    first-nonempty-text [$from_err $from_out $fallback] $fallback
+}
+
 # pure: a leg's check mark in the night's log
 export def ok-mark [ok: OkFlag]: nothing -> Text {
     if $ok { "✓" } else { "✗" }
@@ -483,12 +533,12 @@ def main []: nothing -> nothing {
     log-step "eval: running usage-eval"
     let usage: ShellRun = (do { ^$BIN usage-eval } | complete)
     print $"usage-eval: exit ($usage.exit_code)"
-    if $usage.exit_code != 0 { print (fold-stderr $usage | str substring 0..300) }
+    if $usage.exit_code != 0 { print (judge-failure-detail $usage.stdout $usage.stderr "usage-eval failed") }
 
     log-step "eval: running shadow-eval"
     let shadow: ShellRun = (do { ^$BIN shadow-eval } | complete)
     print $"shadow-eval: exit ($shadow.exit_code)"
-    if $shadow.exit_code != 0 { print ($shadow.stderr | str substring 0..300) }
+    if $shadow.exit_code != 0 { print (judge-failure-detail $shadow.stdout $shadow.stderr "below gate or failed") }
 
     log-step "eval: running eval-numbers"
     let numbers: ShellRun = (do { ^$nu.current-exe /Users/lattenero/Scripts/scripts/eval-numbers.nu } | complete)
@@ -518,8 +568,8 @@ def main []: nothing -> nothing {
 
     let embedDetail: Text = $"($score.passed)/($score.total) gate ($score.gate)"
     let rerankDetail: Text = $"($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate)"
-    let usageDetail: Text = (if $usage.exit_code == 0 { "ok" } else { (try { $usage.stderr | lines | last } catch { "failed" }) })
-    let shadowDetail: Text = (if $shadow.exit_code == 0 { "ok" } else { (try { $shadow.stderr | lines | last } catch { "below gate or failed" }) })
+    let usageDetail: Text = (if $usage.exit_code == 0 { "ok" } else { judge-failure-detail $usage.stdout $usage.stderr "failed" })
+    let shadowDetail: Text = (if $shadow.exit_code == 0 { "ok" } else { judge-failure-detail $shadow.stdout $shadow.stderr "below gate or failed" })
     let numbersDetail: Text = (if $numbers.exit_code == 0 { "ok" } else { "failed" })
     let evalLegs: NightLegs = [
         (leg "eval-embed" $score.ok $embedDetail)

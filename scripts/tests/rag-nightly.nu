@@ -3,7 +3,7 @@
 # kind: unit
 # kind: e2e
 use std/assert
-use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail transport-reason parse-ready-body ready-summary classify-ready run-ready-probes]
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail transport-reason parse-ready-body ready-summary classify-ready run-ready-probes judge-failure-detail]
 
 type Score = record<passed: int, total: int, gate: float, ok: bool, misses: list<string>>
 type Line = string
@@ -113,4 +113,45 @@ let mig_body: HttpBody = {status: "degraded", checks: {db: {ok: false, detail: n
 let p_mig: Probe = (parse-ready-body 503 $mig_body 20)
 assert equal $p_mig.reason "db: pending migrations 0043_add_index"
 
-print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail, substrate retry + diagnostics"
+# --- below-gate / failing eval legs: never crash on empty stderr, keep stdout's report ---
+
+# The 2026-12-27 crash input: shadow-eval exited 1 with empty stderr — must never throw type_mismatch.
+assert equal (judge-failure-detail "" "" "below gate or failed") "below gate or failed"
+assert equal (judge-failure-detail "" "   \n" "failed") "failed"
+
+# Below-gate EvalReport JSON arrives on STDOUT, not stderr: summarize score/gate and first miss summary.
+let shadow_obj: HttpBody = {
+    suite: "shadow"
+    passed: 2
+    total: 3
+    gate: 0.7
+    ok: false
+    cases: [
+        {ok: true, summary: "good"}
+        {ok: false, summary: "Line 1\nLine 2"}
+    ]
+}
+let shadow_report: Line = ($shadow_obj | to json -r)
+assert equal (judge-failure-detail $shadow_report "" "failed") "2/3 below gate 0.7: Line 1 Line 2"
+
+# A failing case with null summary still produces a bounded non-empty reason.
+let null_obj: HttpBody = {passed: 1, total: 2, gate: 0.7, cases: [{ok: false, summary: null}]}
+let null_summary_report: Line = ($null_obj | to json -r)
+assert equal (judge-failure-detail $null_summary_report "" "failed") "1/2 below gate 0.7: case failed"
+
+# A long judge summary stays bounded for the Telegram line.
+let long_summary: Line = (0..399 | each { "a" } | str join "")
+let long_obj: HttpBody = {passed: 1, total: 2, gate: 0.7, cases: [{ok: false, summary: $long_summary}]}
+let long_report: Line = ($long_obj | to json -r)
+assert ((judge-failure-detail $long_report "" "failed" | str length) <= 280)
+
+# Hard crashes (non-JSON or plain-string stdout): last non-empty stderr line wins, then stdout, then fallback.
+assert equal (judge-failure-detail "not json at all" "log line\nException: connection reset\n" "failed") "Exception: connection reset"
+assert equal (judge-failure-detail "boom\n" "" "failed") "boom"
+assert equal (judge-failure-detail "not json at all" "" "failed") "not json at all"
+
+# And the leg fold keeps all legs and marks only the red one failing.
+let verdict_with_red: VerdictRow = (night-verdict [(leg "substrate" true "ready ok") (leg "shadow-eval" false (judge-failure-detail $shadow_report "" "failed"))])
+assert ((not $verdict_with_red.ok) and ($verdict_with_red.failing == ["shadow-eval"]))
+
+print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail, substrate retry + diagnostics, eval failure detail"
