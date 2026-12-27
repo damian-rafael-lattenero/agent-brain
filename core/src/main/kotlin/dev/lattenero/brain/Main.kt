@@ -863,9 +863,9 @@ private suspend fun memoryDedup(brain: Brain, dryRun: Boolean): Int {
  * owner's review surface. list prints the recent rows (id, status, kind, and
  * the rule candidate or the first 80 chars of the owner's words); accept and
  * reject flip the row's status with decided_at — only from pending |
- * proposed, so a decided row is closed forever. NOTHING writes to KBs, hooks
- * or the corpus: acceptance is a status flip, the proposal stays in the row.
- * An unknown id answers one honest line and exits 1.
+ * proposed, so decided rows and machine-closed no-rule rows stay closed.
+ * NOTHING writes to KBs, hooks or the corpus: acceptance is a status flip,
+ * the proposal stays in the row. An unknown id answers one honest line and exits 1.
  */
 private suspend fun corrections(args: List<String>): Int {
     val sub = args.firstOrNull() ?: return usage()
@@ -897,15 +897,15 @@ private suspend fun correctionsList(limit: Int): Int {
     }
 }
 
+private const val CORRECTION_CANNOT_DECIDE = "corrections: id unknown or closed (accepted, rejected, no-rule)"
+
 private suspend fun correctionsDecide(status: CorrectionStatus, sub: String, args: List<String>): Int {
     val id = args.firstOrNull() ?: return fail("corrections: usage: corrections $sub ID")
     return withBrain(Config.load()) { brain ->
         brain.migrator.apply()
         val flipped = brain.correctionStore.decide(id, status, OffsetDateTime.now())
         if (!flipped) {
-            return@withBrain fail(
-                "corrections: cannot $sub '$id' — unknown id, or the row is already accepted/rejected",
-            )
+            return@withBrain fail(CORRECTION_CANNOT_DECIDE)
         }
         val row = brain.correctionStore.byId(id)
         printJson(buildJsonObject {

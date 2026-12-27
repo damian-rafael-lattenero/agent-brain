@@ -13,7 +13,8 @@ CREATE TABLE corrections (
   status       TEXT NOT NULL DEFAULT 'pending',
   created_at   TIMESTAMPTZ NOT NULL,
   extracted_at TIMESTAMPTZ,
-  decided_at   TIMESTAMPTZ
+  decided_at   TIMESTAMPTZ,
+  attempts     INTEGER NOT NULL DEFAULT 0
 );
 
 -- The ingestion mirror: idempotent by bus event id (replays leave the table identical).
@@ -22,10 +23,9 @@ INSERT INTO corrections (id, sid, turn, kind, text, status, created_at)
 VALUES (:id, :sid, :turn, :kind, :text, 'pending', :createdAt::timestamptz)
 ON CONFLICT (id) DO NOTHING;
 
--- The extraction stamp. The status flips pending -> proposed ONLY when the
--- candidate is non-blank: a blank candidate records the attempt (candidate
--- + extracted_at) and STAYS pending, so the worker retries it — an honest
--- queue entry, never a pretended proposal.
+-- The extraction stamp for a proposed candidate: the status flips
+-- pending -> proposed ONLY when the candidate is non-blank. The worker's
+-- degraded path uses markDegradedAttempt / parkNoRule, never this on a miss.
 markExtracted:
 UPDATE corrections
 SET candidate = :candidate,
@@ -33,9 +33,30 @@ SET candidate = :candidate,
     status = CASE WHEN trim(:candidate) = '' THEN status ELSE 'proposed' END
 WHERE id = :id AND status = 'pending';
 
+-- One degraded extraction on non-blank words: bump attempts and stamp the
+-- evidence time; flip pending -> 'no-rule' only when the new count reaches
+-- :maxAttempts, so retries are bounded and a closed row never reopens.
+markDegradedAttempt:
+UPDATE corrections
+SET candidate = '',
+    extracted_at = :extractedAt::timestamptz,
+    attempts = attempts + 1,
+    status = CASE WHEN attempts + 1 >= :maxAttempts THEN 'no-rule' ELSE status END
+WHERE id = :id AND status = 'pending';
+
+-- Deterministic no-rule close (blank input text): park once to 'no-rule' so
+-- the row leaves the extraction queue forever without a model call. The row
+-- itself stays in the table, visible to listRecent and countByStatus.
+parkNoRule:
+UPDATE corrections
+SET candidate = '',
+    extracted_at = :extractedAt::timestamptz,
+    status = 'no-rule'
+WHERE id = :id AND status = 'pending';
+
 -- The owner's decision, guarded: accepted | rejected ONLY, and only from
--- pending | proposed (a decided row is closed; the guard makes a replay a
--- no-op). Zero updated rows is the "cannot decide this id" answer.
+-- pending | proposed (a decided or no-rule row is closed; the guard makes a
+-- replay a no-op). Zero updated rows is the "cannot decide this id" answer.
 decide:
 UPDATE corrections
 SET status = :status, decided_at = :decidedAt::timestamptz
@@ -43,23 +64,24 @@ WHERE id = :id
   AND status IN ('pending', 'proposed')
   AND :status IN ('accepted', 'rejected');
 
--- The worker's queue: pending rows with no candidate yet, oldest first.
+-- The worker's queue: pending rows with a blank candidate and remaining
+-- attempt budget, oldest first.
 pendingForExtraction:
-SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at
+SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at, attempts
 FROM corrections
-WHERE status = 'pending' AND (candidate IS NULL OR trim(candidate) = '')
+WHERE status = 'pending' AND (candidate IS NULL OR trim(candidate) = '') AND attempts < :maxAttempts
 ORDER BY created_at, id
 LIMIT :lim;
 
 -- The owner's review surface, newest first.
 listRecent:
-SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at
+SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at, attempts
 FROM corrections
 ORDER BY created_at DESC, id DESC
 LIMIT :lim;
 
 byId:
-SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at
+SELECT id, sid, turn, kind, text, candidate, status, created_at, extracted_at, decided_at, attempts
 FROM corrections
 WHERE id = :id;
 

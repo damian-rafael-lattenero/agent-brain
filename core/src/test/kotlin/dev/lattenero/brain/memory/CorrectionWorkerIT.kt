@@ -32,11 +32,11 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The correction flow end to end over a real database (plan U8): a
  * kind=correction bus event lands as a corrections row at the ingest, the
- * worker proposes the rule sentence with a fake judge, the degraded bins
- * leave the row pending (the bus never breaks), and a replay adds nothing.
- * ONE FRESH DATABASE PER TEST: degraded rows stay pending by law, so a
- * shared database would leak them across tests. Skips honestly when
- * Postgres is unreachable (TestEnv).
+ * worker proposes the rule sentence with a fake judge, blank words close at
+ * no-rule without a model call, judge misses retry only up to maxAttempts,
+ * provider outages leave rows pending without spending attempts, and a replay
+ * adds nothing. ONE FRESH DATABASE PER TEST so no test leaks rows into another.
+ * Skips honestly when Postgres is unreachable (TestEnv).
  */
 @Tag("integration")
 class CorrectionWorkerIT {
@@ -58,6 +58,9 @@ class CorrectionWorkerIT {
         if (::db.isInitialized) db.close()
     }
 
+    private suspend fun CorrectionStore.requireRow(id: String): CorrectionRow =
+        requireNotNull(byId(id)) { "expected stored correction $id" }
+
     private fun correctionEvent(id: String, text: String, minute: Int, kind: String = "steer"): BusEvent {
         val payload = buildJsonObject {
             put("kind", kind)
@@ -73,7 +76,10 @@ class CorrectionWorkerIT {
         )
     }
 
-    private fun worker(chat: FakeChatProvider): CorrectionWorker = CorrectionWorker(
+    private fun worker(
+        chat: FakeChatProvider,
+        params: CorrectionParams = CorrectionParams(),
+    ): CorrectionWorker = CorrectionWorker(
         store = CorrectionStore(db),
         extractor = CorrectionExtractor(
             chat = chat,
@@ -81,6 +87,7 @@ class CorrectionWorkerIT {
             tracer = CountingTracer(),
             breaker = CircuitBreaker(maxFailures = MaxFailures(100), retryAfter = RetryAfter(1.minutes)),
         ),
+        params = params,
     )
 
     private suspend fun ingest(): PgBusIngest = PgBusIngest.of(db).evalGraph()
@@ -97,7 +104,7 @@ class CorrectionWorkerIT {
         assertThat(chat.calls).hasSize(1)
         assertThat(report.scanned).isEqualTo(1)
         assertThat(report.proposed).isEqualTo(1)
-        val row = store.byId("flow-1")!!
+        val row = store.requireRow("flow-1")
         assertThat(row.status).isEqualTo("proposed")
         assertThat(row.candidate).isEqualTo("Never push without the owner's explicit ok.")
         assertThat(row.extractedAt).isNotNull
@@ -112,23 +119,105 @@ class CorrectionWorkerIT {
         val report = worker(chat).processOnce()
 
         assertThat(report.degraded).isEqualTo(1)
-        val row = store.byId("degraded-1")!!
+        assertThat(report.noRule).isZero()
+        val row = store.requireRow("degraded-1")
         assertThat(row.status).isEqualTo("pending")
         assertThat(row.candidate).isEmpty()
         assertThat(row.extractedAt).isNotNull
+        assertThat(row.attempts).isEqualTo(1)
     }
 
     @Test
-    fun `a blank-text correction degrades without a model call`() = runBlocking<Unit> {
+    fun `a judge that never yields a rule gives up at maxAttempts and never loops again`() = runBlocking<Unit> {
+        ingest().handle(listOf(correctionEvent("cap-1", "use the kap abstractions", minute = 2)))
+        val store = CorrectionStore(db)
+        val chat = FakeChatProvider { _, _ -> """{"count": 42}""" }
+        val w = worker(chat, CorrectionParams(batch = 8, maxAttempts = 3))
+
+        val r1 = w.processOnce()
+        assertThat(r1.degraded).isEqualTo(1)
+        assertThat(r1.noRule).isZero()
+        assertThat(store.requireRow("cap-1").attempts).isEqualTo(1)
+        assertThat(store.requireRow("cap-1").status).isEqualTo("pending")
+
+        val r2 = w.processOnce()
+        assertThat(r2.degraded).isEqualTo(1)
+        assertThat(r2.noRule).isZero()
+        assertThat(store.requireRow("cap-1").attempts).isEqualTo(2)
+        assertThat(store.requireRow("cap-1").status).isEqualTo("pending")
+
+        val r3 = w.processOnce()
+        assertThat(r3.degraded).isZero()
+        assertThat(r3.noRule).isEqualTo(1)
+        val parked = store.requireRow("cap-1")
+        assertThat(parked.attempts).isEqualTo(3)
+        assertThat(parked.status).isEqualTo("no-rule")
+        assertThat(parked.candidate).isEmpty()
+        assertThat(chat.calls).hasSize(3)
+
+        // Many more cycles: nothing is scanned, no model call is spent, row stays closed.
+        repeat(3) {
+            val after = w.processOnce()
+            assertThat(after.scanned).isZero()
+            assertThat(after.noRule).isZero()
+        }
+        assertThat(chat.calls).hasSize(3)
+        assertThat(store.requireRow("cap-1").status).isEqualTo("no-rule")
+    }
+
+    @Test
+    fun `a blank-text correction closes as no-rule without a model call and never re-enters the queue`() = runBlocking<Unit> {
         ingest().handle(listOf(correctionEvent("blank-1", "   ", minute = 3)))
         val store = CorrectionStore(db)
 
         val chat = FakeChatProvider { _, _ -> throw AssertionError("the blank gate must not reach the model") }
-        val report = worker(chat).processOnce()
+        val w = worker(chat)
+        val report = w.processOnce()
 
         assertThat(chat.calls).isEmpty()
-        assertThat(report.degraded).isEqualTo(1)
-        assertThat(store.byId("blank-1")!!.status).isEqualTo("pending")
+        assertThat(report.degraded).isZero()
+        assertThat(report.noRule).isEqualTo(1)
+        val row = store.requireRow("blank-1")
+        assertThat(row.status).isEqualTo("no-rule")
+        assertThat(row.candidate).isEmpty()
+
+        repeat(3) {
+            assertThat(w.processOnce().scanned).isZero()
+        }
+        assertThat(store.pending(10)).isEmpty()
+        assertThat(chat.calls).isEmpty()
+        assertThat(store.requireRow("blank-1").status).isEqualTo("no-rule")
+    }
+
+    @Test
+    fun `twelve blank stop rows never starve a real correction behind them`() = runBlocking<Unit> {
+        // Measured live 2026-12-27: 12 blank stop + 2 blank cancel rows held the front of
+        // ORDER BY created_at LIMIT 8 forever, starving real steer corrections for weeks.
+        val blanks = (1..12).map { m -> correctionEvent("blank-stop-$m", "", minute = m, kind = "stop") }
+        val real = correctionEvent("real-steer", "no, never push without my ok", minute = 13, kind = "steer")
+        ingest().handle(blanks + real)
+        val store = CorrectionStore(db)
+        val chat = FakeChatProvider { _, _ -> """{"rule": "Never push without the owner's explicit ok."}""" }
+        val w = worker(chat)
+
+        val p1 = w.processOnce()
+        assertThat(p1.scanned).isEqualTo(8)
+        assertThat(p1.noRule).isEqualTo(8)
+        assertThat(p1.proposed).isZero()
+        assertThat(chat.calls).isEmpty()
+
+        val p2 = w.processOnce()
+        assertThat(p2.scanned).isEqualTo(5)
+        assertThat(p2.noRule).isEqualTo(4)
+        assertThat(p2.proposed).isEqualTo(1)
+        assertThat(chat.calls).hasSize(1)
+
+        assertThat(w.processOnce().scanned).isZero()
+        assertThat(store.pending(10)).isEmpty()
+        assertThat(store.requireRow("real-steer").status).isEqualTo("proposed")
+        blanks.forEach { e ->
+            assertThat(store.requireRow(e.id).status).isEqualTo("no-rule")
+        }
     }
 
     @Test
@@ -140,16 +229,18 @@ class CorrectionWorkerIT {
         val downReport = worker(offline).processOnce()
 
         assertThat(downReport.deferred).isEqualTo(1)
-        val untouched = store.byId("outage-1")!!
+        val untouched = store.requireRow("outage-1")
         assertThat(untouched.status).isEqualTo("pending")
         assertThat(untouched.candidate).isNull()
         assertThat(untouched.extractedAt).isNull()
+        assertThat(untouched.attempts).isZero()
 
         // The provider heals: the same pending row is retried and proposed.
         val healed = FakeChatProvider { _, _ -> """{"rule": "Run detekt before every push."}""" }
         val upReport = worker(healed).processOnce()
         assertThat(upReport.proposed).isEqualTo(1)
-        assertThat(store.byId("outage-1")!!.status).isEqualTo("proposed")
+        assertThat(store.requireRow("outage-1").status).isEqualTo("proposed")
+        assertThat(store.requireRow("outage-1").attempts).isZero()
     }
 
     @Test

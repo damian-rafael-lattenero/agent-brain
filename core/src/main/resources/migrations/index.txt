@@ -16,3 +16,4 @@
 0017_eval_reviews.sql
 0018_answer_evidence.sql
 0019_index_runs.sql
+0020_corrections_attempts.sql

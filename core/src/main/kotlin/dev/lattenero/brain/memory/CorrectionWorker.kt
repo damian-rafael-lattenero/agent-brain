@@ -35,40 +35,68 @@ import kotlin.time.Duration.Companion.seconds
 private const val LOGGER_NAME = "agent-brain.memory"
 private const val DEFERRED_LINE = "correction extraction deferred for {} (stays pending): {}"
 private const val DEFERRED_BREAKER_LINE = "correction extraction deferred for {} (breaker open, stays pending)"
+private const val NO_RULE_BLANK_LINE = "correction closed as no-rule for {} (blank text, never re-queued)"
+private const val DEGRADED_RETRY_LINE = "correction extraction degraded for {} (attempt {}/{}, stays pending): {}"
+private const val GAVE_UP_LINE = "correction extraction gave up for {} after {} attempts (no-rule): {}"
+private const val TAG_OUTCOME = "outcome"
+private const val METRIC_CYCLES = "brain.corrections.cycles"
+private const val METRIC_ROWS = "brain.corrections.rows"
+private const val OUTCOME_DEGRADED = "degraded"
+private const val OUTCOME_DEFERRED = "deferred"
 
 private val log = LoggerFactory.getLogger(LOGGER_NAME)
 
 /**
- * Why one correction's extraction did not propose (plan U8) — the bins as
- * values. Both degraded bins LEAVE THE ROW PENDING: the bus must never break,
- * and a correction is the owner's words, never dropped.
+ * Where one correction's attempt landed — the bins as values (plan U8).
+ * The bus never breaks and the owner's row is never deleted: it either
+ * becomes [Proposed], stays pending with bounded budget ([Degraded]),
+ * parks at no-rule forever ([NoRule]), or stays pending without spending
+ * an attempt because the provider is down ([Deferred]).
  */
 sealed interface CorrectionOutcome {
-    fun <R> fold(proposed: (Proposed) -> R, degraded: (Degraded) -> R, deferred: (Deferred) -> R): R
+    fun <R> fold(
+        proposed: (Proposed) -> R,
+        degraded: (Degraded) -> R,
+        noRule: (NoRule) -> R,
+        deferred: (Deferred) -> R,
+    ): R
 
     /** The extractor yielded a rule sentence; the row flipped to proposed. */
     data class Proposed(val id: String, val candidate: String) : CorrectionOutcome {
         override fun <R> fold(
             proposed: (Proposed) -> R,
             degraded: (Degraded) -> R,
+            noRule: (NoRule) -> R,
             deferred: (Deferred) -> R,
         ): R = proposed(this)
     }
 
-    /** The judge answered but not with a usable rule: the row keeps its evidence stamp and STAYS pending. */
+    /** The judge gave no usable rule and budget remains: one attempt recorded, stays pending. */
     data class Degraded(val id: String, val reason: String) : CorrectionOutcome {
         override fun <R> fold(
             proposed: (Proposed) -> R,
             degraded: (Degraded) -> R,
+            noRule: (NoRule) -> R,
             deferred: (Deferred) -> R,
         ): R = degraded(this)
     }
 
-    /** The provider (chat) could not answer: the row is untouched and STAYS pending; the next cycle retries. */
+    /** Terminal for extraction: blank words or attempt budget spent; status is no-rule. */
+    data class NoRule(val id: String, val reason: String) : CorrectionOutcome {
+        override fun <R> fold(
+            proposed: (Proposed) -> R,
+            degraded: (Degraded) -> R,
+            noRule: (NoRule) -> R,
+            deferred: (Deferred) -> R,
+        ): R = noRule(this)
+    }
+
+    /** The provider (chat) could not answer: the row is untouched (0 attempts spent) and STAYS pending. */
     data class Deferred(val id: String, val reason: String) : CorrectionOutcome {
         override fun <R> fold(
             proposed: (Proposed) -> R,
             degraded: (Degraded) -> R,
+            noRule: (NoRule) -> R,
             deferred: (Deferred) -> R,
         ): R = deferred(this)
     }
@@ -78,35 +106,40 @@ sealed interface CorrectionOutcome {
 @Serializable
 data class CorrectionReport(
     val scanned: Int,
-    val proposed: Int,
-    val degraded: Int,
-    val deferred: Int,
+    val proposed: Int = 0,
+    val degraded: Int = 0,
+    val noRule: Int = 0,
+    val deferred: Int = 0,
 )
 
-/** The worker's knobs as ONE value: the bounded batch per pass. */
+/** The worker's knobs as ONE value: the bounded batch and retry budget per row. */
 data class CorrectionParams(
     val batch: Int = DEFAULT_BATCH,
+    val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
 ) {
     companion object {
         /** A small batch per pass: one chat call per row, never a wall of calls. */
         const val DEFAULT_BATCH = 8
+
+        /** Maximum degraded extractions per row before no-rule (MemoryWorker's attempt budget). */
+        const val DEFAULT_MAX_ATTEMPTS: Int = WorkerParams.DEFAULT_MAX_ATTEMPTS
     }
 }
 
 /**
- * Polls the corrections table for pending rows with a blank candidate, turns
- * the owner's words into a rule sentence (ONE chat call each, bounded by
- * [CorrectionParams.batch]), and stamps the extraction. Idempotent by row id:
- * the insert-or-ignore ingest means a replayed bus event adds nothing, and
- * the markExtracted guard means a stamped row is never re-fronted.
+ * Polls the corrections table for pending rows with remaining attempt budget,
+ * turns the owner's words into a rule sentence (ONE chat call each on non-blank
+ * text, bounded by [CorrectionParams.batch]), and stamps the outcome. Idempotent
+ * by row id: insert-or-ignore ingest adds nothing on replay, and only `pending`
+ * rows with `attempts < maxAttempts` ever re-enter the queue.
  *
- * The degraded law (silence is a lie): an extraction failure — a judge answer
- * with no usable rule, or a provider outage — LEAVES THE ROW PENDING and logs
- * exactly one line; the next pass retries it. A Degraded row keeps its
- * evidence stamp (candidate = "", extracted_at set); a Deferred row is
- * untouched until the provider heals. The pass runs ONE row at a time (the
- * 16/11 measured lesson the memory worker carries: the chat runner is a
- * single process, concurrency only queues behind itself into timeouts).
+ * Terminal vs transient (silence is a lie, but unbounded retries are a leak):
+ * blank input words (stop/cancel events carry none) close once at no-rule with
+ * no model call and one log line. A judge miss on non-blank words records one
+ * attempt: below [CorrectionParams.maxAttempts] it stays pending (Degraded);
+ * at the cap it parks at no-rule (NoRule). A provider outage leaves the row
+ * untouched (Deferred, zero attempts spent). The pass runs ONE row at a time
+ * (the 16/11 measured lesson: one chat runner, concurrency only queues).
  */
 class CorrectionWorker(
     private val store: CorrectionStore,
@@ -114,15 +147,16 @@ class CorrectionWorker(
     private val params: CorrectionParams = CorrectionParams(),
     private val meter: Meter = Meter.Noop,
 ) {
-    private val proposedTags = Tags.of(TagKey("outcome") to TagValue("proposed"))
-    private val degradedTags = Tags.of(TagKey("outcome") to TagValue("degraded"))
-    private val deferredTags = Tags.of(TagKey("outcome") to TagValue("deferred"))
+    private val proposedTags = Tags.of(TagKey(TAG_OUTCOME) to TagValue(CorrectionStatus.PROPOSED.wire))
+    private val degradedTags = Tags.of(TagKey(TAG_OUTCOME) to TagValue(OUTCOME_DEGRADED))
+    private val noRuleTags = Tags.of(TagKey(TAG_OUTCOME) to TagValue(CorrectionStatus.NO_RULE.wire))
+    private val deferredTags = Tags.of(TagKey(TAG_OUTCOME) to TagValue(OUTCOME_DEFERRED))
 
     suspend fun processOnce(): CorrectionReport {
-        val pending = store.pending(params.batch)
+        val pending = store.pending(params.batch, params.maxAttempts)
         val settled: List<Result<CorrectionOutcome>> =
             pending.traverseSettled(Concurrency(EXTRACTION_CONCURRENCY)) { row -> Kap { processRow(row) } }.evalGraph()
-        val report = settled.fold(CorrectionReport(pending.size, 0, 0, 0)) { acc, result ->
+        val report = settled.fold(CorrectionReport(scanned = pending.size)) { acc, result ->
             acc.completed(result.getOrThrow())
         }
         record(report)
@@ -131,18 +165,24 @@ class CorrectionWorker(
 
     /** One cycle's facts as counters: only what a DB row or a log line never shows. */
     private fun record(report: CorrectionReport) {
-        meter.increment(MetricName("brain.corrections.cycles"))
-        repeat(report.proposed) { meter.increment(MetricName("brain.corrections.rows"), proposedTags) }
-        repeat(report.degraded) { meter.increment(MetricName("brain.corrections.rows"), degradedTags) }
-        repeat(report.deferred) { meter.increment(MetricName("brain.corrections.rows"), deferredTags) }
+        meter.increment(MetricName(METRIC_CYCLES))
+        repeat(report.proposed) { meter.increment(MetricName(METRIC_ROWS), proposedTags) }
+        repeat(report.degraded) { meter.increment(MetricName(METRIC_ROWS), degradedTags) }
+        repeat(report.noRule) { meter.increment(MetricName(METRIC_ROWS), noRuleTags) }
+        repeat(report.deferred) { meter.increment(MetricName(METRIC_ROWS), deferredTags) }
     }
 
     /**
      * One row, one settled outcome — the bins are the signature, and every
      * failure of the attempt is classified AT this edge, never thrown across
-     * the cycle.
+     * the cycle. Blank words are decided before any provider call.
      */
     private suspend fun processRow(row: CorrectionRow): CorrectionOutcome {
+        if (row.text.isBlank()) {
+            store.parkNoRule(row.id, OffsetDateTime.now())
+            log.info(NO_RULE_BLANK_LINE, row.id)
+            return CorrectionOutcome.NoRule(row.id, CorrectionExtractor.BLANK_TEXT_REASON)
+        }
         val settled = extractor.extract(row.text).attempt().evalGraph()
         return settled.fold(
             { error -> deferred(row, error) },
@@ -158,7 +198,7 @@ class CorrectionWorker(
         )
     }
 
-    /** The provider failed: the row is untouched (stays pending), one honest line. */
+    /** The provider failed: the row is untouched (stays pending, 0 attempts spent), one honest line. */
     private fun deferred(row: CorrectionRow, error: Throwable): CorrectionOutcome {
         val failure = classifyProviderFailure(error)
         return failure.foldDefault(
@@ -177,11 +217,19 @@ class CorrectionWorker(
         return CorrectionOutcome.Deferred(row.id, failure.reason)
     }
 
-    /** The judge answered without a usable rule: the evidence stamp lands, the row stays pending. */
+    /** One judge miss: stamp the attempt once, then fold the pure decision into one log line and outcome. */
     private suspend fun degraded(row: CorrectionRow, invalid: ExtractionInvalid): CorrectionOutcome {
-        store.markExtracted(row.id, "", OffsetDateTime.now())
-        log.warn("correction extraction degraded for {} (stays pending): {}", row.id, invalid.reason)
-        return CorrectionOutcome.Degraded(row.id, invalid.reason)
+        store.markDegradedAttempt(row.id, OffsetDateTime.now(), params.maxAttempts)
+        return degradedDecision(row.attempts, params.maxAttempts).fold(
+            retry = { decision ->
+                log.warn(DEGRADED_RETRY_LINE, row.id, decision.attemptsAfter, params.maxAttempts, invalid.reason)
+                CorrectionOutcome.Degraded(row.id, invalid.reason)
+            },
+            exhausted = { decision ->
+                log.warn(GAVE_UP_LINE, row.id, decision.attemptsAfter, invalid.reason)
+                CorrectionOutcome.NoRule(row.id, invalid.reason)
+            },
+        )
     }
 
     /**
@@ -230,12 +278,45 @@ class CorrectionWorker(
 
         val RESTART_MAX_DELAY = 60.seconds
         const val RESTART_MAX = 8
+
+        /**
+         * Pure bounded-retry law: one more degraded attempt after [attemptsSoFar]
+         * brings the total to [attemptsSoFar] + 1; it is exhausted iff that total
+         * reaches [maxAttempts]. Total on Int, touches no clock, DB or provider,
+         * and mirrors markDegradedAttempt's SQL condition `attempts + 1 >= maxAttempts`.
+         */
+        internal fun degradedDecision(attemptsSoFar: Int, maxAttempts: Int): DegradedDecision {
+            val attemptsAfter = attemptsSoFar + 1
+            return if (attemptsAfter >= maxAttempts) {
+                DegradedDecision.Exhausted(attemptsAfter)
+            } else {
+                DegradedDecision.Retry(attemptsAfter)
+            }
+        }
     }
 }
 
-/** The outcomes, counted: proposed rows alone; the degraded bins by name. */
+/** The pure decision after one judge miss — the retry cap as a value. */
+internal sealed interface DegradedDecision {
+    val attemptsAfter: Int
+
+    fun <R> fold(retry: (Retry) -> R, exhausted: (Exhausted) -> R): R
+
+    /** Budget remains: stays pending, next pass may try again. */
+    data class Retry(override val attemptsAfter: Int) : DegradedDecision {
+        override fun <R> fold(retry: (Retry) -> R, exhausted: (Exhausted) -> R): R = retry(this)
+    }
+
+    /** Budget spent: parks to no-rule, leaves the queue. */
+    data class Exhausted(override val attemptsAfter: Int) : DegradedDecision {
+        override fun <R> fold(retry: (Retry) -> R, exhausted: (Exhausted) -> R): R = exhausted(this)
+    }
+}
+
+/** The outcomes, counted: proposed rows alone; degraded, no-rule and deferred bins by name. */
 private fun CorrectionReport.completed(outcome: CorrectionOutcome): CorrectionReport = outcome.fold(
     proposed = { copy(proposed = proposed + 1) },
     degraded = { copy(degraded = degraded + 1) },
+    noRule = { copy(noRule = noRule + 1) },
     deferred = { copy(deferred = deferred + 1) },
 )

@@ -59,7 +59,7 @@ class CorrectionExtractor(
      */
     fun extract(text: String): Kap<Either<ExtractionInvalid, String>> {
         if (text.isBlank()) {
-            return Kap { Either.Left(ExtractionInvalid("blank correction text: nothing to turn into a rule", "")) }
+            return Kap { Either.Left(ExtractionInvalid(BLANK_TEXT_REASON, "")) }
         }
         return Kap { chat.completeJson(SYSTEM_PROMPT, render(text), SCHEMA) }
             .withProviderResilience(timeout, attempts, backoffBase, breaker) { attempt, error, delay ->
@@ -74,6 +74,7 @@ class CorrectionExtractor(
 
     companion object {
         const val PHASE_EXTRACT = "correction-extract"
+        const val BLANK_TEXT_REASON: String = "blank correction text: nothing to turn into a rule"
         val DEFAULT_BACKOFF_BASE = 500.milliseconds
 
         /** The owner's words bound in the prompt: corrections are short; 2 K is generous. */

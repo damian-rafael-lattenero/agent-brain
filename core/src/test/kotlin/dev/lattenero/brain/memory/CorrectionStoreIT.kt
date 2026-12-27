@@ -3,7 +3,10 @@ package dev.lattenero.brain.memory
 import dev.lattenero.brain.TestDatabase
 import dev.lattenero.brain.TestEnv
 import dev.lattenero.brain.config.Config
+import dev.lattenero.brain.db.ClasspathMigrations
 import dev.lattenero.brain.db.Database
+import dev.lattenero.brain.db.Migration
+import dev.lattenero.brain.db.MigrationSource
 import dev.lattenero.brain.db.Migrator
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -148,5 +151,89 @@ class CorrectionStoreIT {
         assertThat(store.countByStatus()["accepted"]).isGreaterThanOrEqualTo(1)
 
         assertThat(store.byId("missing-id")).isNull()
+    }
+
+    private suspend fun CorrectionStore.requireRow(id: String): CorrectionRow =
+        requireNotNull(byId(id)) { "expected stored correction $id" }
+
+    @Test
+    fun `markDegradedAttempt bumps attempts and parks at no-rule exactly at maxAttempts`() = runBlocking<Unit> {
+        val store = CorrectionStore(db)
+        val at = OffsetDateTime.parse("2026-11-27T12:04:10Z")
+        store.insert("deg-cap-1", "s", "1", "steer", "use kap", at)
+
+        assertThat(store.pending(50, maxAttempts = 2).map { it.id }).contains("deg-cap-1")
+        assertThat(store.markDegradedAttempt("deg-cap-1", at, maxAttempts = 2)).isTrue
+        val after1 = store.requireRow("deg-cap-1")
+        assertThat(after1.attempts).isEqualTo(1)
+        assertThat(after1.status).isEqualTo("pending")
+        assertThat(after1.extractedAt).isNotNull
+
+        assertThat(store.markDegradedAttempt("deg-cap-1", at, maxAttempts = 2)).isTrue
+        val after2 = store.requireRow("deg-cap-1")
+        assertThat(after2.attempts).isEqualTo(2)
+        assertThat(after2.status).isEqualTo("no-rule")
+
+        // Closed rows never reopen or bump further, regardless of a higher cap.
+        assertThat(store.markDegradedAttempt("deg-cap-1", at, maxAttempts = 5)).isFalse
+        assertThat(store.requireRow("deg-cap-1").attempts).isEqualTo(2)
+        assertThat(store.pending(50, maxAttempts = 5).map { it.id }).doesNotContain("deg-cap-1")
+        assertThat(store.decide("deg-cap-1", CorrectionStatus.ACCEPTED, at)).isFalse
+    }
+
+    @Test
+    fun `parkNoRule closes once and keeps the row visible in review surfaces`() = runBlocking<Unit> {
+        val store = CorrectionStore(db)
+        val at = OffsetDateTime.parse("2026-11-27T12:04:20Z")
+        store.insert("park-blank-1", "s", "1", "stop", "", at)
+
+        assertThat(store.parkNoRule("park-blank-1", at)).isTrue
+        assertThat(store.parkNoRule("park-blank-1", at)).isFalse
+        val row = store.requireRow("park-blank-1")
+        assertThat(row.status).isEqualTo("no-rule")
+        assertThat(row.extractedAt).isNotNull
+        assertThat(store.listRecent(200).map { it.id }).contains("park-blank-1")
+        assertThat(store.pending(50).map { it.id }).doesNotContain("park-blank-1")
+        assertThat(store.countByStatus()[CorrectionStatus.NO_RULE.wire] ?: 0L).isGreaterThanOrEqualTo(1L)
+        assertThat(store.decide("park-blank-1", CorrectionStatus.REJECTED, at)).isFalse
+    }
+
+    @Test
+    fun `migration 0020 upgrades a pre-0020 database preserving existing rows and attempts zero`() = runBlocking<Unit> {
+        val cfg = TestDatabase.config("corr_upgrade")
+        Database(cfg).use { fresh ->
+            val pre = ClasspathMigrations.list().filter { it.name < "0020_corrections_attempts.sql" }
+            val preSource = object : MigrationSource {
+                override fun list(): List<Migration> = pre
+            }
+            Migrator(fresh, cfg.embedDim, source = preSource).apply()
+
+            val store = CorrectionStore(fresh)
+            val at = OffsetDateTime.parse("2026-11-27T12:12:00Z")
+            store.insert("pre-20-1", "s", "1", "steer", "always push after commit", at)
+            assertThat(columnCount(fresh, "attempts")).isZero()
+
+            val appliedNow = Migrator(fresh, cfg.embedDim).apply()
+            assertThat(appliedNow).containsExactly("0020_corrections_attempts.sql")
+            assertThat(columnCount(fresh, "attempts")).isEqualTo(1)
+
+            val upgraded = store.requireRow("pre-20-1")
+            assertThat(upgraded.attempts).isZero()
+            assertThat(upgraded.status).isEqualTo("pending")
+            assertThat(upgraded.text).isEqualTo("always push after commit")
+            assertThat(store.pending(10).map { it.id }).contains("pre-20-1")
+        }
+    }
+
+    private suspend fun columnCount(db: Database, name: String): Long = db.withConnection { conn ->
+        conn.prepareStatement(
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'corrections' AND column_name = ?",
+        ).use { ps ->
+            ps.setString(1, name)
+            ps.executeQuery().use { rs ->
+                rs.next()
+                rs.getLong(1)
+            }
+        }
     }
 }
