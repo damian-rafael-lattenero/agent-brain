@@ -19,6 +19,7 @@
 
 use /Users/lattenero/Scripts/lib/deploy.nu [announce announce-loud]
 use /Users/lattenero/Scripts/nushell-fp/mods/proc.nu fold-stderr
+use /Users/lattenero/Scripts/lib/log.nu [log-step]
 
 export type BinPath = string
 export type KbNotesPath = string
@@ -141,17 +142,18 @@ def repair-case [case: CasePayload]: nothing -> RepairText {
     let repair: Closure = (match $case.cause {
         "CORPUS_GAP" => {||
             let notePath: NotePath = $"($KB_NOTES)/corpus-gap-($slug).md"
+            log-step $"brain-doctor: ensuring corpus-gap note ($notePath | path basename)"
             if not ($notePath | path exists) {
                 $"# TODO corpus gap — write me\n\nQuery that missed: ($case.query)\nJudge cause: ($case.cause)\n\nProposal:\n\n($case.proposal)\n" | save -f $notePath
             }
-            let idx: ShellRun = (cli ["index" $notePath])
-            $"scaffolded + indexed ($notePath | path basename) — index exit ($idx.exit_code)"
+            let {exit_code: $code}: ShellRun = (cli ["index" $notePath])
+            $"scaffolded + indexed ($notePath | path basename) — index exit ($code)"
         }
         "STALE_DOC" => {||
             let target: TargetUri = ($case.targetUri? | default "")
             if ($target | is-empty) { return "no targetUri — nothing to refresh" }
-            let idx: ShellRun = (cli ["index" $target])
-            $"reindexed ($target | path basename) — index exit ($idx.exit_code)"
+            let {exit_code: $code}: ShellRun = (cli ["index" $target])
+            $"reindexed ($target | path basename) — index exit ($code)"
         }
         _ => {|| $"cause ($case.cause) is prose for the owner — no mechanical repair" }
     })
@@ -163,12 +165,12 @@ def repair-case [case: CasePayload]: nothing -> RepairText {
 }
 
 def apply-proposal [n: ApplyIndex, --days: Days = 7]: nothing -> nothing {
-    let run: ShellRun = (cli ["doctor" "--days" ($days | into string) "--limit" "30"])
-    if $run.exit_code != 0 {
+    let {exit_code: $code, stdout: $stdout}: ShellRun = (cli ["doctor" "--days" ($days | into string) "--limit" "30"])
+    if $code != 0 {
         print "apply: the doctor run failed — nothing to apply"
         exit 1
     }
-    let report: DoctorAnswer = ($run.stdout | from json)
+    let report: DoctorAnswer = ($stdout | from json)
     let cases: CasePayloads = ($report.cases? | default [])
     let pick: CasePayloads = ($cases | enumerate | where {|it| ($it.index + 1) == $n } | get item)
     if ($pick | is-empty) {
