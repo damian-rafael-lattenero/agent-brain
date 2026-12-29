@@ -1,0 +1,135 @@
+{
+  "name": "nushell-0118",
+  "kind": "recall",
+  "gate": 0.8,
+  "live": true,
+  "description": "Nushell 0.118.0 migration and daily-feature LIVE retrieval suite (added 2026-12-29, live: true so cases meet the production store, not the fixture corpus): each question must retrieve the curated note within top-5 canonical hybrid hits. Ground truth notes live in nushell-kb/notes and carry [verified 0.118.0] live-drill tags from verify-0118.nu (64/64 PASS on both 0.118 binaries on 2026-12-29).",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "destructure-default-null",
+      "question": "how do I destructure a record in nushell let with a default port that covers explicit null as well as missing field",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["$port = 80"]
+    },
+    {
+      "type": "recall",
+      "id": "def-param-pattern-rule",
+      "question": "can nushell custom command def parameters take destructuring patterns or must I destructure in the body",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["parameters do NOT take patterns"]
+    },
+    {
+      "type": "recall",
+      "id": "pattern-type-position",
+      "question": "where does a type alias annotation go on a destructuring let pattern in nushell 0.118",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["after the whole pattern"]
+    },
+    {
+      "type": "recall",
+      "id": "pattern-mismatch-code",
+      "question": "which error code is raised when a destructuring pattern does not fit the record fields",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["nu::shell::pattern_mismatch"]
+    },
+    {
+      "type": "recall",
+      "id": "date-diff-vs-exact",
+      "question": "when should I use date diff versus subtracting two dates with minus for DST calendar days versus exact duration",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["date diff"]
+    },
+    {
+      "type": "recall",
+      "id": "date-diff-sign",
+      "question": "in nushell date diff is the result negative when the argument other date is later than the input",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["input minus"]
+    },
+    {
+      "type": "recall",
+      "id": "zoned-format-directives",
+      "question": "what do percent Z percent colon Q and percent colon z print on nushell 0.118 zoned dates",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["America/New_York -04:00"]
+    },
+    {
+      "type": "recall",
+      "id": "nuon-zone-cross-version",
+      "question": "can nushell 0.117 read zoned datetime files written by to nuon in 0.118",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["cannot read zoned NUON"]
+    },
+    {
+      "type": "recall",
+      "id": "streaming-before-in",
+      "question": "in Nushell 0.118 what input do statements before the first $in receive inside a block",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["NO input"]
+    },
+    {
+      "type": "recall",
+      "id": "safe-stream-rewrite",
+      "question": "how do I safely drop a footer line and overwrite a text file from an external cat in 0.118 without truncating it or losing exit status",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["drop-footer"]
+    },
+    {
+      "type": "recall",
+      "id": "exit-closure-0118",
+      "question": "does exit inside an each closure terminate the script in 0.118 even under do --ignore-errors",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["always terminates the script"]
+    },
+    {
+      "type": "recall",
+      "id": "auto-pairs-in-string",
+      "question": "how do I turn on auto-pairing in nushell 0.118 and allow bracket pairs inside strings",
+      "uri": "/nu-0118-new-features.md",
+      "needles": ["auto_pairs.also.in_string"]
+    },
+    {
+      "type": "recall",
+      "id": "csv-strings-and-join",
+      "question": "does open csv or from csv infer int columns in Nushell 0.118 and what happens joining string keys with int keys",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["type_mismatch"]
+    },
+    {
+      "type": "recall",
+      "id": "countdown-range-fix",
+      "question": "how do I count down from 5 to 1 in Nushell 0.118 now that descending ranges return an empty list",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["1..5 | reverse"]
+    },
+    {
+      "type": "recall",
+      "id": "env-change-pwd-case",
+      "question": "what key case must env_change use for directory changes on macOS in Nushell 0.118",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["hooks.env_change.PWD"]
+    },
+    {
+      "type": "recall",
+      "id": "sqlite-cves-open",
+      "question": "are CVE-2026-160827 and CVE-2026-160828 SQL injection flaws fixed in stable Nushell 0.118.0 and how do I mitigate",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["CVE-2026-160828"]
+    },
+    {
+      "type": "recall",
+      "id": "input-listen-narrowing",
+      "question": "why did let ev: KeyEvent = input listen fail type checking in Nushell 0.118 and how to fix it",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["into record"]
+    },
+    {
+      "type": "recall",
+      "id": "nucheck-examples-trap",
+      "question": "does nu-check examples run module export-env blocks and fail process exit code when an example fails",
+      "uri": "/nu-0117-to-0118-migration.md",
+      "needles": ["export-env"]
+    }
+  ]
+}
