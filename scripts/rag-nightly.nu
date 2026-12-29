@@ -186,6 +186,21 @@ def last-nonempty-line [text: Text, fallback: Text]: nothing -> Text {
     ($non_empty | get (($non_empty | length) - 1) | str substring 0..($EVAL_DETAIL_CAP - 1))
 }
 
+# pure: first non-blank line, bounded — indexes via get so an empty list NEVER returns nothing
+def first-nonempty-line [text: Text, fallback: Text]: nothing -> Text {
+    let non_empty: Texts = ($text | lines | each {|l| $l | str trim } | where {|l| $l | is-not-empty })
+    if ($non_empty | is-empty) { return $fallback }
+    ($non_empty | get 0 | str substring 0..($EVAL_DETAIL_CAP - 1))
+}
+
+# pure: the eval-numbers leg's detail — on failure its first stderr line (e.g. Error: nu::shell::...)
+# instead of a bare "failed" (2026-12-29 Telegram gave no hint of the cant_convert crash).
+export def numbers-detail [exit_code: Count, stderr: Text]: nothing -> Text {
+    if $exit_code == 0 { return "ok" }
+    let reason: Text = (first-nonempty-line $stderr "no stderr detail")
+    $"exit ($exit_code): ($reason)" | str substring 0..($EVAL_DETAIL_CAP - 1)
+}
+
 # pure: first non-empty text among candidates, else fallback
 def first-nonempty-text [texts: Texts, fallback: Text]: nothing -> Text {
     let hits: Texts = ($texts | where {|t| $t | is-not-empty })
@@ -570,7 +585,7 @@ def main []: nothing -> nothing {
     let rerankDetail: Text = $"($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate)"
     let usageDetail: Text = (if $usage.exit_code == 0 { "ok" } else { judge-failure-detail $usage.stdout $usage.stderr "failed" })
     let shadowDetail: Text = (if $shadow.exit_code == 0 { "ok" } else { judge-failure-detail $shadow.stdout $shadow.stderr "below gate or failed" })
-    let numbersDetail: Text = (if $numbers.exit_code == 0 { "ok" } else { "failed" })
+    let numbersDetail: Text = (numbers-detail $numbers.exit_code $numbers.stderr)
     let evalLegs: NightLegs = [
         (leg "eval-embed" $score.ok $embedDetail)
         (leg "eval-rerank" $rerankScore.ok $rerankDetail)

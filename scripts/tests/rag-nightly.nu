@@ -3,7 +3,7 @@
 # kind: unit
 # kind: e2e
 use std/assert
-use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail transport-reason parse-ready-body ready-summary classify-ready run-ready-probes judge-failure-detail]
+use /Users/lattenero/Projects/agent-brain/scripts/rag-nightly.nu [read-embedding-key score-line embed-read-line night-ok leg night-verdict night-line ok-mark memory-detail transport-reason parse-ready-body ready-summary classify-ready run-ready-probes judge-failure-detail numbers-detail]
 
 type Score = record<passed: int, total: int, gate: float, ok: bool, misses: list<string>>
 type Line = string
@@ -154,4 +154,9 @@ assert equal (judge-failure-detail "not json at all" "" "failed") "not json at a
 let verdict_with_red: VerdictRow = (night-verdict [(leg "substrate" true "ready ok") (leg "shadow-eval" false (judge-failure-detail $shadow_report "" "failed"))])
 assert ((not $verdict_with_red.ok) and ($verdict_with_red.failing == ["shadow-eval"]))
 
-print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail, substrate retry + diagnostics, eval failure detail"
+# eval-numbers leg detail: never a bare "failed" when stderr names the error.
+assert equal (numbers-detail 0 "") "ok"
+assert equal (numbers-detail 1 "Error: nu::shell::cant_convert\n  x Can't convert to list") "exit 1: Error: nu::shell::cant_convert"
+assert equal (numbers-detail 1 "") "exit 1: no stderr detail"
+
+print "rag-nightly ok — key relay, two-axis scores, night verdict fold, memory probe detail, substrate retry + diagnostics, eval failure detail, numbers detail"
