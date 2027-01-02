@@ -23,8 +23,8 @@
       "type": "recall",
       "id": "go-waitgroup-go",
       "question": "Go 1.25 sync.WaitGroup.Go vs go statement difference",
-      "uri": "/go-fundamentals/20_goroutines_waitgroup.go",
-      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+      "uri": "/go-kb/notes/concurrency-structured-go.md",
+      "alternateUris": ["/go-fundamentals/20_goroutines_waitgroup.go"]
     },
     {
       "type": "recall",
