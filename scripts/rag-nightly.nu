@@ -208,8 +208,13 @@ def first-nonempty-text [texts: Texts, fallback: Text]: nothing -> Text {
     ($hits | get 0)
 }
 
-# pure: one failing case's short reason (judge summary with newlines folded, else generic label)
+# pure: one failing case's short reason — the case's own failure field first
+# (usage-eval writes "no served chunk graded relevant" there; the 2027-01-02 red
+# showed only "case failed" because summary was null), then the judge summary,
+# else the generic label. Newlines folded for the one-line alarm.
 def case-fail-reason [c: EndpointAnswer]: nothing -> Text {
+    let failure: Text = (try { $c.failure | default "" | into string } catch { "" } | str replace --all (char newline) " " | str trim)
+    if ($failure | is-not-empty) { return $failure }
     let summary: Text = (try { $c.summary | default "" | into string } catch { "" } | str replace --all (char newline) " " | str trim)
     if ($summary | is-not-empty) { return $summary }
     "case failed"
@@ -545,6 +550,15 @@ def main []: nothing -> nothing {
     let rerankScore: EvalScore = (if $rerank.exit_code == 0 { read-score $rerank.stdout } else { failed-score $score.gate })
     print $"score rerank-axis: ($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate) ok=($rerankScore.ok)"
 
+    # Go has its own live suite (128 cases, gate 0.8); one production-axis leg
+    # keeps the 04:00 night bounded (~21 min) while still gating Go recall.
+    log-step "eval: running go-recall --rerank (production Go axis)"
+    let goEval: ShellRun = (do { ^$BIN eval --suite go-recall --rerank } | complete)
+    print $"eval go-recall --rerank: exit ($goEval.exit_code)"
+    if $goEval.exit_code != 0 { print (fold-stderr $goEval | str substring 0..300) }
+    let goScore: EvalScore = (try { read-score $goEval.stdout } catch { failed-score 0.8 })
+    print $"score go-axis: ($goScore.passed)/($goScore.total) gate ($goScore.gate) ok=($goScore.ok)"
+
     log-step "eval: running usage-eval"
     let usage: ShellRun = (do { ^$BIN usage-eval } | complete)
     print $"usage-eval: exit ($usage.exit_code)"
@@ -583,12 +597,14 @@ def main []: nothing -> nothing {
 
     let embedDetail: Text = $"($score.passed)/($score.total) gate ($score.gate)"
     let rerankDetail: Text = $"($rerankScore.passed)/($rerankScore.total) gate ($rerankScore.gate)"
+    let goDetail: Text = $"($goScore.passed)/($goScore.total) gate ($goScore.gate)"
     let usageDetail: Text = (if $usage.exit_code == 0 { "ok" } else { judge-failure-detail $usage.stdout $usage.stderr "failed" })
     let shadowDetail: Text = (if $shadow.exit_code == 0 { "ok" } else { judge-failure-detail $shadow.stdout $shadow.stderr "below gate or failed" })
     let numbersDetail: Text = (numbers-detail $numbers.exit_code $numbers.stderr)
     let evalLegs: NightLegs = [
         (leg "eval-embed" $score.ok $embedDetail)
         (leg "eval-rerank" $rerankScore.ok $rerankDetail)
+        (leg "eval-go" $goScore.ok $goDetail)
         (leg "usage-eval" ($usage.exit_code == 0) $usageDetail)
         (leg "shadow-eval" ($shadow.exit_code == 0) $shadowDetail)
         (leg "eval-numbers" ($numbers.exit_code == 0) $numbersDetail)
@@ -616,6 +632,7 @@ def main []: nothing -> nothing {
         failing: $verdict.failing
         embed: {passed: $score.passed, total: $score.total, ok: $score.ok}
         rerank: {passed: $rerankScore.passed, total: $rerankScore.total, ok: $rerankScore.ok}
+        go: {passed: $goScore.passed, total: $goScore.total, ok: $goScore.ok}
         embed_read: $embedRead
         legs: $allLegs
     } | to json -r)

@@ -139,6 +139,12 @@ let null_obj: HttpBody = {passed: 1, total: 2, gate: 0.7, cases: [{ok: false, su
 let null_summary_report: Line = ($null_obj | to json -r)
 assert equal (judge-failure-detail $null_summary_report "" "failed") "1/2 below gate 0.7: case failed"
 
+# Usage-eval cases carry their reason in `failure` with summary null: the
+# 2027-01-02 red showed only "case failed" until this field was read first.
+let usage_obj: HttpBody = {passed: 0, total: 1, gate: 0.7, cases: [{ok: false, summary: null, failure: "no served chunk graded relevant"}]}
+let usage_report: Line = ($usage_obj | to json -r)
+assert equal (judge-failure-detail $usage_report "" "failed") "0/1 below gate 0.7: no served chunk graded relevant"
+
 # A long judge summary stays bounded for the Telegram line.
 let long_summary: Line = (0..399 | each { "a" } | str join "")
 let long_obj: HttpBody = {passed: 1, total: 2, gate: 0.7, cases: [{ok: false, summary: $long_summary}]}
