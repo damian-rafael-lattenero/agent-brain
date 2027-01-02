@@ -23,8 +23,8 @@
       "type": "recall",
       "id": "go-waitgroup-go",
       "question": "Go 1.25 sync.WaitGroup.Go vs go statement difference",
-      "uri": "/go-kb/notes/concurrency-structured-go.md",
-      "alternateUris": ["/go-fundamentals/20_goroutines_waitgroup.go"]
+      "uri": "/go-kb/official/go-stdlib/sync/waitgroup.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md", "/go-fundamentals/20_goroutines_waitgroup.go"]
     },
     {
       "type": "recall",
@@ -37,8 +37,8 @@
       "type": "recall",
       "id": "go-generic-methods",
       "question": "Go generic methods declared on a type Go 1.27",
-      "uri": "/go-fundamentals/59_generic_methods.go",
-      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+      "uri": "/go-kb/notes/type-system-go.md",
+      "alternateUris": ["/go-fundamentals/59_generic_methods.go", "/go-kb/official/go-docs-blog/generic-methods.md", "/go-kb/official/go-website/_content/doc/go1.27.md"]
     },
     {
       "type": "recall",
@@ -79,15 +79,15 @@
       "type": "recall",
       "id": "go-synctest",
       "question": "Go testing/synctest Test Wait Sleep virtual time deterministic concurrency test",
-      "uri": "/go-fundamentals/56_synctest_test.go",
-      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+      "uri": "/go-kb/notes/concurrency-structured-go.md",
+      "alternateUris": ["/go-fundamentals/56_synctest_test.go", "/go-kb/official/go-docs-blog/synctest.md", "/go-kb/official/go-stdlib/testing/synctest/synctest.go"]
     },
     {
       "type": "recall",
       "id": "go-iterators",
       "question": "Go iter.Seq range over function iterator yield backpressure",
-      "uri": "/go-fundamentals/51_iterators.go",
-      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+      "uri": "/go-kb/notes/type-system-go.md",
+      "alternateUris": ["/go-fundamentals/51_iterators.go", "/go-kb/notes/canon-map.md", "/go-kb/official/go-docs-blog/range-functions.md"]
     },
     {
       "type": "recall",
@@ -128,15 +128,15 @@
       "type": "recall",
       "id": "go-range-over-int",
       "question": "Go range over integer for i := range n Go 1.22",
-      "uri": "/go-fundamentals/49_loopvar_range_int.go",
-      "alternateUris": ["/go-kb/notes/idioms-and-pitfalls.md"]
+      "uri": "/go-kb/official/go-website/_content/doc/go1.22.md",
+      "alternateUris": ["/go-fundamentals/49_loopvar_range_int.go", "/go-fundamentals/07_loops.go"]
     },
     {
       "type": "recall",
       "id": "go-type-aliases",
       "question": "Go type aliases versus defined named types UserID newtype",
-      "uri": "/go-fundamentals/39_type_aliases.go",
-      "alternateUris": ["/go-kb/notes/no-opaque-types-go.md"]
+      "uri": "/go-kb/notes/no-opaque-types-go.md",
+      "alternateUris": ["/go-fundamentals/39_type_aliases.go", "/go-kb/notes/type-system-go.md"]
     },
     {
       "type": "recall",
@@ -198,8 +198,8 @@
       "type": "recall",
       "id": "go-worker-pool",
       "question": "Go bounded worker pool jobs results channels concurrency limit",
-      "uri": "/go-fundamentals/26_worker_pool.go",
-      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+      "uri": "/go-production/concurrency.go",
+      "alternateUris": ["/go-fundamentals/26_worker_pool.go", "/go-fundamentals/integration/03_order_pipeline/main.go", "/go-kb/official/gobyexample/examples/worker-pools/worker-pools.go", "/go-kb/notes/concurrency-structured-go.md"]
     },
     {
       "type": "recall",
@@ -226,8 +226,8 @@
       "type": "recall",
       "id": "go-benchmark-loop",
       "question": "Go benchmark b.Loop testing.B runtime performance",
-      "uri": "/go-fundamentals/74_runtime_perf.go",
-      "alternateUris": ["/go-fundamentals/docs/tooling.md"]
+      "uri": "/go-kb/official/go-website/_content/doc/go1.24.md",
+      "alternateUris": ["/go-fundamentals/74_runtime_perf.go", "/go-fundamentals/docs/tooling.md", "/go-kb/notes/antipatterns-go.md"]
     },
     {
       "type": "recall",
