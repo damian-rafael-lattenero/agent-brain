@@ -3,7 +3,7 @@
   "kind": "recall",
   "live": true,
   "gate": 0.8,
-  "description": "LIVE: asks the production store about Go 1.27.5. Thirty-two cases including the three Go prompts that reddened usage-eval on 2027-01-01/02 (timers, teaching contract, WaitGroup.Go), plus the curated Go KB notes (type system, canon map, antipatterns, concurrency, no opaque types), the go-fundamentals lessons, the official docs/exemplars index. Gate 0.8 after the baseline run; never lowered.",
+  "description": "LIVE: asks the production store about Go 1.27.5. One hundred twenty-eight cases: the three Go prompts that reddened usage-eval on 2027-01-01/02 (timers, teaching contract, WaitGroup.Go), the curated Go KB notes (type system, canon map, antipatterns, concurrency, no opaque types), the go-fundamentals lessons and integration projects, and the pinned official docs/wiki/blog/stdlib index. Gate 0.8 after the baseline run; never lowered.",
   "cases": [
     {
       "type": "recall",
@@ -228,6 +228,596 @@
       "question": "Go benchmark b.Loop testing.B runtime performance",
       "uri": "/go-fundamentals/74_runtime_perf.go",
       "alternateUris": ["/go-fundamentals/docs/tooling.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-variables",
+      "question": "Go variables var := zero values blank identifier assignment",
+      "uri": "/go-fundamentals/02_variables.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-constants-iota",
+      "question": "Go constants iota typed untyped enum bit flags",
+      "uri": "/go-fundamentals/03_constants_iota.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-types-conversions",
+      "question": "Go basic types byte rune explicit conversions overflow",
+      "uri": "/go-fundamentals/04_types_conversions.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-operators",
+      "question": "Go arithmetic comparison logical short-circuit bitwise operators",
+      "uri": "/go-fundamentals/05_operators.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-control-flow",
+      "question": "Go if init statement switch fallthrough switch without expression",
+      "uri": "/go-fundamentals/06_control_flow.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-loops",
+      "question": "Go for loop range break continue labels classic loop",
+      "uri": "/go-fundamentals/07_loops.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-functions",
+      "question": "Go functions multiple returns named returns variadic first-class recursion",
+      "uri": "/go-fundamentals/08_functions.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-closures",
+      "question": "Go closures captured variables function factories loop capture",
+      "uri": "/go-fundamentals/09_closures.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-defer-panic-recover",
+      "question": "Go defer LIFO panic recover errors versus panics",
+      "uri": "/go-fundamentals/10_defer_panic_recover.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-arrays-slices",
+      "question": "Go arrays versus slices len cap append copy aliasing three-index slice",
+      "uri": "/go-fundamentals/11_arrays_slices.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-strings-runes-bytes",
+      "question": "Go UTF-8 rune byte range over strings strings.Builder",
+      "uri": "/go-fundamentals/13_strings_runes_bytes.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-structs",
+      "question": "Go struct literals fields tags anonymous structs value copying",
+      "uri": "/go-fundamentals/14_structs.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-pointers",
+      "question": "Go pointers address dereference value versus pointer semantics new nil",
+      "uri": "/go-fundamentals/15_pointers.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-methods-receivers",
+      "question": "Go methods value and pointer receivers method sets method values",
+      "uri": "/go-fundamentals/16_methods_receivers.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-interfaces",
+      "question": "Go implicit interfaces any type assertions type switches nil interface",
+      "uri": "/go-fundamentals/17_interfaces.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-errors",
+      "question": "Go error interface errors.New sentinel errors custom error types",
+      "uri": "/go-fundamentals/19_errors.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-channels",
+      "question": "Go channels unbuffered buffered close range directions nil channel",
+      "uri": "/go-fundamentals/21_channels.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-select",
+      "question": "Go select multiplexing timeout done channel default",
+      "uri": "/go-fundamentals/22_select.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-sync-once",
+      "question": "Go sync.Once OnceFunc OnceValue OnceValues",
+      "uri": "/go-fundamentals/25_sync_once.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-fan-in-out",
+      "question": "Go fan-in fan-out workers merge concurrency diamond",
+      "uri": "/go-fundamentals/27_fan_in_fan_out.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-strings-strconv",
+      "question": "Go strings package Builder strconv conversions",
+      "uri": "/go-fundamentals/29_strings_strconv.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-time",
+      "question": "Go time Duration Time layouts parsing Unix time",
+      "uri": "/go-fundamentals/30_time.go",
+      "alternateUris": ["/go-kb/notes/idioms-and-pitfalls.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-json-v1",
+      "question": "Go encoding/json marshal unmarshal tags dynamic maps",
+      "uri": "/go-fundamentals/31_json.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-files-io",
+      "question": "Go files directories bufio.Scanner io.Reader io.Writer",
+      "uri": "/go-fundamentals/32_files_io.go",
+      "alternateUris": ["/go-fundamentals/docs/tooling.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-regexp",
+      "question": "Go regexp Compile Match captures named groups replace",
+      "uri": "/go-fundamentals/34_regexp.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-reflect",
+      "question": "Go reflect runtime type and value introspection",
+      "uri": "/go-fundamentals/35_reflect.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-unsafe",
+      "question": "Go unsafe.Pointer Sizeof Slice String Add",
+      "uri": "/go-fundamentals/36_unsafe.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-sync-map-pool-cond",
+      "question": "Go sync.Map sync.Pool sync.Cond",
+      "uri": "/go-fundamentals/40_sync_map_pool_cond.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-embed",
+      "question": "Go go:embed string and embed.FS embedded files",
+      "uri": "/go-fundamentals/42_embed.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-slice-to-array",
+      "question": "Go slice to array pointer conversion Go 1.17 Go 1.20",
+      "uri": "/go-fundamentals/43_slice_to_array.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-generics",
+      "question": "Go generics type parameters constraints tilde inference generic types",
+      "uri": "/go-fundamentals/44_generics.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-min-max-clear",
+      "question": "Go builtins min max clear",
+      "uri": "/go-fundamentals/45_min_max_clear.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-cmp-package",
+      "question": "Go cmp package cmp.Compare cmp.Ordered cmp.Or",
+      "uri": "/go-fundamentals/47_cmp_package.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-slog",
+      "question": "Go log/slog structured logging handler attributes",
+      "uri": "/go-fundamentals/48_slog.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-math-rand-v2",
+      "question": "Go math/rand/v2 generators generic N Rand.N",
+      "uri": "/go-fundamentals/50_math_rand_v2.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-generic-aliases",
+      "question": "Go generic type aliases Go 1.24",
+      "uri": "/go-fundamentals/53_generic_aliases.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-os-root",
+      "question": "Go os.Root sandboxed filesystem access",
+      "uri": "/go-fundamentals/55_os_root.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-promoted-field-keys",
+      "question": "Go promoted field names in struct literals Go 1.27",
+      "uri": "/go-fundamentals/60_promoted_field_keys.go",
+      "alternateUris": ["/go-kb/notes/releases-and-features.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-uuid",
+      "question": "Go uuid package Go 1.27",
+      "uri": "/go-fundamentals/63_uuid.go",
+      "alternateUris": ["/go-kb/notes/releases-and-features.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-context-uses",
+      "question": "Go context practical patterns cancellation deadlines values groups HTTP shutdown",
+      "uri": "/go-fundamentals/64_context_uses.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-linked-list",
+      "question": "Go doubly linked list nodes push remove reverse traversal",
+      "uri": "/go-fundamentals/65_doubly_linked_list.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-hkt",
+      "question": "Go higher-kinded type encoding Kind witnesses markers Functor Applicative",
+      "uri": "/go-fundamentals/66_hkt.go",
+      "alternateUris": ["/go-kb/notes/canon-map.md"]
+    },
+    {
+      "type": "recall",
+      "id": "g2-cli-config",
+      "question": "Go command-line flags subcommands environment precedence",
+      "uri": "/go-fundamentals/67_cli_config.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-fmt-format",
+      "question": "Go fmt verbs width precision flags Stringer scanning",
+      "uri": "/go-fundamentals/68_fmt_format.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-time-services",
+      "question": "Go time zones tzdata calendar math monotonic clock SLA handoff",
+      "uri": "/go-fundamentals/69_time_services.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-streams-fs",
+      "question": "Go io composition pipes scanners fs.FS checksums",
+      "uri": "/go-fundamentals/70_streams_fs.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-http-practice",
+      "question": "Go HTTP middleware JSON limits cookies streaming files CSRF",
+      "uri": "/go-fundamentals/71_http_practice.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-process-signals",
+      "question": "Go os/exec deadlines output capture signals stop semantics",
+      "uri": "/go-fundamentals/72_process_signals.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-crypto-encodings",
+      "question": "Go API keys HMAC constant-time compare binary CSV encodings",
+      "uri": "/go-fundamentals/73_crypto_encodings.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-testing-practice",
+      "question": "Go testing examples parallel Setenv Chdir fstest iotest synctest",
+      "uri": "/go-fundamentals/75_testing_practice.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-net-basics",
+      "question": "Go loopback TCP deadlines netip net/url",
+      "uri": "/go-fundamentals/76_net_basics.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-container-heap",
+      "question": "Go container/heap scheduler list LRU ring event buffer",
+      "uri": "/go-fundamentals/77_container_heap.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-build-tags",
+      "question": "Go go:build go:generate cross-compile build tags",
+      "uri": "/go-fundamentals/78_build_tags.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-json-v1-backend",
+      "question": "Go encoding/json v1 tags raw fields custom types NDJSON encode",
+      "uri": "/go-fundamentals/80_json_v1.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-subpackages",
+      "question": "Go subpackages imports exported identifiers internal visibility rule",
+      "uri": "/go-fundamentals/subpackages/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-log-analyzer",
+      "question": "Go integration mini-project log analyzer",
+      "uri": "/go-fundamentals/integration/01_log_analyzer/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-task-api",
+      "question": "Go integration mini-project task API",
+      "uri": "/go-fundamentals/integration/02_task_api/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-order-pipeline",
+      "question": "Go integration mini-project order pipeline concurrency",
+      "uri": "/go-fundamentals/integration/03_order_pipeline/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-config-vault",
+      "question": "Go integration mini-project configuration vault",
+      "uri": "/go-fundamentals/integration/04_config_vault/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-cache-limiter",
+      "question": "Go integration mini-project cache limiter time.Timer",
+      "uri": "/go-fundamentals/integration/05_cache_limiter/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-integration-wire-codec",
+      "question": "Go integration mini-project wire codec",
+      "uri": "/go-fundamentals/integration/06_wire_codec/main.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-tooling-doc",
+      "question": "Go toolchain go test flags vet checks race benchmark fuzz profiles coverage",
+      "uri": "/go-fundamentals/docs/tooling.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-ecosystem-doc",
+      "question": "Go third-party library ecosystem map libraries and tools",
+      "uri": "/go-fundamentals/docs/ecosystem.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-releases-note",
+      "question": "Go release timeline Go 1.21 Go 1.22 Go 1.23 Go 1.24 Go 1.25 Go 1.26 Go 1.27 features",
+      "uri": "/go-kb/notes/releases-and-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-idioms-note",
+      "question": "Go idioms and pitfalls zero values constructors slice capacity receivers",
+      "uri": "/go-kb/notes/idioms-and-pitfalls.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-no-opaque-note",
+      "question": "Go no opaque types typed IDs named types closed vocabulary string enums",
+      "uri": "/go-kb/notes/no-opaque-types-go.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-sources-note",
+      "question": "Go knowledge base pinned sources commits licenses official mirrors",
+      "uri": "/go-kb/notes/sources.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-effective-go",
+      "question": "Effective Go formatting naming comments interfaces concurrency",
+      "uri": "/go-kb/official/go-docs-text/effective_go.txt"
+    },
+    {
+      "type": "recall",
+      "id": "g2-language-spec",
+      "question": "Go language specification types grammar expressions statements",
+      "uri": "/go-kb/official/go-docs-text/go_spec.txt"
+    },
+    {
+      "type": "recall",
+      "id": "g2-how-to-write-code",
+      "question": "How to Write Go Code modules packages workspace",
+      "uri": "/go-kb/official/go-docs-text/code.txt"
+    },
+    {
+      "type": "recall",
+      "id": "g2-faq",
+      "question": "Go frequently asked questions FAQ language design concurrency",
+      "uri": "/go-kb/official/go-website/_content/doc/faq.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-doc-comments",
+      "question": "Go doc comments format doc comment parser links lists",
+      "uri": "/go-kb/official/go-website/_content/doc/comment.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-jsonv2-migration",
+      "question": "Go JSON v2 migration guide jsontext v1 v2 differences",
+      "uri": "/go-kb/official/go-website/_content/doc/jsonv2-migration.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-21",
+      "question": "Go 1.21 release notes min max clear slices maps log/slog",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.21.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-22",
+      "question": "Go 1.22 release notes loop variables range over int math/rand/v2",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.22.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-24",
+      "question": "Go 1.24 release notes generic aliases weak pointers os.Root",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.24.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-25",
+      "question": "Go 1.25 release notes WaitGroup.Go testing/synctest",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.25.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-26",
+      "question": "Go 1.26 release notes new(expr) errors.AsType self-referential constraints",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.26.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-release-1-27",
+      "question": "Go 1.27 release notes generic methods json/v2 function type inference",
+      "uri": "/go-kb/official/go-website/_content/doc/go1.27.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-code-review-comments",
+      "question": "Go Code Review Comments naming errors goroutines receiver types",
+      "uri": "/go-kb/official/go-wiki/CodeReviewComments.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-code-review-concurrency",
+      "question": "Go code review concurrency comments goroutines channel ownership",
+      "uri": "/go-kb/official/go-wiki/CodeReviewConcurrency.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-style-wiki",
+      "question": "Go style guide decisions clarity simplicity naming",
+      "uri": "/go-kb/official/go-wiki/Style.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-generics",
+      "question": "An Introduction To Generics Go blog type parameters constraints",
+      "uri": "/go-kb/official/go-docs-blog/intro-generics.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-range-functions",
+      "question": "Range Over Function Types Go blog iterators yield",
+      "uri": "/go-kb/official/go-docs-blog/range-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-synctest",
+      "question": "testing/synctest Go blog virtual time deterministic concurrency tests",
+      "uri": "/go-kb/official/go-docs-blog/synctest.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-errors-values",
+      "question": "Errors are values Go blog error handling idiom",
+      "uri": "/go-kb/official/go-docs-blog/errors-are-values.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-context",
+      "question": "Go concurrency patterns context cancellation blog",
+      "uri": "/go-kb/official/go-docs-blog/context.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-blog-slices-internals",
+      "question": "Go slices usage and internals slice header backing array",
+      "uri": "/go-kb/official/go-docs-blog/go-slices-usage-and-internals.md"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-errors",
+      "question": "Go errors package source New Is As Unwrap Join",
+      "uri": "/go-kb/official/go-stdlib/errors/errors.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-waitgroup",
+      "question": "Go sync.WaitGroup source WaitGroup.Go Add Done Wait",
+      "uri": "/go-kb/official/go-stdlib/sync/waitgroup.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-context",
+      "question": "Go context package source Context interface WithCancel WithTimeout",
+      "uri": "/go-kb/official/go-stdlib/context/context.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-slices",
+      "question": "Go slices package source Sort Clone Contains Equal",
+      "uri": "/go-kb/official/go-stdlib/slices/slices.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-maps",
+      "question": "Go maps package source Keys Values Clone Equal",
+      "uri": "/go-kb/official/go-stdlib/maps/maps.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-iter",
+      "question": "Go iter package source Seq Seq2 iterator type",
+      "uri": "/go-kb/official/go-stdlib/iter/iter.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-weak",
+      "question": "Go weak package source Pointer Make Value",
+      "uri": "/go-kb/official/go-stdlib/weak/pointer.go"
+    },
+    {
+      "type": "recall",
+      "id": "g2-stdlib-unique",
+      "question": "Go unique package source Make Handle canonical values",
+      "uri": "/go-kb/official/go-stdlib/unique/handle.go"
     }
   ]
 }
