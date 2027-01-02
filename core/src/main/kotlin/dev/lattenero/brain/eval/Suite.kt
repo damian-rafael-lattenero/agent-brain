@@ -390,6 +390,13 @@ data class EvalSuite(
         private const val SUITE_NAMING_RECALL = "naming-recall"
         private const val SUITE_NAMING_ANSWER = "naming-answer"
         private const val SUITE_INTENT_CONCEPTS = "intent-concepts"
+        private const val SUITE_NUSHELL_RECALL_128 = "nushell-recall-128"
+        private const val SUITE_KOTLIN_RECALL_128 = "kotlin-recall-128"
+        private const val SUITE_HASKELL_RECALL_128 = "haskell-recall-128"
+        private const val SUITE_THEORY_RECALL_128 = "theory-recall-128"
+        private const val SUITE_FP_RECALL_128 = "fp-recall-128"
+        private const val SUITE_SCRIPTS_RECALL_128 = "scripts-recall-128"
+        private const val SUITE_REPOS_RECALL_128 = "repos-recall-128"
 
         /** The suites shipped inside the jar; a test keeps this list and the directory in sync. */
         val SHIPPED = listOf(
@@ -409,6 +416,13 @@ data class EvalSuite(
             SUITE_NAMING_RECALL,
             SUITE_NAMING_ANSWER,
             SUITE_INTENT_CONCEPTS,
+            SUITE_NUSHELL_RECALL_128,
+            SUITE_KOTLIN_RECALL_128,
+            SUITE_HASKELL_RECALL_128,
+            SUITE_THEORY_RECALL_128,
+            SUITE_FP_RECALL_128,
+            SUITE_SCRIPTS_RECALL_128,
+            SUITE_REPOS_RECALL_128,
         )
     }
 }

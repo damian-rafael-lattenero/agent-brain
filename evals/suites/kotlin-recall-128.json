@@ -1,0 +1,777 @@
+{
+  "name": "kotlin-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the kotlin knowledge set (314 documents with questions; seed 20270104). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "kotlin-001",
+      "question": "Which KEEP proposal and YouTrack issue cover \"CoroutineContext as context parameter\"?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-language-features-and-proposals.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-002",
+      "question": "In the exercise, what map should replace emptyMap() for number2word: Map<Int, String> to spell numbers 1 to 3?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-collections.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-003",
+      "question": "What build tools support Kotlin on the JVM side?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/faq.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-004",
+      "question": "Where do you set compiler options for the Jetpack Compose compiler after applying the plugin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compose-compiler-migration-guide.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-005",
+      "question": "Which basic types are listed under Integers in the types overview?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/types-overview.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-006",
+      "question": "Which Slack channel can I join to chat with the Kotlin/JS community and team?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-overview.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-007",
+      "question": "How do you import the Kotlin DataFrame library in a Kotlin Notebook using %use dataframe?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/data-analysis/data-analysis-work-with-api.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-008",
+      "question": "How do you set a Kotlin/Native binary option in the gradle.properties file using the kotlin.native.binary property?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-binary-options.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-009",
+      "question": "What is the KSP equivalent of Java's getThrownTypes for a function declaration?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/ksp/ksp-reference.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-010",
+      "question": "What is the workflow for setting up a project that consumes a C library with cinterop?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-c-interop.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-011",
+      "question": "What skills are preferred for the Enabling click-to-run for kotlinx-benchmark benchmarks in IntelliJ IDEA project?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/gsoc-2024.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-012",
+      "question": "Which Chrome version works by default with Kotlin/Wasm without enabling WebAssembly Garbage Collection?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/wasm/wasm-configuration.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-013",
+      "question": "Starting with which IntelliJ IDEA version will Kotlin Notebook no longer be bundled with the IDE or officially supported by JetBrains?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-notebook-overview.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-014",
+      "question": "What is the difference between readlnOrNull() and readln() when the end of input is reached?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/read-standard-input.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-015",
+      "question": "What Java class name is generated for functions and properties in a file `app.kt` inside package `org.example`?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/java-to-kotlin-interop.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-016",
+      "question": "What sources of truth does the Kotlin-KB README list for its notes?",
+      "uri": "/Projects/kotlin-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-017",
+      "question": "What URL is used to clone the Kotlin/JS template project in IntelliJ IDEA?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-get-started.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-018",
+      "question": "What should I use instead of the FreezableAtomicReference class with the new memory manager?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-migration-guide.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-019",
+      "question": "How do you declare a Long value using the L suffix in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/numbers.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-020",
+      "question": "Where can I find the Examples of Kotlin DataFrame GitHub repository notebook?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/data-analysis/kotlin-notebook-share.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-021",
+      "question": "How can I report a security vulnerability found in Kotlin via the issue tracker or email?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/security.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-022",
+      "question": "Which Kotlin/JS framework is described as a successor to the KVision framework?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-frameworks.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-023",
+      "question": "What compiler option was required to enable builder inference before Kotlin 1.7.0?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/using-builders-with-builder-inference.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-024",
+      "question": "What keyword is used to define an interface in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/interfaces.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-025",
+      "question": "Does KDoc support the @deprecated tag, and what should be used instead?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-doc.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-026",
+      "question": "What is the receiver type when calling the .appendLine() extension function on a StringBuilder instance?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/extensions.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-027",
+      "question": "What is the recommended fix for Pair<List<Int>, List<String>> in Kotlin?",
+      "uri": "/Projects/kotlin-kb/notes/no-opaque-types-kotlin.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-028",
+      "question": "How do you declare read-only variables with `val` and mutable variables with `var` in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-hello-world.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-029",
+      "question": "What is the deprecation replacement for passing a single named argument for a vararg, such as foo(items = i)?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew12.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-030",
+      "question": "In a class member, what does `this` refer to according to this document?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/this-expressions.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-031",
+      "question": "How do you specify additional compiler options and arguments in the <configuration> section of kotlin-maven-plugin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/maven/maven-kotlin-compiler.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-032",
+      "question": "How does enabling invokedynamic for annotated lambdas by default change behavior, and which compiler option reverts it?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-22.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-033",
+      "question": "How do you mark the lock() function with the inline modifier so lambdas are inlined at the call site?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/inline-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-034",
+      "question": "Which compiler option configures a custom path to the Kotlin/Native data directory via cinterop and konanc?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-improving-compilation-time.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-035",
+      "question": "How do I exclude default Kotlin libraries that come as transitive dependencies in Gradle?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-osgi.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-036",
+      "question": "What does subList() return and how are changes reflected between the sublist and the original list?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/list-operations.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-037",
+      "question": "What are the default JVM arguments of the Kotlin daemon, including -XX:UseParallelGC and -ea?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/gradle/gradle-compilation-and-caches.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-038",
+      "question": "When does a backing field exist for a Kotlin property?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-properties.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-039",
+      "question": "Where can I learn about writing production-ready asynchronous code in Kotlin according to the document?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/async-programming.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-040",
+      "question": "What is the difference between a nullable var and a nullable val in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/null-safety.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-041",
+      "question": "What compilation speed gains does the K2 compiler bring according to performance tests on Anki-Android and Exposed?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compiler/k2-compiler-migration-guide.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-042",
+      "question": "What incompatible change type is associated with KT-53797?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-1720.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-043",
+      "question": "Can object declarations inherit from classes and interfaces, and how is that shown with the Auth interface?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-objects.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-044",
+      "question": "When should coroutineScope {} be used versus supervisorScope {} for parallel decompositions?",
+      "uri": "/Projects/kotlin-kb/notes/coroutines-structured-concurrency.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-045",
+      "question": "Where can I find the Educator Start Guide for creating a simple Kotlin course?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/edu-tools-educator.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-046",
+      "question": "What does the compatibility guide say about removing language version 1.3 in Kotlin 1.9?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-19.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-047",
+      "question": "Which Maven versions are supported for the Kotlin Maven plugin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/maven/maven-configure-project.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-048",
+      "question": "What do the getOrElseIfMissing and getOrPutIfMissing map fallbacks do compared with the IfNull variants?",
+      "uri": "/Projects/kotlin-kb/notes/releases-and-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-049",
+      "question": "Which tool is recommended for generating documentation for Kotlin projects with Gradle?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/gradle/gradle.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-050",
+      "question": "Which Kotlin compiler version does the js-plain-objects plugin require?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-plain-objects.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-051",
+      "question": "How do I configure a detached daemon lifetime strategy using kotlin.compiler.daemon.shutdownDelayMs in pom.xml?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-daemon.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-052",
+      "question": "Which property takes priority: the compilerExecutionStrategy task property or the kotlin.compiler.execution.strategy Gradle property?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compiler/compiler-execution-strategy.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-053",
+      "question": "Which run configuration is selected to run the Compose Multiplatform app on web in the WasmDemo project?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/wasm/wasm-get-started.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-054",
+      "question": "How do you declare an external JavaScript function like greet in Kotlin/Wasm?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/wasm/wasm-js-interop.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-055",
+      "question": "Where can you find the native libraries available for Kotlin/Native targets in the compiler distribution?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-platform-libs.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-056",
+      "question": "What GitHub template does the document recommend for creating Advent of Code projects in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/advent-of-code.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-057",
+      "question": "What compiler option is added to the wasmJs {} block to use custom formatters for production builds?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/wasm/wasm-debugging.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-058",
+      "question": "Which dependency and repository must be added to build.gradle.kts to use the kotlinx.html library?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/typesafe-html-dsl.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-059",
+      "question": "Which project ideas in the document link to blog posts on kotlinfoundation.org?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/gsoc-2023.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-060",
+      "question": "How can you add custom C code to a .def file using the --- separator sequence?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-definition-file.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-061",
+      "question": "How do you create a Spring Boot project with Kotlin using the Project Wizard in IntelliJ IDEA?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/jvm-create-project-with-spring-boot.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-062",
+      "question": "What does the @ObjCSignatureOverride annotation do for overriding methods with clashing Kotlin signatures?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-objc-interop.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-063",
+      "question": "What is a captured type such as CapturedType(out X) in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/generics.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-064",
+      "question": "What does the copy_string function in interop.def do and how is it called from Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/mapping-strings-from-c.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-065",
+      "question": "Which standard library functions such as listOf<T>() and mutableSetOf<T>() are used to construct collections from elements?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/constructing-collections.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-066",
+      "question": "Which hands-on tutorial covers building web applications with React and Kotlin/JS?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-hands-on.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-067",
+      "question": "What compiler option allows opting out of the error about the minimum JDK version required to run the Kotlin compiler?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew-eap.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-068",
+      "question": "What is the difference between read-only interfaces like List and mutable interfaces like MutableList?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/collections-overview.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-069",
+      "question": "What are the kapt configurations named for androidTest and test sources?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compiler-plugins/kapt.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-070",
+      "question": "How does the compiler smart-cast variables captured in lambdas passed to inline functions?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/typecasts.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-071",
+      "question": "How can you use try with a finally block without catch blocks for resource cleanup in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/exceptions.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-072",
+      "question": "What notable Kotlin Multiplatform updates are included in Kotlin 1.5.30, such as XCFrameworks support?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew1530.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-073",
+      "question": "Which MIME type is used for the BufferedImage class and how is it mapped?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/data-analysis/data-analysis-notebooks-output-formats.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-074",
+      "question": "What is the difference between removeAll() and retainAll() when used with a predicate?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/collection-write.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-075",
+      "question": "How do you add a JavaScript Debug configuration in IntelliJ IDEA for debugging Kotlin/JS?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-debugging.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-076",
+      "question": "Which library provides a type-safe, compile-time mechanism for converting Kotlin objects to and from formats such as JSON, CBOR, and Protocol Buffers?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/api-references.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-077",
+      "question": "Which Gradle task runs the tutorial example, such as runDebugExecutableMacosArm64?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/mapping-struct-union-types-from-c.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-078",
+      "question": "Why can't you use the asterisk wildcard import with companion objects, and what must you do instead?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-libraries-and-apis.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-079",
+      "question": "Why should JPA entities be regular classes rather than data classes according to the best practices?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compiler-plugins/kotlin-jpa-plugin.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-080",
+      "question": "Why does the Validated zipV example keep both errors instead of short-circuiting?",
+      "uri": "/Projects/kotlin-kb/notes/canon-map.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-081",
+      "question": "Can Kotlin classes inherit from more than one class at a time?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-classes-interfaces.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-082",
+      "question": "How does minus behave differently when its second operand is an element versus a collection?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/collection-combine.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-083",
+      "question": "What does getValue() do when the key is not found in a map?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/map-operations.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-084",
+      "question": "What annotation marks the MessageService class to indicate it belongs to the service layer?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/jvm-spring-boot-add-db-support.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-085",
+      "question": "How do you calculate the average message length using map() and average()?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/jvm-spring-boot-collections.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-086",
+      "question": "What annotation is required to opt in to the new DSL for browser testing?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/js/js-running-tests.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-087",
+      "question": "What is the default superclass of a Kotlin class with no supertypes declared?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/inheritance.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-088",
+      "question": "How does the anonymous function syntax fun Int.(other: Int): Int declare a function literal with receiver?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/lambdas.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-089",
+      "question": "How do you set a custom containing annotation name with @JvmRepeatable?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/annotations.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-090",
+      "question": "How do you pass processor options as key=value pairs to KSP on macOS and Linux?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/ksp/ksp-command-line.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-091",
+      "question": "What should library authors do with opt-in requirement annotations once a pre-stable API graduates to stable?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/opt-in-requirements.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-092",
+      "question": "What magic comment should be added to a dynamic import() to prevent webpack from parsing it?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew2420.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-093",
+      "question": "Which kotlinc-native option compiles a Kotlin/Native source file into a library, and what artifact does it produce?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-libraries.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-094",
+      "question": "When is Kotlin 2.5.0 planned to be released?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/releases.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-095",
+      "question": "How do you use the as keyword to resolve a name clash between two imported entities named Message?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/packages.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-096",
+      "question": "What is the default implementation of MutableList in Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/collection-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-097",
+      "question": "Which YouTrack issue covers promoting Kotlin/Wasm to Stable?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/roadmap.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-098",
+      "question": "Which Gradle task runs the Kotlin/Wasm WASI application in Node.js?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/wasm/wasm-wasi.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-099",
+      "question": "How is the Object.shared syntax used to access a Kotlin object declaration's single instance from Swift?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/apple-framework.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-100",
+      "question": "On the JVM, how can you create an instance of a functional Java interface using a lambda expression?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/nested-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-101",
+      "question": "How does compatibility mode for web targets combine the js and wasmJs targets?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/web-overview.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-102",
+      "question": "How do you configure a different Kotlin compiler version than the KGP version in build.gradle.kts using compilerVersion.set?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/build-tools-api.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-103",
+      "question": "What are the name and ordinal properties of enum constants?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/enum-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-104",
+      "question": "What compatibility guarantees exist for Kotlin klib binaries starting with Kotlin 1.9.20?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/kotlin-evolution-principles.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-105",
+      "question": "How does using a sealed class with a when expression let the compiler check exhaustively that all cases are covered without an else clause?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/sealed-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-106",
+      "question": "How do you enable the new exception handling proposal in Kotlin/Wasm?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew23.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-107",
+      "question": "Why is using joinToString(\"\\n\") faster than many println calls when outputting around 10^5 lines?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/competitive-programming.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-108",
+      "question": "What functions must a property delegate provide for a `var` property, and what are their parameters?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/delegated-properties.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-109",
+      "question": "How do you force-start the garbage collector in Kotlin/Native by calling kotlin.native.internal.GC.collect()?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-memory-manager.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-110",
+      "question": "How do you use `if` as an expression in Kotlin when there is only one line of code per action?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-control-flow.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-111",
+      "question": "How should Java and Kotlin source files be organized in the src/main directories?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/mixing-java-kotlin-intellij.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-112",
+      "question": "What does the document say about the stability of the Kotlin compiler plugin API?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compiler-plugins/custom-compiler-plugins.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-113",
+      "question": "What annotation should all Kotlin declarations generated by the cinterop tool from C libraries have?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/mapping-primitive-data-types-from-c.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-114",
+      "question": "What is the syntax for a lambda expression with receiver, such as MutableList<Int>.() -> Unit?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-intermediate-lambdas-receiver.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-115",
+      "question": "How do you generate Kotlin/Native binaries with debug information using Gradle tasks like linkDebugFrameworkNative?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/native/native-debugging.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-116",
+      "question": "How do you create a TodoRepositoryTest.kt file in initial/src/test/java to test Java code with Kotlin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/jvm-test-using-junit.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-117",
+      "question": "What warning does the Build tools API report for case mismatches in compiler argument values?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-24.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-118",
+      "question": "Which IDEs include Kotlin in each release according to the getting-started page?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/getting-started.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-119",
+      "question": "What is the release date of Kotlin 2.0.20?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/whatsnew/whatsnew2020.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-120",
+      "question": "What does the web-summary element on the Testing page say?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/test-page.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-121",
+      "question": "How can I temporarily revert to pre-1.5 behavior for the change tracked by KT-35226?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-15.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-122",
+      "question": "What does the class header include, such as the `class` keyword, class name, and primary constructor?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-123",
+      "question": "How does KSP represent a top-level function like main in its symbol hierarchy, including KSFunctionDeclaration properties?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/ksp/ksp-kotlin-model.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-124",
+      "question": "What is the deprecation cycle for KT-54309 regarding the synthetic setter on a projected receiver?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/compatibility-guides/compatibility-guide-20.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-125",
+      "question": "How do you access a Java record component from Kotlin code?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/jvm/jvm-records.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-126",
+      "question": "How do you use groupBy() with a second lambda argument valueTransform?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/collections/collection-grouping.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-127",
+      "question": "What does the Beginner tour help you grasp?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/tour/kotlin-tour-welcome.md"
+    },
+    {
+      "type": "recall",
+      "id": "kotlin-128",
+      "question": "What error appears when Gradle cannot choose between gradle70RuntimeElements and runtimeElements for kotlin-gradle-plugin?",
+      "uri": "/Projects/kotlin-kb/official/docs/topics/gradle/gradle-plugin-variants.md"
+    }
+  ]
+}

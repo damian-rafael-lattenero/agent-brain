@@ -1,0 +1,777 @@
+{
+  "name": "fp-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the fp knowledge set (30 documents with questions; seed 20270107). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "fp-001",
+      "question": "What does the Rule of Three say about when to extract an abstraction?",
+      "uri": "/Projects/fp-kb/notes/minimal-code-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-002",
+      "question": "What does the anti-law of premature laziness say about wrapping always-used values in closures?",
+      "uri": "/Projects/fp-kb/notes/defer-law-nu.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-003",
+      "question": "Which free book by Marlow is cited as the denotational basis of the concurrency doctrine (STM, structured)?",
+      "uri": "/Projects/fp-kb/notes/bibliography.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-004",
+      "question": "What does the agent-brain make e2e-real target run for E2E testing?",
+      "uri": "/Projects/fp-kb/notes/testing-pyramid.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-005",
+      "question": "What does the falsifiable challenge template require for each objection, and what should happen if there are no real objections?",
+      "uri": "/Projects/fp-kb/notes/critical-challenge-protocol.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-006",
+      "question": "What is the anti-dogma rule stated in the How to use this KB section?",
+      "uri": "/Projects/fp-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-007",
+      "question": "Where do effects live in a new module according to the architecture section?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-4-architecture-process.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-008",
+      "question": "What does the recipe say a property should state instead of an example?",
+      "uri": "/Projects/fp-kb/notes/pbt-metamorphic-recipe.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-009",
+      "question": "How does kap's `.withV` map to the parse, don't validate principle?",
+      "uri": "/Projects/fp-kb/notes/parse-don-t-validate-adts.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-010",
+      "question": "What does `upsert` on a record return according to the document?",
+      "uri": "/Projects/fp-kb/notes/okasaki-persistence-in-one-paragraph.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-011",
+      "question": "Which property-tested laws are listed for Functor, Applicative, and Monad in kap?",
+      "uri": "/Projects/fp-kb/notes/kap-abstractions.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-012",
+      "question": "Which Gradle versions does K2.4.0 support, and what does 2.4.20 add?",
+      "uri": "/Projects/fp-kb/notes/kotlin-2-4-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-013",
+      "question": "How should a bare glob `ls` on zero matches be handled in Nushell to avoid a parse error?",
+      "uri": "/Projects/fp-kb/notes/anti-patterns-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-014",
+      "question": "How does the document describe `when` over a sealed type such as `PaymentState`?",
+      "uri": "/Projects/fp-kb/notes/kotlin-fp-practice.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-015",
+      "question": "Why should API DTOs like ApiUserDto be mapped at the edge instead of passed to the core?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-1-domain-types-errors.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-016",
+      "question": "What is forbidden regarding GlobalScope, CoroutineScope(), and orphan tasks under the structured concurrency law?",
+      "uri": "/Projects/fp-kb/notes/concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-017",
+      "question": "What are the eight questions in the Ladder and which existing pieces answer them?",
+      "uri": "/Projects/fp-kb/notes/denotational-ladder.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-018",
+      "question": "What does the discipline 'pattern-match to consume, never probe' mean for `result-match`?",
+      "uri": "/Projects/fp-kb/notes/dynamic-fp-discipline.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-019",
+      "question": "What does the detekt rule ManualWaitLoop flag in polling code?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-2-concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-020",
+      "question": "What is the only measured exception to the event-bound wait rule, and how long is it?",
+      "uri": "/Projects/fp-kb/notes/event-bound-waits.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-021",
+      "question": "What is the Bash tool's default timeout in milliseconds, and why must a run that may exceed it avoid ZCode?",
+      "uri": "/Projects/fp-kb/notes/long-runs-outlive-zcode.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-022",
+      "question": "What are the Monad laws listed in the document?",
+      "uri": "/Projects/fp-kb/notes/algebraic-laws-testing.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-023",
+      "question": "Why does process.stdout.write block the event loop forever on a POSIX pipe in Electron Helper?",
+      "uri": "/Projects/fp-kb/notes/electron-stdio-nonblocking.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-024",
+      "question": "According to the anti-dogma section, when should existing valid code not be rewritten to be more functional?",
+      "uri": "/Projects/fp-kb/notes/pure-core-effects-edges.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-025",
+      "question": "What are the steps of the procedure to run before thinking hard on a task?",
+      "uri": "/Projects/fp-kb/notes/web-search-first-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-026",
+      "question": "What does the document recommend instead of mocking the repo in a test of the service?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-3-testing-ci.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-027",
+      "question": "Which kap and Arrow APIs does the operator table list for changing the error only (translate)?",
+      "uri": "/Projects/fp-kb/notes/kotlin-error-taxonomy.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-028",
+      "question": "Which concept accumulates all errors with withV and zipV in a NonEmptyList?",
+      "uri": "/Projects/fp-kb/notes/problem-shapes.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-029",
+      "question": "How does the document suggest replacing Pair<List<Int>, String> with a product type?",
+      "uri": "/Projects/fp-kb/notes/no-opaque-types-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-030",
+      "question": "Why do Vue, Svelte, Astro, and Angular stacks stay on TS 6 for editor support?",
+      "uri": "/Projects/fp-kb/notes/typescript-6-7-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-031",
+      "question": "What is the FIRST option for any prompt that involves code according to the minimal indispensable code law?",
+      "uri": "/Projects/fp-kb/notes/minimal-code-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-032",
+      "question": "What is the FIFTH MECHANISM about table payloads being eager, and what fix uses thunks like {|| ok (do $f.value $x.value)}?",
+      "uri": "/Projects/fp-kb/notes/defer-law-nu.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-033",
+      "question": "Which book is described as THE reference for functor/applicative/monad with a programmer's eyes?",
+      "uri": "/Projects/fp-kb/notes/bibliography.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-034",
+      "question": "What are the four layers of the owner's test pyramid plus property tests and virtual time?",
+      "uri": "/Projects/fp-kb/notes/testing-pyramid.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-035",
+      "question": "How does the protocol's table contrast fixed counts and 'be harsh' tone with falsifiable checks and no quota?",
+      "uri": "/Projects/fp-kb/notes/critical-challenge-protocol.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-036",
+      "question": "What does typescript-6-7-features.md cover regarding TS 7.0 and @typescript/typescript6?",
+      "uri": "/Projects/fp-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-037",
+      "question": "How should a subagent's commit be handled per the process rules?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-4-architecture-process.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-038",
+      "question": "How does prop.nu achieve determinism by deriving per-run seeds?",
+      "uri": "/Projects/fp-kb/notes/pbt-metamorphic-recipe.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-039",
+      "question": "What does the checklist say to do instead of defensive `if null` downstream?",
+      "uri": "/Projects/fp-kb/notes/parse-don-t-validate-adts.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-040",
+      "question": "How can the Kotlin bot snapshot state records without deep copies?",
+      "uri": "/Projects/fp-kb/notes/okasaki-persistence-in-one-paragraph.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-041",
+      "question": "What is the kap equivalent of Haskell's Functor / fmap?",
+      "uri": "/Projects/fp-kb/notes/kap-abstractions.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-042",
+      "question": "How do `getOrElseIfNull` and `getOrElseIfMissing` differ for `Map<K, V?>`?",
+      "uri": "/Projects/fp-kb/notes/kotlin-2-4-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-043",
+      "question": "What is the dangling verification chain anti-pattern, and how do `do { } | complete` and exit-code branching fix it?",
+      "uri": "/Projects/fp-kb/notes/anti-patterns-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-044",
+      "question": "Which module does the document identify as the HTTP edge in the project structure?",
+      "uri": "/Projects/fp-kb/notes/kotlin-fp-practice.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-045",
+      "question": "What is the difference between withV/zipV/traverseV and andThenV/validated { bind() } in kap?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-1-domain-types-errors.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-046",
+      "question": "How should draining be done with pollUntilQuiet and Schedule.debounce instead of counters?",
+      "uri": "/Projects/fp-kb/notes/concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-047",
+      "question": "Which classifier does UserPromptSubmit use to detect design intent, and what does it not fire on?",
+      "uri": "/Projects/fp-kb/notes/denotational-ladder.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-048",
+      "question": "What is the nushell-fp equivalent of Elixir's `with` for happy-path chaining?",
+      "uri": "/Projects/fp-kb/notes/dynamic-fp-discipline.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-049",
+      "question": "What is the difference between timeout(d) and timeoutAsFailure(d)?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-2-concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-050",
+      "question": "Which Nushell command blocks until a job's value arrives with zero polling?",
+      "uri": "/Projects/fp-kb/notes/event-bound-waits.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-051",
+      "question": "What does the `long-command` row in `nushell-law.nu` deny, and which commands are exempt?",
+      "uri": "/Projects/fp-kb/notes/long-runs-outlive-zcode.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-052",
+      "question": "Which Kotest functions are used to property-test laws with random generators?",
+      "uri": "/Projects/fp-kb/notes/algebraic-laws-testing.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-053",
+      "question": "What error occurs when a net.Socket is constructed over an fd redirected to a FILE?",
+      "uri": "/Projects/fp-kb/notes/electron-stdio-nonblocking.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-054",
+      "question": "How does the before/after Kotlin example use traverse to turn errors into values in total(events: List<Event>)?",
+      "uri": "/Projects/fp-kb/notes/pure-core-effects-edges.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-055",
+      "question": "Which serper tools are used for web searches instead of the built-in WebSearch?",
+      "uri": "/Projects/fp-kb/notes/web-search-first-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-056",
+      "question": "How should a production bug be handled according to the regression test first workflow?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-3-testing-ci.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-057",
+      "question": "What is the required catch ladder over suspend code according to the CancellationException law?",
+      "uri": "/Projects/fp-kb/notes/kotlin-error-taxonomy.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-058",
+      "question": "When should a problem be modeled as Either instead of Maybe according to the Discriminator?",
+      "uri": "/Projects/fp-kb/notes/problem-shapes.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-059",
+      "question": "What does the document say about List<Anything> in a public signature and its exception?",
+      "uri": "/Projects/fp-kb/notes/no-opaque-types-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-060",
+      "question": "What does the side-by-side recipe using @typescript/native and @typescript/typescript6 provide?",
+      "uri": "/Projects/fp-kb/notes/typescript-6-7-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-061",
+      "question": "What are the four steps of the decision ladder to run before writing anything?",
+      "uri": "/Projects/fp-kb/notes/minimal-code-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-062",
+      "question": "How should pipelines be ordered according to the law, and what did seq 1 5000000 | first 3 measure?",
+      "uri": "/Projects/fp-kb/notes/defer-law-nu.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-063",
+      "question": "Which book by Wlaschin is described as THE book of the owner's style for domain as ADT + functional?",
+      "uri": "/Projects/fp-kb/notes/bibliography.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-064",
+      "question": "What naming conventions are used for property tests, such as *LawsTest.kt and *PropertyTest.kt?",
+      "uri": "/Projects/fp-kb/notes/testing-pyramid.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-065",
+      "question": "Which model is used as the judge leg in the two-model challenge, and why must the challenger be separate from the generator?",
+      "uri": "/Projects/fp-kb/notes/critical-challenge-protocol.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-066",
+      "question": "Which repos are listed in README.md as the owner's repos where non-trivial code should trigger rag_query?",
+      "uri": "/Projects/fp-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-067",
+      "question": "What naming convention distinguishes validated operators from exceptions in kap?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-4-architecture-process.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-068",
+      "question": "What property is stated for span p xs when p is decidable twice?",
+      "uri": "/Projects/fp-kb/notes/pbt-metamorphic-recipe.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-069",
+      "question": "What is the difference between traverse-validated and traverse-option/fold-result at the boundary?",
+      "uri": "/Projects/fp-kb/notes/parse-don-t-validate-adts.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-070",
+      "question": "What does Okasaki's laziness contribution say about AMORTIZED structures like bankers' queues?",
+      "uri": "/Projects/fp-kb/notes/okasaki-persistence-in-one-paragraph.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-071",
+      "question": "Which kap combinators does the document list for Validated, and why is Validated not a Monad?",
+      "uri": "/Projects/fp-kb/notes/kap-abstractions.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-072",
+      "question": "Which Kotlin version are all four repos (kap, agent-brain, bot/zcode-bot-kotlin, whatsdigest-kt) already on?",
+      "uri": "/Projects/fp-kb/notes/kotlin-2-4-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-073",
+      "question": "Why does measuring with `str length` on rendered tables fail, and what should be counted instead?",
+      "uri": "/Projects/fp-kb/notes/anti-patterns-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-074",
+      "question": "What annotations are shown on the `Email` value class newtype example?",
+      "uri": "/Projects/fp-kb/notes/kotlin-fp-practice.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-075",
+      "question": "Why should you avoid catch (e: Exception) when handling CancellationException?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-1-domain-types-errors.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-076",
+      "question": "Why use timeoutAsFailure(d) instead of a bare timeout(d) for a retryable timeout?",
+      "uri": "/Projects/fp-kb/notes/concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-077",
+      "question": "What does `agent-brain/hooks/design-guard.nu` do at the design moment?",
+      "uri": "/Projects/fp-kb/notes/denotational-ladder.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-078",
+      "question": "What is the nushell-fp equivalent of Elixir `{:ok, x} | {:error, e}` tuples?",
+      "uri": "/Projects/fp-kb/notes/dynamic-fp-discipline.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-079",
+      "question": "How do you poll until a source is quiet using KapStream.pollUntilQuiet and Schedule.debounce?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-2-concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-080",
+      "question": "In Haskell, how is the deadline applied when waiting on async tasks?",
+      "uri": "/Projects/fp-kb/notes/event-bound-waits.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-081",
+      "question": "Why were tmux and a Paradev-style terminal daemon rejected in favor of the Ghostty tab?",
+      "uri": "/Projects/fp-kb/notes/long-runs-outlive-zcode.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-082",
+      "question": "How does the document say CancellationException must be handled in cancellation law tests?",
+      "uri": "/Projects/fp-kb/notes/algebraic-laws-testing.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-083",
+      "question": "What does makeStdWriter return for FIFO and socket fds, and why?",
+      "uri": "/Projects/fp-kb/notes/electron-stdio-nonblocking.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-084",
+      "question": "What does the checklist before committing ask about var, mutable collections, and while in domain code?",
+      "uri": "/Projects/fp-kb/notes/pure-core-effects-edges.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-085",
+      "question": "What should be done with a verified fact or working recipe after a search?",
+      "uri": "/Projects/fp-kb/notes/web-search-first-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-086",
+      "question": "How should code that waits or retries be tested instead of using sleep in the test?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-3-testing-ci.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-087",
+      "question": "Why does the document say `runCatching` is unsafe over suspend code, and which 7 sites did the 17/11 audit find?",
+      "uri": "/Projects/fp-kb/notes/kotlin-error-taxonomy.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-088",
+      "question": "What does the page say to use for many results over time with backpressure?",
+      "uri": "/Projects/fp-kb/notes/problem-shapes.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-089",
+      "question": "What does the no-opaque-types law say about a type like List<List<Map<Integer, String>>>?",
+      "uri": "/Projects/fp-kb/notes/no-opaque-types-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-090",
+      "question": "What changed for template literal types with ${infer H}${infer T} over \"😀abc\" in TS 7.0?",
+      "uri": "/Projects/fp-kb/notes/typescript-6-7-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-091",
+      "question": "What self-check question asks whether a 3-line reuse plus refactor could replace a 30-line new module?",
+      "uri": "/Projects/fp-kb/notes/minimal-code-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-092",
+      "question": "Why did the dispatch table row crash with \"can't convert nothing to Closure\" even though it was never selected?",
+      "uri": "/Projects/fp-kb/notes/defer-law-nu.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-093",
+      "question": "Where should I go to choose between Either and Validated according to the quick reference map?",
+      "uri": "/Projects/fp-kb/notes/bibliography.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-094",
+      "question": "What is the agent-brain eval recall gate threshold in CI?",
+      "uri": "/Projects/fp-kb/notes/testing-pyramid.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-095",
+      "question": "What is the critical challenge protocol and why does it reject 'devil's advocate' prompts?",
+      "uri": "/Projects/fp-kb/notes/critical-challenge-protocol.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-096",
+      "question": "What is the canonical law skill that is loaded in every code session according to README.md?",
+      "uri": "/Projects/fp-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-097",
+      "question": "What should be produced before a large API instead of a 3000-line PR?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-4-architecture-process.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-098",
+      "question": "How does prop.nu's for-all command handle failing runs and shrinking?",
+      "uri": "/Projects/fp-kb/notes/pbt-metamorphic-recipe.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-099",
+      "question": "How does nushell-fp mods/types.nu represent the proof for parsed values?",
+      "uri": "/Projects/fp-kb/notes/parse-don-t-validate-adts.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-100",
+      "question": "Why is `$cfg | set-in [db port] 999` safe to hand around while `$cfg` stays intact?",
+      "uri": "/Projects/fp-kb/notes/okasaki-persistence-in-one-paragraph.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-101",
+      "question": "When should SyncCell or Ref.sync be used instead of a suspending Ref?",
+      "uri": "/Projects/fp-kb/notes/kap-abstractions.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-102",
+      "question": "What does `@IntroducedAt(\"1.2\")` do for newly added optional parameters in kap's published API?",
+      "uri": "/Projects/fp-kb/notes/kotlin-2-4-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-103",
+      "question": "Why is an orphaned `else` on a fresh line after a one-line `if (c) { x }` an anti-pattern, and what is the fix?",
+      "uri": "/Projects/fp-kb/notes/anti-patterns-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-104",
+      "question": "According to the document, when is `runBlocking` allowed with `suspend fun`?",
+      "uri": "/Projects/fp-kb/notes/kotlin-fp-practice.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-105",
+      "question": "How do you model the states of a flow with sealed interface OrderState instead of a data class with var status?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-1-domain-types-errors.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-106",
+      "question": "What does the detekt rule ManualWaitLoop forbid, and what is the idiomatic replacement using Schedule.spaced?",
+      "uri": "/Projects/fp-kb/notes/concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-107",
+      "question": "What is the homomorphism principle and what does a failing law signal?",
+      "uri": "/Projects/fp-kb/notes/denotational-ladder.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-108",
+      "question": "Which file documents nushell records and lists as persistent for immutability?",
+      "uri": "/Projects/fp-kb/notes/dynamic-fp-discipline.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-109",
+      "question": "How do you express a retry cadence with Schedule.spaced and Schedule.times in kap-resilience?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-2-concurrency-reactive.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-110",
+      "question": "What three things must every wait carry according to the event-bound waits rule?",
+      "uri": "/Projects/fp-kb/notes/event-bound-waits.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-111",
+      "question": "What files does `fleet tab <label> \"<command>\"` write under `~/.fleet/tabs/<label>/`, and what does `run.status` contain?",
+      "uri": "/Projects/fp-kb/notes/long-runs-outlive-zcode.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-112",
+      "question": "When does the document say a new abstraction with a law requires a property test?",
+      "uri": "/Projects/fp-kb/notes/algebraic-laws-testing.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-113",
+      "question": "Why must the fallback passed to makeStdWriter be a function like (str) => process.stdout.write(str)?",
+      "uri": "/Projects/fp-kb/notes/electron-stdio-nonblocking.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-114",
+      "question": "What does the procedure for new code say about modeling the domain as an ADT before writing logic?",
+      "uri": "/Projects/fp-kb/notes/pure-core-effects-edges.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-115",
+      "question": "Which MCP server is the blessed mechanism for web searches, and what command starts it?",
+      "uri": "/Projects/fp-kb/notes/web-search-first-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-116",
+      "question": "What is the recommended approach for testing Kafka/Redpanda with a contract test in agent-brain?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-3-testing-ci.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-117",
+      "question": "Which four channels does the Kotlin error taxonomy define, and what mechanism is listed for each?",
+      "uri": "/Projects/fp-kb/notes/kotlin-error-taxonomy.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-118",
+      "question": "Which concept covers making the core testable with effects at the edge?",
+      "uri": "/Projects/fp-kb/notes/problem-shapes.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-119",
+      "question": "How does the no-opaque-types law translate to nushell def signatures and record fields?",
+      "uri": "/Projects/fp-kb/notes/no-opaque-types-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-120",
+      "question": "How do --checkers N, --builders N, and --singleThreaded affect parallelism in TS 7.0?",
+      "uri": "/Projects/fp-kb/notes/typescript-6-7-features.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-121",
+      "question": "Which sources are listed as verified for the minimal-code-law document?",
+      "uri": "/Projects/fp-kb/notes/minimal-code-law.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-122",
+      "question": "What are the four deference mechanisms in Nushell described in the defer law?",
+      "uri": "/Projects/fp-kb/notes/defer-law-nu.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-123",
+      "question": "Which files are listed under Tests as the executable canon alongside LAWS.md?",
+      "uri": "/Projects/fp-kb/notes/bibliography.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-124",
+      "question": "How should concurrency be tested deterministically, and what does the SyncCellTest.kt pattern use instead of sleeps?",
+      "uri": "/Projects/fp-kb/notes/testing-pyramid.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-125",
+      "question": "What are the terminal conditions in the Socratic template, and what is the first finding if no measurement exists?",
+      "uri": "/Projects/fp-kb/notes/critical-challenge-protocol.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-126",
+      "question": "What does the file kap-abstractions.md map in the kap codebase?",
+      "uri": "/Projects/fp-kb/notes/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-127",
+      "question": "What is the escalation ladder for a rule repeated 3+ times in review?",
+      "uri": "/Projects/fp-kb/notes/questionnaire-4-architecture-process.md"
+    },
+    {
+      "type": "recall",
+      "id": "fp-128",
+      "question": "What metamorphic relation is given for flatten and unflatten?",
+      "uri": "/Projects/fp-kb/notes/pbt-metamorphic-recipe.md"
+    }
+  ]
+}

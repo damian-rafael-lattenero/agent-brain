@@ -1,0 +1,777 @@
+{
+  "name": "haskell-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the haskell knowledge set (44 documents with questions; seed 20270105). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "haskell-001",
+      "question": "What does the document say about the word backpressure in the mirrored manuals?",
+      "uri": "/Projects/haskell-kb/notes/concepts/streaming-backpressure.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-002",
+      "question": "How do you perform qualified imports of Geometry.Sphere, Geometry.Cuboid and Geometry.Cube to avoid name clashes?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/modules.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-003",
+      "question": "Where can an up-to-date version of the EPUB file and the PDF file be found?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-004",
+      "question": "How many constructors and fields must a newtype declaration have according to LYAH?",
+      "uri": "/Projects/haskell-kb/notes/concepts/newtype.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-005",
+      "question": "What is the type signature of the == function shown in the document?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-006",
+      "question": "Which law file is used for the Foldable and Traversable law runs?",
+      "uri": "/Projects/haskell-kb/notes/concepts/foldable-traversable.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-007",
+      "question": "How do you open GHC's interactive mode by typing in the terminal?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/starting-out.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-008",
+      "question": "What example shows a superclass relationship in the declaration `class Functor f => Applicative f where`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/type-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-009",
+      "question": "What is the homomorphism principle and how does it relate to a failing law?",
+      "uri": "/Projects/haskell-kb/notes/concepts/denotational-design.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-010",
+      "question": "Why does Haskell rely on recursion instead of while loops or for loops?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/recursion.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-011",
+      "question": "Which files are cited as sources for first-class-functions.md?",
+      "uri": "/Projects/haskell-kb/notes/concepts/first-class-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-012",
+      "question": "Why is `surface :: Circle -> Float` wrong, and what is the correct signature according to the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/sum-product-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-013",
+      "question": "Which law runs file is listed for Functor, and what instances does it test?",
+      "uri": "/Projects/haskell-kb/notes/concepts/functor.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-014",
+      "question": "What does the RPN expression 10 4 3 + 2 * - evaluate to using a stack?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functionally-solving-problems.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-015",
+      "question": "What do the get and put functions from MonadState do for the State monad?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/for-a-few-monads-more.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-016",
+      "question": "Which file in ../laws/test/Canon/ runs the functor identity law pointwise?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laws-as-properties.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-017",
+      "question": "What does F.foldMap (\\x -> Any $ x == 3) testTree return and why?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functors-applicative-functors-and-monoids.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-018",
+      "question": "What does the law `f a == f a` state in the pure-function document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pure-function.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-019",
+      "question": "What is the first real Haskell program the chapter has the reader write?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/input-and-output.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-020",
+      "question": "What happens if all guards of a function evaluate to False and no otherwise guard is provided?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/syntax-in-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-021",
+      "question": "What example does Typeclassopedia line 134 ask for regarding a type of kind `* -> *`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/higher-kinded-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-022",
+      "question": "Why does `id :: forall a. a -> a` have only one implementation according to the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/parametricity.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-023",
+      "question": "What law states that foldr f z [] equals z?",
+      "uri": "/Projects/haskell-kb/notes/concepts/recursion-folds.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-024",
+      "question": "What does wiwinwlh say about lazy IO tying the ordering of IO effects to evaluation order?",
+      "uri": "/Projects/haskell-kb/notes/concepts/io-effects-edge.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-025",
+      "question": "What are the four monad laws stated for `Maybe` in maybe-either.md, such as `(Just x >>= f) == f x`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/maybe-either.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-026",
+      "question": "Which file contains the Canon's copy of the free monad structure, ../laws/src/Canon/Free.hs?",
+      "uri": "/Projects/haskell-kb/notes/concepts/free-monad-tagless-final.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-027",
+      "question": "What does the law `v == v` after any use of `v` mean in immutable-data.md?",
+      "uri": "/Projects/haskell-kb/notes/concepts/immutable-data.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-028",
+      "question": "Which law ties mappend and (<>) together in semigroup-monoid.md?",
+      "uri": "/Projects/haskell-kb/notes/concepts/semigroup-monoid.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-029",
+      "question": "Which Prelude partial functions does the manual list as failing on empty lists, and which fail on infinite lists?",
+      "uri": "/Projects/haskell-kb/notes/concepts/total-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-030",
+      "question": "What does the `head'` function return for an empty list in the pattern-matching document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pattern-matching.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-031",
+      "question": "What does the document say about enabling `StrictData` to prevent space leaks?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laziness.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-032",
+      "question": "What does the Tier field indicate in the _TEMPLATE.md document structure?",
+      "uri": "/Projects/haskell-kb/notes/concepts/_TEMPLATE.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-033",
+      "question": "What law runs file is listed for the currying document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/currying.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-034",
+      "question": "What does the goRight function return when applied to a zipper focused on an empty subtree?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/zippers.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-035",
+      "question": "What file name pattern do concept notes use under `concepts/`, and what is the example given?",
+      "uri": "/Projects/haskell-kb/notes/concepts/INDEX.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-036",
+      "question": "Which instances are listed for the Applicative law runs in Canon/Applicative.hs?",
+      "uri": "/Projects/haskell-kb/notes/concepts/applicative.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-037",
+      "question": "What is the record syntax version of the List type with listHead and listTail fields?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/making-our-own-types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-038",
+      "question": "What is the type of mfix in the MonadFix class?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-039",
+      "question": "Who is Miran Lipovača and where does he reside?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/faq.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-040",
+      "question": "What is the type signature of (>>=) in the Monad class definition?",
+      "uri": "/Projects/haskell-kb/notes/concepts/monad.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-041",
+      "question": "What is a higher order function according to this chapter?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/higher-order-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-042",
+      "question": "What does it mean that Haskell is lazy?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/introduction.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-043",
+      "question": "How can the Maybe String example using >>= and lambdas be rewritten with do notation?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/a-fistful-of-monads.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-044",
+      "question": "What fixity declaration does composition.md give for the composition operator?",
+      "uri": "/Projects/haskell-kb/notes/concepts/composition.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-045",
+      "question": "What signatures does the mirror give for pipes' await, yield, (>->) and runEffect?",
+      "uri": "/Projects/haskell-kb/notes/concepts/streaming-backpressure.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-046",
+      "question": "How do you load the functions of Data.List into the global namespace in GHCi?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/modules.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-047",
+      "question": "What command converts the Markdown file to EPUB and adds syntax highlighting to code snippets?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-048",
+      "question": "What does the document say about newtype laziness compared with data?",
+      "uri": "/Projects/haskell-kb/notes/concepts/newtype.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-049",
+      "question": "What does the => symbol indicate in a type declaration such as (==) :: (Eq a) => a -> a -> Bool?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-050",
+      "question": "Which two papers are named as the origin of the Foldable and Traversable classes?",
+      "uri": "/Projects/haskell-kb/notes/concepts/foldable-traversable.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-051",
+      "question": "What does null return for null [] and null [1,2,3]?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/starting-out.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-052",
+      "question": "According to LYAH, what does an `Eq` class constraint on a type variable in a function imply about its definition?",
+      "uri": "/Projects/haskell-kb/notes/concepts/type-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-053",
+      "question": "What are the five steps of the denotational design method as distilled from Elliott's LambdaJam 2015 talk?",
+      "uri": "/Projects/haskell-kb/notes/concepts/denotational-design.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-054",
+      "question": "How is the fibonacci sequence defined recursively in this chapter, including F(0) and F(1)?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/recursion.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-055",
+      "question": "What type signature does applyTwice have in first-class-functions.md?",
+      "uri": "/Projects/haskell-kb/notes/concepts/first-class-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-056",
+      "question": "What does the document say about the difference between `data Point = Point Int Int` and `data Point = Point { x :: Int, y :: Int }`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/sum-product-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-057",
+      "question": "What is the type signature of fmap in the Functor class definition?",
+      "uri": "/Projects/haskell-kb/notes/concepts/functor.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-058",
+      "question": "How does the optimalPath function compute the cheapest path through a RoadSystem?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functionally-solving-problems.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-059",
+      "question": "What is the Writer monad used for in this chapter?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/for-a-few-monads-more.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-060",
+      "question": "What is the type signature of quickCheck given in the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laws-as-properties.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-061",
+      "question": "How can F.foldMap (\\x -> [x]) testTree turn a tree into a list?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functors-applicative-functors-and-monoids.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-062",
+      "question": "According to the document, what does purity not mean regarding side effects?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pure-function.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-063",
+      "question": "What does openTempFile return as the result of its I/O action?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/input-and-output.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-064",
+      "question": "What does the lucky function return when called with 7?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/syntax-in-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-065",
+      "question": "Why does LYAH write `instance Monoid [a]` and not `instance Monoid []`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/higher-kinded-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-066",
+      "question": "According to the Typeclassopedia footnote, what makes an implementation satisfy `fmap id = id` but not the second Functor law?",
+      "uri": "/Projects/haskell-kb/notes/concepts/parametricity.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-067",
+      "question": "What does foldr f z [3,4,5,6] unfold to according to LYAH?",
+      "uri": "/Projects/haskell-kb/notes/concepts/recursion-folds.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-068",
+      "question": "What type signature does LYAH say main always has?",
+      "uri": "/Projects/haskell-kb/notes/concepts/io-effects-edge.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-069",
+      "question": "Which law runs file is listed as `../laws/test/Canon/MaybeEither.hs` for this document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/maybe-either.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-070",
+      "question": "What is the type signature of iter in free_impl.hs, lines 35-37?",
+      "uri": "/Projects/haskell-kb/notes/concepts/free-monad-tagless-final.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-071",
+      "question": "What does the document say about whether immutability forces a full copy on every update?",
+      "uri": "/Projects/haskell-kb/notes/concepts/immutable-data.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-072",
+      "question": "What is the result of getSum (mconcat . map Sum $ [1..5]) according to the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/semigroup-monoid.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-073",
+      "question": "What equation does the document give for headMay, and which input is head undefined on?",
+      "uri": "/Projects/haskell-kb/notes/concepts/total-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-074",
+      "question": "What does the document say about clauses being sugar for `case` expressions?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pattern-matching.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-075",
+      "question": "What is the result of `take 5 $ mkInfinite 4` according to the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laziness.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-076",
+      "question": "What sources are listed under the Sources section and what path format do they follow?",
+      "uri": "/Projects/haskell-kb/notes/concepts/_TEMPLATE.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-077",
+      "question": "Which instances are used for the arguments x, y and the pair p in the curry/uncurry laws?",
+      "uri": "/Projects/haskell-kb/notes/concepts/currying.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-078",
+      "question": "What does the freeTree value of type Tree Char contain?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/zippers.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-079",
+      "question": "Where does the index suggest reading for `foldable-traversable` and `laziness`?",
+      "uri": "/Projects/haskell-kb/notes/concepts/INDEX.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-080",
+      "question": "What are the four Applicative laws plus the relation to Functor?",
+      "uri": "/Projects/haskell-kb/notes/concepts/applicative.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-081",
+      "question": "How is the Bool type defined using the data keyword in the standard library?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/making-our-own-types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-082",
+      "question": "Who converted the Typeclassopedia to Markdown and in what year?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-083",
+      "question": "Are exercises available for the book, and what does the FAQ say about them?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/faq.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-084",
+      "question": "Why does the document say (,) Bool requires Monoid Bool to be a Monad?",
+      "uri": "/Projects/haskell-kb/notes/concepts/monad.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-085",
+      "question": "How is oddSquareSum written using function composition with sum . takeWhile (<10000) . filter odd . map (^2) $ [1..]?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/higher-order-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-086",
+      "question": "What does the :r command do in ghci?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/introduction.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-087",
+      "question": "What is the type signature of fmap as shown in the chapter?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/a-fistful-of-monads.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-088",
+      "question": "How does composition.md rewrite fn x = ceiling (negate (tan (cos (max 50 x)))) in point-free style?",
+      "uri": "/Projects/haskell-kb/notes/concepts/composition.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-089",
+      "question": "Which three category laws of (>->) come from Gonzalez's Pipes tutorial?",
+      "uri": "/Projects/haskell-kb/notes/concepts/streaming-backpressure.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-090",
+      "question": "What does the function nub from Data.List do, and what does length . nub produce?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/modules.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-091",
+      "question": "Which tool is suggested for converting the EPUB file to other formats such as for a Kindle?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-092",
+      "question": "Which instances can be derived for a newtype, such as Eq, Ord, Enum, Bounded, Show and Read?",
+      "uri": "/Projects/haskell-kb/notes/concepts/newtype.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-093",
+      "question": "What does the :t command in GHCi do when followed by an expression?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-094",
+      "question": "What is the type signature of traverse in the Traversable class?",
+      "uri": "/Projects/haskell-kb/notes/concepts/foldable-traversable.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-095",
+      "question": "What does the take function return for take 5 [1,2]?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/starting-out.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-096",
+      "question": "What does the document say is written before `=>` in a Haskell type signature?",
+      "uri": "/Projects/haskell-kb/notes/concepts/type-classes.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-097",
+      "question": "Which laws are listed under the Laws section, such as fmap g (fmap h x) = fmap (g . h) x?",
+      "uri": "/Projects/haskell-kb/notes/concepts/denotational-design.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-098",
+      "question": "What is the edge condition in a recursive definition, and why is it important for termination?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/recursion.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-099",
+      "question": "Why are parentheses mandatory in applyTwice :: (a -> a) -> a -> a?",
+      "uri": "/Projects/haskell-kb/notes/concepts/first-class-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-100",
+      "question": "How does the document define `surface` for `Circle` and `Rectangle` in the `Shape` example?",
+      "uri": "/Projects/haskell-kb/notes/concepts/sum-product-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-101",
+      "question": "What is the evil list instance of fmap that typechecks but violates the functor laws?",
+      "uri": "/Projects/haskell-kb/notes/concepts/functor.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-102",
+      "question": "How is the input file paths.txt parsed into a list of Section values using groupsOf 3?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functionally-solving-problems.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-103",
+      "question": "What does getProb flipThree return for the Prob monad example with coin and loadedCoin?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/for-a-few-monads-more.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-104",
+      "question": "How many generated cases does each law run, and what is the maximum size?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laws-as-properties.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-105",
+      "question": "What is the type signature of fmap in the Functor typeclass?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/functors-applicative-functors-and-monoids.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-106",
+      "question": "How does the document describe the difference between the doubleUs definition and main :: IO ()?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pure-function.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-107",
+      "question": "Why does the chapter prefer I/O actions with type IO (Either a b) over catching exceptions?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/input-and-output.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-108",
+      "question": "How is the factorial function defined recursively in Haskell with pattern matching?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/syntax-in-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-109",
+      "question": "What does `:k Maybe` answer according to the LYAH reference in higher-kinded-types.md?",
+      "uri": "/Projects/haskell-kb/notes/concepts/higher-kinded-types.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-110",
+      "question": "What does wiwinwlh call \"the primary mechanism of encoding polymorphism in Haskell\"?",
+      "uri": "/Projects/haskell-kb/notes/concepts/parametricity.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-111",
+      "question": "How does the document define sum' using foldl?",
+      "uri": "/Projects/haskell-kb/notes/concepts/recursion-folds.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-112",
+      "question": "What does wiwinwlh say a value of type IO a is, and when does it do I/O?",
+      "uri": "/Projects/haskell-kb/notes/concepts/io-effects-edge.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-113",
+      "question": "Why does the `unsafe` function with `unsafe (Just x) = Just $ x + 1` crash on `Nothing`, and which flag reports it?",
+      "uri": "/Projects/haskell-kb/notes/concepts/maybe-either.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-114",
+      "question": "What does puts s = liftF $ Puts s () build in free_dsl.hs, lines 14-15?",
+      "uri": "/Projects/haskell-kb/notes/concepts/free-monad-tagless-final.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-115",
+      "question": "What does the document say about the cost of 4:[1,2,3] versus [1,2,3] ++ [4]?",
+      "uri": "/Projects/haskell-kb/notes/concepts/immutable-data.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-116",
+      "question": "What does the document say about the naming of mappend and appending in Typeclassopedia lines 1017 and 1019?",
+      "uri": "/Projects/haskell-kb/notes/concepts/semigroup-monoid.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-117",
+      "question": "What are the three shapes of total replacements (May, Def, Note) described in the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/total-functions.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-118",
+      "question": "What happens when `charName 'h'` is called with a missing case, according to the document?",
+      "uri": "/Projects/haskell-kb/notes/concepts/pattern-matching.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-119",
+      "question": "Why does the document say `foldl (+) 1 [2..]` grows one more layer per element?",
+      "uri": "/Projects/haskell-kb/notes/concepts/laziness.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-120",
+      "question": "Which sections does the _TEMPLATE.md document define between 'The problem it solves' and 'Sources'?",
+      "uri": "/Projects/haskell-kb/notes/concepts/_TEMPLATE.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-121",
+      "question": "Why is (-4) 2 rejected by the type checker, and what does (subtract 4) 2 return?",
+      "uri": "/Projects/haskell-kb/notes/concepts/currying.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-122",
+      "question": "What is the definition of the Tree data type used in the zippers chapter?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/zippers.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-123",
+      "question": "What does the Tier column mean in the Canon index, and what are the three tiers?",
+      "uri": "/Projects/haskell-kb/notes/concepts/INDEX.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-124",
+      "question": "What are the two methods of the Applicative class and their type signatures?",
+      "uri": "/Projects/haskell-kb/notes/concepts/applicative.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-125",
+      "question": "How can you define your own list type using data List a = Empty | Cons a (List a)?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/making-our-own-types-and-typeclasses.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-126",
+      "question": "What does the document say about the alternative way to compose monads using coproducts?",
+      "uri": "/Projects/haskell-kb/official/typeclassopedia/typeclassopedia.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-127",
+      "question": "What other Haskell reading material and resources are recommended in the FAQ?",
+      "uri": "/Projects/haskell-kb/official/lyah/source_md/faq.md"
+    },
+    {
+      "type": "recall",
+      "id": "haskell-128",
+      "question": "What does return \"WHAT\" :: Maybe String evaluate to, and why is return a trap?",
+      "uri": "/Projects/haskell-kb/notes/concepts/monad.md"
+    }
+  ]
+}

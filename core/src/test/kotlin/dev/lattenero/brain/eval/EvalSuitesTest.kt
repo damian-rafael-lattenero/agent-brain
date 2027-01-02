@@ -52,6 +52,13 @@ class EvalSuitesTest {
             "naming-recall",
             "naming-answer",
             "intent-concepts",
+            "nushell-recall-128",
+            "kotlin-recall-128",
+            "haskell-recall-128",
+            "theory-recall-128",
+            "fp-recall-128",
+            "scripts-recall-128",
+            "repos-recall-128",
         )
         assertThat(suites.map { it.kind }).containsExactly(
             EvalKind.RECALL,
@@ -70,6 +77,13 @@ class EvalSuitesTest {
             EvalKind.RECALL,
             EvalKind.GROUNDED,
             EvalKind.GROUNDED,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
+            EvalKind.RECALL,
         )
         assertThat(suites.map { it.axis }).containsExactly(
             EvalAxis.EMBED,
@@ -88,6 +102,13 @@ class EvalSuitesTest {
             EvalAxis.EMBED,
             EvalAxis.CHAT,
             EvalAxis.CHAT,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
+            EvalAxis.EMBED,
         )
         assertThat(suites.map { it.gate }).allSatisfy { assertThat(it).isBetween(0.0, 1.0) }
         suites.forEach { suite -> assertThat(suite.cases).isNotEmpty }
@@ -109,7 +130,11 @@ class EvalSuitesTest {
         assertThat(production.candidateGate).isEqualTo(0.85)
         // Drift guard: 118 cases carry curated alternates after the 07/12 240-case expansion.
         assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(118)
-        val liveNames = listOf("canon-recall", "go-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
+        val liveNames = listOf(
+            "canon-recall", "go-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts",
+            "nushell-recall-128", "kotlin-recall-128", "haskell-recall-128", "theory-recall-128",
+            "fp-recall-128", "scripts-recall-128", "repos-recall-128",
+        )
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
         val namingAnswer = suites.single { it.name == "naming-answer" }

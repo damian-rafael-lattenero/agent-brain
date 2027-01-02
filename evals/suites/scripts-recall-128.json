@@ -1,0 +1,777 @@
+{
+  "name": "scripts-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the scripts knowledge set (114 documents with questions; seed 20270108). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "scripts-001",
+      "question": "What is the signature of record-lines in lib/json-lines.nu?",
+      "uri": "/Scripts/lib/json-lines.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-002",
+      "question": "What is the value of QUERY_BUDGET and FLOOR_S in rag-guard.nu?",
+      "uri": "/Scripts/scripts/hooks/rag-guard.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-003",
+      "question": "How does gradle-pin handle a wrapper string that cannot be parsed?",
+      "uri": "/Scripts/lib/zcode-update.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-004",
+      "question": "How many boots does LEDGER_BOOTS keep in ram-snapshots.jsonl?",
+      "uri": "/Scripts/scripts/ram-clean.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-005",
+      "question": "What is the value of the BOT_SCRIPT constant in scripts/deploy-bot.nu?",
+      "uri": "/Scripts/scripts/deploy-bot.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-006",
+      "question": "What does the findings-of function return for a given path and source?",
+      "uri": "/Scripts/lib/nu-code-laws.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-007",
+      "question": "What does the verdict-of function return for a report record?",
+      "uri": "/Scripts/scripts/canon-eval.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-008",
+      "question": "How does reuse-of decide whether a prompt id is reused within REUSE_MS?",
+      "uri": "/Scripts/lib/hook-trace.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-009",
+      "question": "What does running `nu ~/Scripts/test.nu --ci` include and exclude compared to the full run?",
+      "uri": "/Scripts/test.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-010",
+      "question": "How does is-fresh decide whether a line is fresh in lib/fleet-errors.nu?",
+      "uri": "/Scripts/lib/fleet-errors.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-011",
+      "question": "What does the learn function log when the reply is empty?",
+      "uri": "/Scripts/scripts/hooks/session-learn.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-012",
+      "question": "What does the main command in scripts/zcode-update.nu do when run with --report-only?",
+      "uri": "/Scripts/scripts/zcode-update.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-013",
+      "question": "What SQL clause does alive-clause return when all is true, and when it is false?",
+      "uri": "/Scripts/lib/session-find.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-014",
+      "question": "What does the findings function return for a note that exceeds max_lines?",
+      "uri": "/Scripts/lib/kb-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-015",
+      "question": "What is the difference between `# kind: unit` and `# kind: e2e` requirements for a file with `def main`?",
+      "uri": "/Scripts/scripts/test-laws.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-016",
+      "question": "What is the value of the WORKTREES constant in scripts/wt-done.nu?",
+      "uri": "/Scripts/scripts/wt-done.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-017",
+      "question": "Which SQLite file does session-find.nu read via the INDEX constant?",
+      "uri": "/Scripts/scripts/session-find.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-018",
+      "question": "What is the signature of hard-wrap in fmt.nu?",
+      "uri": "/Scripts/nushell-fp/mods/fmt.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-019",
+      "question": "What exit code does scripts/agents-check.nu return when broken citations are found?",
+      "uri": "/Scripts/scripts/agents-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-020",
+      "question": "What are the five language classifications (spanish, mixed, lean, english, noprose) defined in rag-english-check.nu?",
+      "uri": "/Scripts/scripts/rag-english-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-021",
+      "question": "What does the --no-defaults flag do in nu-audit.nu?",
+      "uri": "/Scripts/scripts/nu-audit.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-022",
+      "question": "How is the bat binary made available for the hl mod's off-Nushell leg?",
+      "uri": "/Scripts/nushell-fp/.github/workflows/ci.yml"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-023",
+      "question": "What columns does the survey function return per package directory?",
+      "uri": "/Scripts/scripts/canon-survey.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-024",
+      "question": "Which function in eval-numbers.nu runs the sqlite3 query with -readonly?",
+      "uri": "/Scripts/scripts/eval-numbers.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-025",
+      "question": "Where are the per-leg logs and status files written during the wave?",
+      "uri": "/Scripts/scripts/deploy-all.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-026",
+      "question": "What does the main function in test.nu do?",
+      "uri": "/Scripts/nushell-fp/test.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-027",
+      "question": "Which files are excluded from notes via the NOT_NOTES constant?",
+      "uri": "/Scripts/scripts/kb-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-028",
+      "question": "What happens in run-capped when the budget expires before the job sends its result?",
+      "uri": "/Scripts/nushell-fp/mods/async.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-029",
+      "question": "What paths are allowlisted for generated and vendored trees?",
+      "uri": "/Scripts/gitleaks.toml"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-030",
+      "question": "How does name-matches decide that a test file covers a script?",
+      "uri": "/Scripts/lib/census.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-031",
+      "question": "What fg and attr values are set for $env.config.color_config.header in lib/table-style.nu?",
+      "uri": "/Scripts/lib/table-style.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-032",
+      "question": "What error does wave-body raise when a leg has an unknown kind?",
+      "uri": "/Scripts/lib/deploy-all.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-033",
+      "question": "What command does the warning message tell the user to run when the mirror is stale?",
+      "uri": "/Scripts/scripts/hooks/kb-freshness.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-034",
+      "question": "How does pid-of handle stdout with no pid line?",
+      "uri": "/Scripts/lib/deploy-status.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-035",
+      "question": "What does the healthy-event? function compare the trimmed line against?",
+      "uri": "/Scripts/lib/docker-event.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-036",
+      "question": "What is the value of the RAG_URL constant used by run-case?",
+      "uri": "/Scripts/scripts/brain-eval.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-037",
+      "question": "What exit code does scripts/run-nu.nu return when the gate blocks or the run fails?",
+      "uri": "/Scripts/scripts/run-nu.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-038",
+      "question": "What does scheduled? check in the plist_text to decide if a script is automatic?",
+      "uri": "/Scripts/lib/usage-report.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-039",
+      "question": "What message does unverified-tail return when rows is empty?",
+      "uri": "/Scripts/lib/secret-scan.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-040",
+      "question": "How does fleet brain-doctor --apply N relate to the index shown by brain-gaps?",
+      "uri": "/Scripts/scripts/brain-gaps.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-041",
+      "question": "What is the format of the `# verb-homographs:` line in glossary.tsv?",
+      "uri": "/Scripts/scripts/book-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-042",
+      "question": "What happens in tab-run.nu if the command exits non-zero, and how is the exit code captured?",
+      "uri": "/Scripts/scripts/tab-run.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-043",
+      "question": "What tables A through E does the RUMBO leg print, and what does table C's lift of 1.0 mean?",
+      "uri": "/Scripts/scripts/brain-baseline.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-044",
+      "question": "How does age-h compute whole hours between a mtime and now?",
+      "uri": "/Scripts/lib/worktree-sweep.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-045",
+      "question": "How does the recall function decide a prompt is too short to be a meaningful query?",
+      "uri": "/Scripts/scripts/hooks/memory-recall.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-046",
+      "question": "What is the default shebang line stamped by scripts/newscript.nu?",
+      "uri": "/Scripts/scripts/newscript.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-047",
+      "question": "What fields does the MetricRun type define in lib/eval-numbers.nu?",
+      "uri": "/Scripts/lib/eval-numbers.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-048",
+      "question": "What does the --print flag output in zcode-original.nu and does it use the network?",
+      "uri": "/Scripts/scripts/zcode-original.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-049",
+      "question": "Which file defines the fold-stderr helper for complete records?",
+      "uri": "/Scripts/nushell-fp/mods/proc.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-050",
+      "question": "What does the cpu-verdict function determine about a deploy job's state?",
+      "uri": "/Scripts/scripts/deploy-status.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-051",
+      "question": "What does the --dry-run flag do in deploy-stop.nu?",
+      "uri": "/Scripts/scripts/deploy-stop.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-052",
+      "question": "How does spanish-name? detect a Spanish word between separators in a basename?",
+      "uri": "/Scripts/lib/lang-detect.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-053",
+      "question": "What is the DENIALS constant path used for the denial ledger in nushell-law.nu?",
+      "uri": "/Scripts/scripts/hooks/nushell-law.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-054",
+      "question": "What is the value of ORPHAN_MIN_AGE and why are younger orphan clones kept?",
+      "uri": "/Scripts/scripts/worktree-sweep.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-055",
+      "question": "What does last-snapshot return when the ledger rows are empty?",
+      "uri": "/Scripts/lib/ram-clean.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-056",
+      "question": "Where are the per-script log files stored according to log.nu?",
+      "uri": "/Scripts/nushell-fp/mods/log.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-057",
+      "question": "What does the mode-table function return and in what order are its modes listed?",
+      "uri": "/Scripts/lib/brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-058",
+      "question": "What is the FORK_SCRIPT constant path in scripts/deploy-fork.nu?",
+      "uri": "/Scripts/scripts/deploy-fork.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-059",
+      "question": "What does render-memory output for each row when the state is 'rows'?",
+      "uri": "/Scripts/lib/session-memory.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-060",
+      "question": "What are the two index legs run sequentially in index-brain.nu, and why are they not parallel?",
+      "uri": "/Scripts/scripts/index-brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-061",
+      "question": "What fields does check-row include in its CoverageCheck record?",
+      "uri": "/Scripts/lib/test-laws.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-062",
+      "question": "What substring range does repo-briefs use for the last field?",
+      "uri": "/Scripts/lib/day.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-063",
+      "question": "What is the default scope glob used by audit-fp.nu when no scopes are passed?",
+      "uri": "/Scripts/scripts/audit-fp.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-064",
+      "question": "What does classify do when multiple RenderRule rows match?",
+      "uri": "/Scripts/lib/index-brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-065",
+      "question": "What does parse-label return when the raw label does not match the lowercase kebab pattern?",
+      "uri": "/Scripts/lib/tab.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-066",
+      "question": "Which paths are listed in the STALE constant in lib/structural.nu?",
+      "uri": "/Scripts/lib/structural.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-067",
+      "question": "Which mode does action-mode-for return when kill is false?",
+      "uri": "/Scripts/lib/deploy-stop.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-068",
+      "question": "How does await-gap implement the backoff gap without a sleep statement?",
+      "uri": "/Scripts/lib/retry.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-069",
+      "question": "What is the value of the BRAIN constant in scripts/hooks/session-brain.nu?",
+      "uri": "/Scripts/scripts/hooks/session-brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-070",
+      "question": "What does category-report output when there are no rows for a given category?",
+      "uri": "/Scripts/lib/audit-fp.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-071",
+      "question": "What is the value of the TOOL constant in scripts/turns.nu?",
+      "uri": "/Scripts/scripts/turns.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-072",
+      "question": "Which file paths in the backlog contain entries with the rule for-loop?",
+      "uri": "/Scripts/docs/audit/nushell-modernization/backlog.json"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-073",
+      "question": "Which repo does /Users/lattenero/.zcode/bot-kotlin/clear-fire-outbox.nu belong to?",
+      "uri": "/Scripts/docs/audit/nushell-modernization/inventory.json"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-074",
+      "question": "Why is the bat binary symlinked from /usr/bin/batcat to /usr/local/bin/bat?",
+      "uri": "/Scripts/.github/workflows/ci.yml"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-075",
+      "question": "What is the default value of the --since flag in fleet-errors.nu?",
+      "uri": "/Scripts/scripts/fleet-errors.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-076",
+      "question": "Where does send-telegram read its config from, and what file path is joined to $nu.home-dir?",
+      "uri": "/Scripts/nushell-fp/mods/telegram.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-077",
+      "question": "What is the signature of the current-run function defined in lib/log-scan.nu?",
+      "uri": "/Scripts/lib/log-scan.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-078",
+      "question": "Which variables and definitions does the TYPING law in nu-law.nu flag?",
+      "uri": "/Scripts/scripts/hooks/nu-law.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-079",
+      "question": "What values are in the ACTIONABLE constant in lib/brain-gaps.nu?",
+      "uri": "/Scripts/lib/brain-gaps.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-080",
+      "question": "What does the LADDER constant in design-guard.nu instruct the LLM to do?",
+      "uri": "/Scripts/scripts/hooks/design-guard.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-081",
+      "question": "How does dedupe in nu-audit.nu remove duplicate NuFile entries?",
+      "uri": "/Scripts/lib/nu-audit.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-082",
+      "question": "What does the query-brain function return when the HTTP request fails?",
+      "uri": "/Scripts/lib/brain-query.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-083",
+      "question": "What is the value of the BRAIN constant in scripts/brain.nu?",
+      "uri": "/Scripts/scripts/brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-084",
+      "question": "What does the --declared file contain and how is it used by the english rule?",
+      "uri": "/Scripts/scripts/translation-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-085",
+      "question": "What is the LETTERS constant defined as in gen-curry.nu?",
+      "uri": "/Scripts/nushell-fp/scripts/gen-curry.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-086",
+      "question": "What does the cooled? function check and where is the stamp file written?",
+      "uri": "/Scripts/scripts/hooks/oracle-compile.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-087",
+      "question": "How does version-key map 3.19.10 to a single comparable integer?",
+      "uri": "/Scripts/lib/versions.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-088",
+      "question": "What exit code does main return when it denies a blocking fetch?",
+      "uri": "/Scripts/scripts/hooks/task-output-law.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-089",
+      "question": "How do thunk and force in mods/lazy.nu implement the lazy-record idiom?",
+      "uri": "/Scripts/nushell-fp/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-090",
+      "question": "What is the value of the DB_PATH constant in scripts/hooks/write-guard.nu?",
+      "uri": "/Scripts/scripts/hooks/write-guard.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-091",
+      "question": "How does backoff-steps compute the attempt budgets from base and cap?",
+      "uri": "/Scripts/lib/file-event.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-092",
+      "question": "What does the `fleet tab <label> \"<command>\"` command do and where do results land?",
+      "uri": "/Scripts/scripts/tab.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-093",
+      "question": "What is the Command type defined in lib/fleet.nu?",
+      "uri": "/Scripts/lib/fleet.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-094",
+      "question": "What does the `trace-enabled?` function from lib/hook-trace.nu control?",
+      "uri": "/Scripts/scripts/trace.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-095",
+      "question": "What is the file path of the module that aggregates all library exports?",
+      "uri": "/Scripts/nushell-fp/mod.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-096",
+      "question": "How does case-score format the score string for corpus and memory kinds?",
+      "uri": "/Scripts/lib/brain-eval.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-097",
+      "question": "What command does memories-section run against the BRAIN binary?",
+      "uri": "/Scripts/scripts/day.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-098",
+      "question": "What does the verdict function return for a daemon whose beat_age_s exceeds beat_max_s?",
+      "uri": "/Scripts/lib/bots.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-099",
+      "question": "Which kind and source values does the event record use in prompt-learn.nu?",
+      "uri": "/Scripts/scripts/hooks/prompt-learn.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-100",
+      "question": "What fields make up the Lang type in lib/brain-baseline.nu?",
+      "uri": "/Scripts/lib/brain-baseline.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-101",
+      "question": "What does enable-agent do about labels in launchd's persistent DISABLED list?",
+      "uri": "/Scripts/lib/deploy.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-102",
+      "question": "Which `fleet` verbs are listed in EXPLICIT_VERBS in lib/agents-check.nu?",
+      "uri": "/Scripts/lib/agents-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-103",
+      "question": "What command does ide-errors run to check a file for errors?",
+      "uri": "/Scripts/lib/run-nu.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-104",
+      "question": "What typing rules does AGENTS.md set for def signatures, let/mut annotations, and closures passed to builtins like each and where?",
+      "uri": "/Scripts/nushell-fp/AGENTS.md"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-105",
+      "question": "What does strip-branch-markers remove from a git branch --merged line?",
+      "uri": "/Scripts/lib/worktree.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-106",
+      "question": "How does verb-rows build the verb table from scripts/*.nu and healthcheck-script?",
+      "uri": "/Scripts/scripts/fleet.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-107",
+      "question": "What exit code does deploy-brain.nu use when the agent-brain deploy fails?",
+      "uri": "/Scripts/scripts/deploy-brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-108",
+      "question": "What log file path is printed after a successful WhatsApp bot deploy?",
+      "uri": "/Scripts/scripts/deploy-whatsapp.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-109",
+      "question": "Why does usage-report.nu run sqlite3 with the -readonly flag?",
+      "uri": "/Scripts/scripts/usage-report.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-110",
+      "question": "What exit code does langcheck.nu return when findings are non-empty?",
+      "uri": "/Scripts/scripts/langcheck.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-111",
+      "question": "What does `secret-scan.nu <repo> --staged` do?",
+      "uri": "/Scripts/scripts/secret-scan.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-112",
+      "question": "Which replacements for `!!` does the force-unwrap law recommend, such as `?: return` and requireNotNull?",
+      "uri": "/Scripts/scripts/hooks/kotlin-law.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-113",
+      "question": "What does the --repo flag do when you are not inside a git repo?",
+      "uri": "/Scripts/scripts/wt.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-114",
+      "question": "What events trigger the test workflow in test.yml?",
+      "uri": "/Scripts/nushell-fp/.github/workflows/test.yml"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-115",
+      "question": "Why does json-or-null treat a describe result starting with \"table\" as listish?",
+      "uri": "/Scripts/lib/json-lines.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-116",
+      "question": "How does query-brain enforce a hard deadline on the brain query?",
+      "uri": "/Scripts/scripts/hooks/rag-guard.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-117",
+      "question": "What does pins-from return for the electron (fork desktop) pin when devDependencies.electron is absent?",
+      "uri": "/Scripts/lib/zcode-update.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-118",
+      "question": "What does the --trend flag do in scripts/ram-clean.nu?",
+      "uri": "/Scripts/scripts/ram-clean.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-119",
+      "question": "What does the main function in scripts/deploy-bot.nu run via run-external?",
+      "uri": "/Scripts/scripts/deploy-bot.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-120",
+      "question": "Which rules have applies set to 'non-alias' in the RULES table?",
+      "uri": "/Scripts/lib/nu-code-laws.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-121",
+      "question": "What is the default value of the --suite flag in scripts/canon-eval.nu?",
+      "uri": "/Scripts/scripts/canon-eval.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-122",
+      "question": "What does the ZCODE_TRACE environment variable control in hook-trace.nu?",
+      "uri": "/Scripts/lib/hook-trace.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-123",
+      "question": "What does the final `ALL GREEN` print statement report counts of?",
+      "uri": "/Scripts/test.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-124",
+      "question": "What record fields does scan-lines return as LogScan in lib/fleet-errors.nu?",
+      "uri": "/Scripts/lib/fleet-errors.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-125",
+      "question": "What is the value of REPLY_CAP and how is it applied to the reply in the learn function?",
+      "uri": "/Scripts/scripts/hooks/session-learn.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-126",
+      "question": "What are the values of the BREW, FORK_ROOT, and BOT_ROOT constants in zcode-update.nu?",
+      "uri": "/Scripts/scripts/zcode-update.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-127",
+      "question": "How does match-rows transform the title and workspace_path fields?",
+      "uri": "/Scripts/lib/session-find.nu"
+    },
+    {
+      "type": "recall",
+      "id": "scripts-128",
+      "question": "How does the prose function exclude lines inside fenced code blocks?",
+      "uri": "/Scripts/lib/kb-check.nu"
+    }
+  ]
+}

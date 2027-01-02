@@ -1,0 +1,777 @@
+{
+  "name": "repos-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the repos knowledge set (674 documents with questions; seed 20270109). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "repos-001",
+      "question": "What does MicrometerMeter.increment do with the name and tags?",
+      "uri": "/Projects/kap/kap-micrometer/src/main/kotlin/kap/micrometer/MicrometerMeter.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-002",
+      "question": "What superclass constructor arguments does ControlFlowException pass in this file?",
+      "uri": "/Projects/kap/kap-core/src/jsMain/kotlin/kap/ControlFlowException.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-003",
+      "question": "What email address should be used to report abusive, harassing, or otherwise unacceptable behavior?",
+      "uri": "/Projects/kap/CODE_OF_CONDUCT.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-004",
+      "question": "What values of config.embedProvider does EmbeddingProviders.create accept?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/EmbeddingProvider.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-005",
+      "question": "What does OtelStack.off() return and what fields does the OFF stack hold?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/otel/OtelStack.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-006",
+      "question": "What does the @KapTypeSafe annotation on the User data class in Main.kt do?",
+      "uri": "/Projects/kap/examples/validated-registration/src/main/kotlin/Main.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-007",
+      "question": "What are the memory API endpoints and CLI commands listed in ADR-008?",
+      "uri": "/Projects/agent-brain/docs/adr/ADR-008-memory.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-008",
+      "question": "What exception is thrown when the apiKey is blank in OpenAiEmbedProvider's init block?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/embeddings/OpenAiEmbedProvider.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-009",
+      "question": "Which string values are accepted as true for the quota_watch key in QuotaWatchKnob.load?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/QuotaWatchKnob.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-010",
+      "question": "What does the fail function do in scripts/lora-full-run.nu?",
+      "uri": "/Projects/agent-brain/scripts/lora-full-run.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-011",
+      "question": "What happens if pendingTurns was 0 when checking whether the breaker opened?",
+      "uri": "/Projects/agent-brain/ops/drills/memory-embedding-cut.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-012",
+      "question": "What does the isCurated function in Curated.kt return for a given uri?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/Curated.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-013",
+      "question": "Why does the library intentionally not provide a parMap function?",
+      "uri": "/Projects/kap/kap-core/src/commonMain/kotlin/kap/Collections.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-014",
+      "question": "What is the value of MAX_CELL in EvalRunner.kt?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/EvalRunner.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-015",
+      "question": "What is the value of bytecodeTarget in build.gradle.kts?",
+      "uri": "/Projects/agent-brain/build.gradle.kts"
+    },
+    {
+      "type": "recall",
+      "id": "repos-016",
+      "question": "What does the kick function print after running launchctl kickstart?",
+      "uri": "/Projects/agent-brain/scripts/stack-up.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-017",
+      "question": "Which openssl pkcs12 options PBE-SHA1-3DES and -macalg sha1 are used for the p12 export?",
+      "uri": "/Projects/ZCode/scripts/make-signing-identity.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-018",
+      "question": "Where do `list.nu` and `test_list.nu` live in the nushell-fp repo?",
+      "uri": "/Projects/agent-brain/docs/book/N05.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-019",
+      "question": "What fields does the LegacyTranslation.Report data class contain?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/LegacyTranslation.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-020",
+      "question": "How does DocCard.from use the chunker.sections call?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/DocCard.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-021",
+      "question": "What does the Run.Errored data class contain and when is it produced?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/NuScriptRunner.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-022",
+      "question": "Which benchmark file contains `kap_timeoutRace_fallback_wins()` and at what line?",
+      "uri": "/Projects/kap/docs/audit/concurrency-audit.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-023",
+      "question": "What is the signature `rate :: String -> Int -> String` held as?",
+      "uri": "/Projects/agent-brain/docs/book/B04.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-024",
+      "question": "What are the supervision targets for the Process algebra, including OneForOne/AllForOne and restart-with-health?",
+      "uri": "/Projects/kap/SPEC-5.0-concurrency.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-025",
+      "question": "What are the values of BAND_LOW and BAND_HIGH in MemoryReconcile?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/Reconcile.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-026",
+      "question": "What does the arm(taskId: String) function do in AttachClock?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/metrics/AttachClock.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-027",
+      "question": "What class does ControlFlowException extend in kap-core/src/nativeMain/kotlin/kap/ControlFlowException.kt?",
+      "uri": "/Projects/kap/kap-core/src/nativeMain/kotlin/kap/ControlFlowException.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-028",
+      "question": "What warning is produced when the 'poll' key is a JsonPrimitive string with an unknown value?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/PollKnob.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-029",
+      "question": "What does the rows function in DiffShot.kt return and what is the default maxRows value?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/DiffShot.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-030",
+      "question": "What command runs the rung-25-denotational-design drill test?",
+      "uri": "/Projects/agent-brain/docs/book/H20.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-031",
+      "question": "What does the signature store : (kind, content) -> row define, and what are the allowed kinds?",
+      "uri": "/Projects/agent-brain/docs/book/D1.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-032",
+      "question": "What test framework configuration is applied in tasks.withType<Test>().configureEach?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/comparator/build.gradle.kts"
+    },
+    {
+      "type": "recall",
+      "id": "repos-033",
+      "question": "What are the seven top-level fields of the BusEvent data class?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/contract-types/src/main/kotlin/dev/lattenero/bot/contracts/BusEvent.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-034",
+      "question": "What are the two clocks in the memory lifecycle, and what does each one measure?",
+      "uri": "/Projects/agent-brain/docs/book/C4.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-035",
+      "question": "What does DeleteRequest.compose return for a given TgConfig and messageId?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/LiveTelegram.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-036",
+      "question": "What does BusKind in agent-brain/core/src/main/kotlin/dev/lattenero/brain/bus/BusEvent.kt enforce?",
+      "uri": "/Projects/agent-brain/docs/book/A2.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-037",
+      "question": "What is the value of REGISTRY_CAP in FileMenu and what happens when paths exceeds it?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/FileMenu.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-038",
+      "question": "What does the questionKey function do to a query string?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/UsageEval.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-039",
+      "question": "What is the value of STATE_FILE in GlobalNoticesIo.kt?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/GlobalNoticesIo.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-040",
+      "question": "What is the difference between Convergence.Next and Convergence.Stop?",
+      "uri": "/Projects/kap/kap-core/src/commonMain/kotlin/kap/Convergence.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-041",
+      "question": "What signature is given for composition in the paper sheet of H01?",
+      "uri": "/Projects/agent-brain/docs/book/H01.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-042",
+      "question": "What do the and and or infix functions on RateLimiter do?",
+      "uri": "/Projects/kap/kap-resilience/src/commonMain/kotlin/kap/RateLimiter.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-043",
+      "question": "How does OtelKnob.readEndpoint behave when the daemon.json file does not exist?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/otel/OtelKnob.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-044",
+      "question": "Which file lives at agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt and what does it do?",
+      "uri": "/Projects/agent-brain/docs/book/A1.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-045",
+      "question": "What is proposed for the retired com.zcode.telegram-cmds.plist and com.zcode.telegram-watch.plist LaunchAgents?",
+      "uri": "/Projects/zcode-bot-kotlin/docs/runbook.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-046",
+      "question": "What does Behavior.modify add in version 5.9.0 and which module is it part of?",
+      "uri": "/Projects/kap/CHANGELOG.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-047",
+      "question": "What does the DropLatest law assert about the received elements?",
+      "uri": "/Projects/kap/kap-kotest/src/main/kotlin/kap/kotest/BackpressureLaws.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-048",
+      "question": "What is the distributionUrl value in gradle-wrapper.properties?",
+      "uri": "/Projects/kap/examples/validated-registration/gradle/wrapper/gradle-wrapper.properties"
+    },
+    {
+      "type": "recall",
+      "id": "repos-049",
+      "question": "How does raceN handle a CancellationException raised by one of its racers?",
+      "uri": "/Projects/kap/kap-core/src/commonMain/kotlin/kap/Race.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-050",
+      "question": "How do you use shouldProveParallel to prove parallel execution in a virtual-time test?",
+      "uri": "/Projects/kap/docs/modules/kap-kotest.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-051",
+      "question": "What is the eager-payload pitfall in the Nushell program-as-value?",
+      "uri": "/Projects/agent-brain/docs/book/B23.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-052",
+      "question": "What does the ShadowDecision KDoc say the daemon and comparator each do with these records?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/contract-types/src/main/kotlin/dev/lattenero/bot/contracts/ShadowDecision.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-053",
+      "question": "Why are the `runBlocking` calls in `daemon/Main.kt` and `recorder/Main.kt` documented-justified exceptions?",
+      "uri": "/Projects/zcode-bot-kotlin/docs/audit/concurrency-findings.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-054",
+      "question": "Which constants does GiftsMenu define for reset types FIVE_HOUR and WEEK?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/GiftsMenu.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-055",
+      "question": "What does StreamEvents.startedAt(event) read from task_run_started?",
+      "uri": "/Projects/zcode-bot-kotlin/docs/livecard-owner-spec.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-056",
+      "question": "Which command reads the first 6 lines of ~/.agents/skills/fleet-healthcheck/SKILL.md?",
+      "uri": "/Projects/agent-brain/docs/book/D3.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-057",
+      "question": "What is the difference between a presheaf and a sheaf according to H18?",
+      "uri": "/Projects/agent-brain/docs/book/H18.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-058",
+      "question": "What is the default name and timeSource of the TgBreaker constructor?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/transport/src/main/kotlin/dev/lattenero/bot/transport/TgBreaker.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-059",
+      "question": "What does the sweep checklist require for callback_data?",
+      "uri": "/Projects/zcode-bot-kotlin/docs/ui-style-guide.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-060",
+      "question": "What does the authorize function return when ownerUserId is null?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/DeployCommand.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-061",
+      "question": "In the Resource.Companion.zip functions, when does combine run relative to resource acquisition?",
+      "uri": "/Projects/kap/kap-resilience/src/commonMain/kotlin/kap/ResourceZip.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-062",
+      "question": "What does the signature applyAll :: [a -> a] -> a -> a denote in B03?",
+      "uri": "/Projects/agent-brain/docs/book/B03.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-063",
+      "question": "What interface does KapRuleSetProvider implement?",
+      "uri": "/Projects/kap/kap-detekt-rules/src/main/kotlin/kap/detekt/KapRuleSetProvider.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-064",
+      "question": "Which packages contain the @KapTypeSafe and @KapBridge annotations, and what are the correct import statements?",
+      "uri": "/Projects/kap/docs/modules/kap-ksp.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-065",
+      "question": "What is the purpose of the COMMAND_CLOSE_CP constant?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/ToolOutputPages.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-066",
+      "question": "What is the MAX_ENTRIES value used for the LRU cap in CotBlocks?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/CotBlocks.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-067",
+      "question": "What does temporalPair return when the row has no session or no earlier row?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryGraphStore.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-068",
+      "question": "How does the gauge helper in MicrometerMetrics ensure the supplier is not garbage collected?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/metrics/MicrometerMetrics.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-069",
+      "question": "What are the constants DEFAULT_K and MAX_K in the MemoryWorker companion object?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryWorker.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-070",
+      "question": "Which embedder is the live embedder that the confidence floor is specific to?",
+      "uri": "/Projects/agent-brain/docs/answer-confidence-floor.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-071",
+      "question": "How does shouldBeFailure() use the reified type parameter E?",
+      "uri": "/Projects/kap/kap-kotest/src/main/kotlin/kap/kotest/ResultMatchers.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-072",
+      "question": "What commands run the rung-10 pattern-matching drills in nushell, Kotlin, and Haskell?",
+      "uri": "/Projects/agent-brain/docs/book/B08.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-073",
+      "question": "Where does serve-brain.nu read the judge API key from, and which env vars does it set?",
+      "uri": "/Projects/agent-brain/scripts/serve-brain.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-074",
+      "question": "What does the script scripts/bump-consumers-on-release.nu do after the kap CI on master goes green?",
+      "uri": "/Projects/kap/scripts/bump-consumers-on-release.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-075",
+      "question": "Which database image does docker-compose.yml use for Postgres and pgvector?",
+      "uri": "/Projects/agent-brain/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-076",
+      "question": "What does QuestionBoardStore.load() return when the store is absent or unreadable?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/QuestionBoardStore.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-077",
+      "question": "Which benchmark uses filterKap on a flowOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)?",
+      "uri": "/Projects/kap/benchmarks/src/jmh/kotlin/kap/benchmarks/CoreBenchmark.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-078",
+      "question": "What kind does `f` have in `Functor f`, and what does that let the signature say?",
+      "uri": "/Projects/agent-brain/docs/book/B18.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-079",
+      "question": "Which markdown extensions are listed under markdown_extensions in mkdocs.yml?",
+      "uri": "/Projects/kap/mkdocs.yml"
+    },
+    {
+      "type": "recall",
+      "id": "repos-080",
+      "question": "Which file contains kotlin = \"2.4.21\" for the brain Kotlin version case holdout-240-079?",
+      "uri": "/Projects/agent-brain/docs/audit/holdout-240-misses.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-081",
+      "question": "How does the decoupled function cancel the producer when downstream leaves early?",
+      "uri": "/Projects/kap/kap-stream/src/commonMain/kotlin/kap/Backpressure.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-082",
+      "question": "Which kap functions carry the accumulating and isolation modes for traverse?",
+      "uri": "/Projects/agent-brain/docs/book/B15.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-083",
+      "question": "Which Shiki theme constant is used when highlighting code blocks in render.mjs?",
+      "uri": "/Projects/zcode-bot-kotlin/scripts/carbon/render.mjs"
+    },
+    {
+      "type": "recall",
+      "id": "repos-084",
+      "question": "What does the apply function do for ReconcileAction.InvalidateOld and ReconcileAction.MergeIntoOld?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/memory/MemoryReconciler.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-085",
+      "question": "What does the --drill flag do in scripts/backup-pg.nu?",
+      "uri": "/Projects/agent-brain/scripts/backup-pg.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-086",
+      "question": "What does the requestTick function do in LiveHub?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/LivePublisher.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-087",
+      "question": "What is the signature of cata in Haskell according to the document?",
+      "uri": "/Projects/agent-brain/docs/book/H09.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-088",
+      "question": "Which test file property-tests the CancellationException law for recoverKinds?",
+      "uri": "/Projects/kap/kap-arrow/src/main/kotlin/kap/RecoverKinds.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-089",
+      "question": "What three lines does the Close-out section require, and what is the checkpoint?",
+      "uri": "/Projects/agent-brain/docs/book/_CARD_TEMPLATE.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-090",
+      "question": "What is the difference between the Kap and KapPlugin plugin values in KapPlugin.kt?",
+      "uri": "/Projects/kap/kap-ktor/src/main/kotlin/kap/ktor/KapPlugin.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-091",
+      "question": "What is the HEARTBEAT_EVERY duration set to in the PaletteRefresher companion object?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/palette/PaletteRefresher.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-092",
+      "question": "What are the values of SCALES in HtmlPress and in what order are they tried?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/HtmlPress.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-093",
+      "question": "Where does a monad's monoid object live, and why is that not the category of types?",
+      "uri": "/Projects/agent-brain/docs/book/H07.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-094",
+      "question": "How is the script launched detached in --real mode according to the header?",
+      "uri": "/Projects/zcode-bot-kotlin/scripts/deploy-fork-and-retire.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-095",
+      "question": "What columns and constraints does the memory_edges table define in 0005_memory_edges.sql?",
+      "uri": "/Projects/agent-brain/core/src/main/resources/migrations/0005_memory_edges.sql"
+    },
+    {
+      "type": "recall",
+      "id": "repos-096",
+      "question": "What shutdown hook name and stop timeouts does the managed server resource use?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/http/Server.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-097",
+      "question": "How does tryAnnounce(taskId: String) decide whether to announce and update the clock?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/notifications/SealGate.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-098",
+      "question": "What is the BIN constant set to in scripts/health-check.nu?",
+      "uri": "/Projects/agent-brain/scripts/health-check.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-099",
+      "question": "What is the value of networkTimeout in this gradle-wrapper.properties?",
+      "uri": "/Projects/kap/examples/ktor-integration/gradle/wrapper/gradle-wrapper.properties"
+    },
+    {
+      "type": "recall",
+      "id": "repos-100",
+      "question": "What is the constructor signature of SupervisorExhaustedException and what does its child property hold?",
+      "uri": "/Projects/kap/kap-resilience/src/commonMain/kotlin/kap/Supervisor.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-101",
+      "question": "What pass/total and p50 latency did LoRA @ iter 400 achieve on the extraction-core gate?",
+      "uri": "/Projects/agent-brain/docs/lora-run-400.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-102",
+      "question": "Which Gradle subprojects are included under the :examples namespace in settings.gradle.kts?",
+      "uri": "/Projects/kap/settings.gradle.kts"
+    },
+    {
+      "type": "recall",
+      "id": "repos-103",
+      "question": "What are the values of the NODE, CHROME, and NPM constants in install-carbon.nu?",
+      "uri": "/Projects/zcode-bot-kotlin/scripts/install-carbon.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-104",
+      "question": "What is the PIPE constant used for in the pack function?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/CommandShape.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-105",
+      "question": "Which test dependencies such as kotest.property and ktor.client.mock are declared in modules/channel/build.gradle.kts?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/build.gradle.kts"
+    },
+    {
+      "type": "recall",
+      "id": "repos-106",
+      "question": "What is the default value of the rich parameter in SendLeg.deliverMarkup?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/send/SendLeg.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-107",
+      "question": "How do you run ops/drills/bus-cut.nu with --label com.zcode.agent-brain and --health-url http://127.0.0.1:8765?",
+      "uri": "/Projects/agent-brain/ops/drills/bus-cut.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-108",
+      "question": "What is the value of the MISS constant in PngShots?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/PngShots.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-109",
+      "question": "Which three low-severity gaps were found and fixed in `agent-brain` for the MCP surface (V10)?",
+      "uri": "/Projects/zcode-bot-kotlin/docs/security/red-team-2026-11.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-110",
+      "question": "What launchctl command does kickstartSelfStep run for the daemon restart?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/nuclear/NuclearLadder.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-111",
+      "question": "What fields does the Pending data class contain in InboundQueue.kt?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/queue/InboundQueue.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-112",
+      "question": "How does timeoutRace performance compare to raw coroutines and Arrow in the benchmarks?",
+      "uri": "/Projects/kap/docs/comparison.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-113",
+      "question": "What are the two delayed(duration: Duration, ...) overloads defined in Interop.kt?",
+      "uri": "/Projects/kap/kap-core/src/commonMain/kotlin/kap/Interop.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-114",
+      "question": "What does Rrf.contribution(rank: Int) return?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/Rrf.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-115",
+      "question": "What does markerPath(stateDir, sid) return for a given sid?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/daemon/src/main/kotlin/dev/lattenero/bot/daemon/spectator/SpectatorIo.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-116",
+      "question": "What can a subagent never do, regardless of what it says?",
+      "uri": "/Projects/agent-brain/docs/book/D9.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-117",
+      "question": "What is the value of COMMAND_CHUNK_CP and what is it used for?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/TranscriptFeed.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-118",
+      "question": "What does reviewExport write to the file at the given PATH?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/eval/EvalReviewCli.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-119",
+      "question": "Which dependency turns on validated-builder generation on the test classpath in kap-ksp/build.gradle.kts?",
+      "uri": "/Projects/kap/kap-ksp/build.gradle.kts"
+    },
+    {
+      "type": "recall",
+      "id": "repos-120",
+      "question": "Why does the Kotlin Playground return `Unresolved reference 'kap'` for the KAP artifact?",
+      "uri": "/Projects/kap/docs/playground.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-121",
+      "question": "How does the save function in LiveOrphanStore write the JSON to disk?",
+      "uri": "/Projects/zcode-bot-kotlin/modules/channel/src/main/kotlin/dev/lattenero/bot/channel/LiveOrphanStore.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-122",
+      "question": "Which Nushell command is the nearest documented instance to a Kan extension?",
+      "uri": "/Projects/agent-brain/docs/book/H13.md"
+    },
+    {
+      "type": "recall",
+      "id": "repos-123",
+      "question": "What columns does the 0004_eval_product migration add to eval_runs?",
+      "uri": "/Projects/agent-brain/core/src/main/resources/migrations/0004_eval_product.sql"
+    },
+    {
+      "type": "recall",
+      "id": "repos-124",
+      "question": "What is the signature of JsonFields.fieldStringOrNull and which JsonValues function does it compose over?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/json/JsonValues.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-125",
+      "question": "What is the value of Rerank.MAX_TOKENS and what does it bound?",
+      "uri": "/Projects/agent-brain/core/src/main/kotlin/dev/lattenero/brain/rag/Rerank.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-126",
+      "question": "What command does deploy-recorder.nu run for the first manual recorder pass?",
+      "uri": "/Projects/zcode-bot-kotlin/scripts/deploy-recorder.nu"
+    },
+    {
+      "type": "recall",
+      "id": "repos-127",
+      "question": "What log level does ktorTracer use for TraceEvent.Succeeded?",
+      "uri": "/Projects/kap/kap-ktor/src/main/kotlin/kap/ktor/KtorTracer.kt"
+    },
+    {
+      "type": "recall",
+      "id": "repos-128",
+      "question": "Why are the generators in prop.nu pure functions of an explicit int seed rather than using nushell's random?",
+      "uri": "/Projects/agent-brain/docs/book/N13.md"
+    }
+  ]
+}

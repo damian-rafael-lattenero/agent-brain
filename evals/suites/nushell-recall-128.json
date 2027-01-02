@@ -1,0 +1,777 @@
+{
+  "name": "nushell-recall-128",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: 128 random questions sampled from the stored doc-questions (documents.questions_text) of the nushell knowledge set (1004 documents with questions; seed 20270103). When the set has >=128 documents one random question per randomly chosen document is used; smaller sets cycle through shuffled documents and questions so every document is represented. Expected URI is the document the question was generated from; gate 0.8.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "nushell-001",
+      "question": "Which frontmatter field is used to sort the commands list in categories/removed.md?",
+      "uri": "/Projects/nushell-kb/official/commands/categories/removed.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-002",
+      "question": "What Python equivalent is listed for the Nushell `append` command?",
+      "uri": "/Projects/nushell-kb/official/book/nushell_map_imperative.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-003",
+      "question": "What does the registry command do in Nushell?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/registry.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-004",
+      "question": "What does `to csv` do with a field that contains the separator, a double quote, or a line break?",
+      "uri": "/Projects/nushell-kb/official/book/data_formats.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-005",
+      "question": "What flags does the `tui progress` command accept, including `--value` and `--total`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/tui_progress.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-006",
+      "question": "How do I read secret input in Nushell compared to Read-Host -AsSecureString?",
+      "uri": "/Projects/nushell-kb/official/book/coming_from_powershell.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-007",
+      "question": "How do you keep literal parens in a `$\"text ($v)\"` string?",
+      "uri": "/Projects/nushell-kb/notes/traps-scripts-test-campaign-2026-11-24.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-008",
+      "question": "When multiple overlays define the same command foo, which overlay's definition takes precedence?",
+      "uri": "/Projects/nushell-kb/official/book/overlays.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-009",
+      "question": "How do you use --suffix to join multiple tables with distinct suffixes?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/join.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-010",
+      "question": "What is the signature of `overlay new`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/overlay_new.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-011",
+      "question": "Which plugin must be installed and registered to use polars math abs?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_math_abs.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-012",
+      "question": "What literal syntax does the datetime type use, and what are the date-only and UTC `Z` suffix examples?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/types/basic_types/datetime.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-013",
+      "question": "Which fields are available when providing records to `history import`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/history_import.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-014",
+      "question": "What are the input and output types of `export extern`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/export_extern.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-015",
+      "question": "What does `dirs add` do compared to the `pushd` command in other shells?",
+      "uri": "/Projects/nushell-kb/official/book/directory_stack.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-016",
+      "question": "What does the commands computed property filter pages by in categories/shells.md?",
+      "uri": "/Projects/nushell-kb/official/commands/categories/shells.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-017",
+      "question": "How do you spawn a background job with job spawn and what does it return?",
+      "uri": "/Projects/nushell-kb/official/book/background_jobs.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-018",
+      "question": "What does the `--find, -f` flag do in `help aliases`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/help_aliases.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-019",
+      "question": "What happens if you run the hash command without a subcommand?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/hash.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-020",
+      "question": "What input and output types does const have?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/const.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-021",
+      "question": "How do you sample rows from a dataframe using `polars sample --n-rows 1`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_sample.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-022",
+      "question": "Which plugin must be installed and registered to use polars math dot?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_math_dot.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-023",
+      "question": "What does the `--table-name, -t` flag do for `into sqlite`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/into_sqlite.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-024",
+      "question": "How can you use the reduce command to merge three tables together recursively?",
+      "uri": "/Projects/nushell-kb/official/cookbook/tables.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-025",
+      "question": "What are the input and output types of `attr complete`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/attr_complete.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-026",
+      "question": "What does `{a: 1, b: 2, c: 3} | get b c` return compared to `select b c`?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/filters/select-get.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-027",
+      "question": "How do you send a JSON body with `http patch` using `--content-type application/json`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/http_patch.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-028",
+      "question": "What flags does `to json` support, such as `--raw, -r` and `--indent, -i {number}`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/to_json.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-029",
+      "question": "Which plugin must be installed and registered to use polars fill-null?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_fill-null.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-030",
+      "question": "What is the pattern parameter in bytes ends-with?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/bytes_ends-with.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-031",
+      "question": "What does def --wrapped require of the ...rest parameter and what error appears without one?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/custom_commands.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-032",
+      "question": "How do you compute the median value from columns in a dataframe using `polars median`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_median.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-033",
+      "question": "What input and output types does `idx search` use?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/idx_search.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-034",
+      "question": "How do you open a website with the default browser using start?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/start.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-035",
+      "question": "What is the command type of path split?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/path_split.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-036",
+      "question": "What is the signature of the polars fill-nan command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_fill-nan.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-037",
+      "question": "What are the input and output types of the mv command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/mv.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-038",
+      "question": "What does the index parameter of matrix set-row represent?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/matrix_set-row.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-039",
+      "question": "What does str replace --regex do without --all or -a?",
+      "uri": "/Projects/nushell-kb/notes/live-log-and-exit-code.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-040",
+      "question": "What does the run-internal command do and what is it used internally by?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/run-internal.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-041",
+      "question": "What is the name of Nushell's own line editor and where is its repository?",
+      "uri": "/Projects/nushell-kb/official/book/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-042",
+      "question": "What happens to stale messages with the wrong tag in the mailbox, and how can they be drained?",
+      "uri": "/Projects/nushell-kb/notes/job-mailbox-stale-messages.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-043",
+      "question": "How can I round-trip a record through .env text using `to dotenv` and `from dotenv`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/to_dotenv.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-044",
+      "question": "How does flatten handle a record where a nested field collides with a top-level column?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/flatten.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-045",
+      "question": "What input and output types does `loop` have?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/loop.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-046",
+      "question": "What is the signature of the tee command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/tee.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-047",
+      "question": "What does the `str contains` command do in Nushell?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/str_contains.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-048",
+      "question": "What stops a `loop` block from running over and over?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/flow_control/loop.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-049",
+      "question": "What are the input and output types of polars math bitwise-and?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_math_bitwise-and.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-050",
+      "question": "Which Bash equivalent is shown for `$env.FOO = \"bar\"` and `with-env`?",
+      "uri": "/Projects/nushell-kb/official/book/nushell_map.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-051",
+      "question": "How does the hook closure work with `tui run --refresh 1sec { ls }`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/tui_run.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-052",
+      "question": "What are the input and output types of `scope externs`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/scope_externs.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-053",
+      "question": "What does the math cbrt command return for the input number?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_cbrt.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-054",
+      "question": "Which file format uses the data handled by `from msgpackz` according to the notes?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/from_msgpackz.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-055",
+      "question": "What does the math sqrt command return for the input number?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_sqrt.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-056",
+      "question": "What input and output types does view source have?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/view_source.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-057",
+      "question": "What input and output types does matrix set-col support?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/matrix_set-col.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-058",
+      "question": "What is the signature of the `overlay hide` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/overlay_hide.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-059",
+      "question": "What plugin must be installed and registered to use the `polars query` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_query.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-060",
+      "question": "In protocol modes like --lsp and --mcp, where does print write its output?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/print.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-061",
+      "question": "What version of the documentation is shown for `polars selector decimal`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_selector_decimal.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-062",
+      "question": "What does the `job list` command do?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/job_list.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-063",
+      "question": "What does the --fold flag do in matrix reduce?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/matrix_reduce.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-064",
+      "question": "What annotation is used for the external_arg parameter type?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/types/other_types/external_arg.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-065",
+      "question": "What is the difference between `e>|` and `o+e>|` when redirecting stderr to a pipeline?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/pipelines.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-066",
+      "question": "What does the commands computed property filter pages by in categories/database.md?",
+      "uri": "/Projects/nushell-kb/official/commands/categories/database.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-067",
+      "question": "Which operators concatenate two strings in Nu, and which mutate a string variable?",
+      "uri": "/Projects/nushell-kb/official/lang-guide/chapters/types/basic_types/string.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-068",
+      "question": "How do you create an n-unique expression from a column with polars col a | polars n-unique?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_n-unique.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-069",
+      "question": "What does the `polars selector struct` command do?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_selector_struct.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-070",
+      "question": "Which plugin must be installed and registered to use `polars var`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_var.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-071",
+      "question": "What version of the date list-timezone command is documented?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/date_list-timezone.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-072",
+      "question": "How do `--prepare` (`-S`) and `--conclude` (`-C`) differ from `--setup` and `--cleanup` in `std/bench`?",
+      "uri": "/Projects/nushell-kb/official/book/standard_library/bench.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-073",
+      "question": "Which Tablecloth functions map to the Nushell where command?",
+      "uri": "/Projects/nushell-kb/official/book/nushell_map_functional.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-074",
+      "question": "What prefixes does the --loose, -l flag allow when parsing string input?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/semver_bump.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-075",
+      "question": "What does the math arcsinh command return?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_arcsinh.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-076",
+      "question": "What does the take command do for lists and binary values?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/take.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-077",
+      "question": "What does the polars selector alphanumeric command select?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_selector_alphanumeric.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-078",
+      "question": "What path substring is used to filter pages in the commands computed property?",
+      "uri": "/Projects/nushell-kb/official/commands/categories/lazyframe.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-079",
+      "question": "What input and output types does polars str-replace support?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_str-replace.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-080",
+      "question": "How do you zip two streams using a closure with zip?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/zip.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-081",
+      "question": "What version of the `continue` command documentation is shown?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/continue.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-082",
+      "question": "What is the command type of decode base32?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/decode_base32.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-083",
+      "question": "What is the difference between `option-bind` and `traverse-option` when the pieces are independent?",
+      "uri": "/Projects/nushell-kb/notes/canon-map.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-084",
+      "question": "What does `0x[c0 ff ee] | bits rol 10` output?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/bits_rol.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-085",
+      "question": "How can you count Friday the Thirteenths in 2015 using cal --as-table --full-year 2015?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/cal.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-086",
+      "question": "What input and output types does tui split accept?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/tui_split.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-087",
+      "question": "What is the signature of the `polars select` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_select.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-088",
+      "question": "What are the input and output types of str stats?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/str_stats.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-089",
+      "question": "What output type does polars selector digit produce?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_selector_digit.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-090",
+      "question": "What is the default quote character for from tsv and which flag changes it?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/from_tsv.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-091",
+      "question": "How does input display use input listen and when does it stop?",
+      "uri": "/Projects/nushell-kb/official/book/standard_library/input.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-092",
+      "question": "How do you match against pipeline input using $in with match?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/match.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-093",
+      "question": "What is the signature of polars set-with-idx?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_set-with-idx.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-094",
+      "question": "What path substring is used to filter pages in the commands computed property?",
+      "uri": "/Projects/nushell-kb/official/commands/categories/filesystem.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-095",
+      "question": "What flags does the `from xml` command support, such as `--keep-comments` and `--allow-dtd`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/from_xml.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-096",
+      "question": "What are the flags available for polars sort-by, including --reverse, --nulls-last, and --maintain-order?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_sort-by.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-097",
+      "question": "How do you split a binary value using a string separator with bytes split?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/bytes_split.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-098",
+      "question": "What is the result of running `1 | math sinh`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_sinh.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-099",
+      "question": "What is the signature of the `polars truncate` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_truncate.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-100",
+      "question": "What does the `--broadcast, -b` flag do for `matrix subtract`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/matrix_subtract.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-101",
+      "question": "What does the example [1 2 2 3 3] | polars into-df | polars arg-sort --limit 2 output?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_arg-sort.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-102",
+      "question": "How do you compute the absolute value of a single column using a cell path with math abs?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_abs.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-103",
+      "question": "What is the signature of the `bytes build` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/bytes_build.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-104",
+      "question": "What are the `offset` and `size` parameters of `polars slice`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_slice.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-105",
+      "question": "How do you uppercase strings in a column using `polars col a | polars uppercase`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_uppercase.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-106",
+      "question": "How do you pass a custom message to `assert str contains $b $a`?",
+      "uri": "/Projects/nushell-kb/official/book/testing.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-107",
+      "question": "What are the input and output types of url split-query?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/url_split-query.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-108",
+      "question": "What does the polars selector datetime command select?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_selector_datetime.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-109",
+      "question": "What are the input and output types of `polars schema`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_schema.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-110",
+      "question": "What are the input and output types for the `polars profile` command?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_profile.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-111",
+      "question": "What is the command type of shuffle?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/shuffle.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-112",
+      "question": "How do you convert a VCARD string to a table using `from vcf`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/from_vcf.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-113",
+      "question": "How do you view a module itself with `help modules` when a module and command share a name?",
+      "uri": "/Projects/nushell-kb/official/cookbook/help.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-114",
+      "question": "What does returning null from a completer do compared to returning an empty list?",
+      "uri": "/Projects/nushell-kb/official/book/custom_completions.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-115",
+      "question": "What repository is recommended for more detailed Nushell scripts?",
+      "uri": "/Projects/nushell-kb/official/cookbook/README.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-116",
+      "question": "How do you send a message from a newly-spawned job to the main thread with ID 0?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/job_send.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-117",
+      "question": "What input and output types does `polars unique` support, including polars_selector?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_unique.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-118",
+      "question": "What characters are not allowed in Nushell variable names?",
+      "uri": "/Projects/nushell-kb/official/book/variables.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-119",
+      "question": "What does the `idx files` command do?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/idx_files.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-120",
+      "question": "What are the input and output types for bytes replace?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/bytes_replace.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-121",
+      "question": "What is the command type of math tan?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/math_tan.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-122",
+      "question": "With echo x | nu --stdin script.nu, what is in $in inside main, and what happens without --stdin?",
+      "uri": "/Projects/nushell-kb/notes/parse-stdin-gotchas.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-123",
+      "question": "What does the `--coalesce-columns` flag do in `polars join`?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_join.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-124",
+      "question": "How do you use sort-by with --custom and a closure such as {|a, b| $a < $b}?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/sort-by.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-125",
+      "question": "How do you run a closure with pipeline input using do?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/do.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-126",
+      "question": "What does the split words command do to a string?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/split_words.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-127",
+      "question": "What flag does `sys cpu` accept to get all available columns?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/sys_cpu.md"
+    },
+    {
+      "type": "recall",
+      "id": "nushell-128",
+      "question": "What command type is polars arg-max?",
+      "uri": "/Projects/nushell-kb/official/commands/docs/polars_arg-max.md"
+    }
+  ]
+}
