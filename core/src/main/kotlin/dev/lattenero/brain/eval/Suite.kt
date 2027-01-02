@@ -373,23 +373,42 @@ data class EvalSuite(
         /** The reconcile verdict words a suite may expect (Verdict's wire vocabulary). */
         val VERDICT_WORDS = listOf("same", "supersede", "distinct")
 
+        // Suite names are named values: one home each (owner law 2026-12-11).
+        private const val SUITE_RECALL_CORE = "recall-core"
+        private const val SUITE_EXTRACTION_CORE = "extraction-core"
+        private const val SUITE_GROUNDED_CITATION = "grounded-citation"
+        private const val SUITE_CONTRADICTION_CORE = "contradiction-core"
+        private const val SUITE_MEMORY_CORE = "memory-core"
+        private const val SUITE_MEMORY_MULTI_SESSION = "memory-multi-session"
+        private const val SUITE_MEMORY_TEMPORAL = "memory-temporal"
+        private const val SUITE_MEMORY_ABSTENTION = "memory-abstention"
+        private const val SUITE_REAL_QUESTIONS = "real-questions"
+        private const val SUITE_MULTI_HOP = "multi-hop"
+        private const val SUITE_CANON_RECALL = "canon-recall"
+        private const val SUITE_GO_RECALL = "go-recall"
+        private const val SUITE_PRODUCTION_RECALL = "production-recall"
+        private const val SUITE_NAMING_RECALL = "naming-recall"
+        private const val SUITE_NAMING_ANSWER = "naming-answer"
+        private const val SUITE_INTENT_CONCEPTS = "intent-concepts"
+
         /** The suites shipped inside the jar; a test keeps this list and the directory in sync. */
         val SHIPPED = listOf(
-            "recall-core",
-            "extraction-core",
-            "grounded-citation",
-            "contradiction-core",
-            "memory-core",
-            "memory-multi-session",
-            "memory-temporal",
-            "memory-abstention",
-            "real-questions",
-            "multi-hop",
-            "canon-recall",
-            "production-recall",
-            "naming-recall",
-            "naming-answer",
-            "intent-concepts",
+            SUITE_RECALL_CORE,
+            SUITE_EXTRACTION_CORE,
+            SUITE_GROUNDED_CITATION,
+            SUITE_CONTRADICTION_CORE,
+            SUITE_MEMORY_CORE,
+            SUITE_MEMORY_MULTI_SESSION,
+            SUITE_MEMORY_TEMPORAL,
+            SUITE_MEMORY_ABSTENTION,
+            SUITE_REAL_QUESTIONS,
+            SUITE_MULTI_HOP,
+            SUITE_CANON_RECALL,
+            SUITE_GO_RECALL,
+            SUITE_PRODUCTION_RECALL,
+            SUITE_NAMING_RECALL,
+            SUITE_NAMING_ANSWER,
+            SUITE_INTENT_CONCEPTS,
         )
     }
 }

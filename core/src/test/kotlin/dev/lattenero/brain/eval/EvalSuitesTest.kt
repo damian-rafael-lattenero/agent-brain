@@ -47,6 +47,7 @@ class EvalSuitesTest {
             "real-questions",
             "multi-hop",
             "canon-recall",
+            "go-recall",
             "production-recall",
             "naming-recall",
             "naming-answer",
@@ -61,6 +62,7 @@ class EvalSuitesTest {
             EvalKind.MEMORY,
             EvalKind.MEMORY,
             EvalKind.MEMORY,
+            EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.RECALL,
             EvalKind.RECALL,
@@ -83,6 +85,7 @@ class EvalSuitesTest {
             EvalAxis.EMBED,
             EvalAxis.EMBED,
             EvalAxis.EMBED,
+            EvalAxis.EMBED,
             EvalAxis.CHAT,
             EvalAxis.CHAT,
         )
@@ -94,9 +97,10 @@ class EvalSuitesTest {
         // The agentic suite is the one whose questions decompose and fuse legs.
         assertThat(suites.first { it.name == "multi-hop" }.iterate).isTrue()
         assertThat(suites.first { it.name == "real-questions" }.iterate).isFalse()
-        // Four live suites meet the production store: the Canon, the production
+        // Live suites meet the production store: the Canon, Go recall, the production
         // recall labels, and the two views of the owner's intent-to-concept prompts.
         assertThat(suites.first { it.name == "canon-recall" }.live).isTrue()
+        assertThat(suites.first { it.name == "go-recall" }.live).isTrue()
         val production = suites.first { it.name == "production-recall" }
         assertThat(production.live).isTrue()
         assertThat(production.gate).isEqualTo(0.6)
@@ -105,7 +109,7 @@ class EvalSuitesTest {
         assertThat(production.candidateGate).isEqualTo(0.85)
         // Drift guard: 118 cases carry curated alternates after the 07/12 240-case expansion.
         assertThat(recallCases("production-recall").count { it.alternateUris.isNotEmpty() }).isEqualTo(118)
-        val liveNames = listOf("canon-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
+        val liveNames = listOf("canon-recall", "go-recall", "production-recall", "naming-recall", "naming-answer", "intent-concepts")
         assertThat(suites.filter { it.name !in liveNames }.map { it.live }).containsOnly(false)
         val namingRecall = suites.single { it.name == "naming-recall" }
         val namingAnswer = suites.single { it.name == "naming-answer" }

@@ -1,0 +1,233 @@
+{
+  "name": "go-recall",
+  "kind": "recall",
+  "live": true,
+  "gate": 0.8,
+  "description": "LIVE: asks the production store about Go 1.27.5. Thirty-two cases including the three Go prompts that reddened usage-eval on 2027-01-01/02 (timers, teaching contract, WaitGroup.Go), plus the curated Go KB notes (type system, canon map, antipatterns, concurrency, no opaque types), the go-fundamentals lessons, the official docs/exemplars index. Gate 0.8 after the baseline run; never lowered.",
+  "cases": [
+    {
+      "type": "recall",
+      "id": "go-timers-usage",
+      "question": "Go time.Timer time.Ticker time.After Go 1.23 unbuffered timer channels Stop Reset real-world usage",
+      "uri": "/go-fundamentals/28_timers.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md", "/go-kb/notes/idioms-and-pitfalls.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-teaching-contract",
+      "question": "Go teaching lesson comment contract: Go 1.27.5 first doc line, Before line Go history, preview forward reference label",
+      "uri": "/go-fundamentals/docs/teaching-style.md",
+      "alternateUris": ["/go-kb/notes/README.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-waitgroup-go",
+      "question": "Go 1.25 sync.WaitGroup.Go vs go statement difference",
+      "uri": "/go-fundamentals/20_goroutines_waitgroup.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-type-sets",
+      "question": "Go generics type sets constraint tilde int union comparable",
+      "uri": "/go-kb/notes/type-system-go.md",
+      "alternateUris": ["/go-fundamentals/44_generics.go"]
+    },
+    {
+      "type": "recall",
+      "id": "go-generic-methods",
+      "question": "Go generic methods declared on a type Go 1.27",
+      "uri": "/go-fundamentals/59_generic_methods.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-function-type-inference",
+      "question": "Go generalized function type inference assign generic function to typed function variable",
+      "uri": "/go-fundamentals/61_function_type_inference.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-self-referential-constraints",
+      "question": "Go self-referential type constraints Adder interface fluent builder",
+      "uri": "/go-fundamentals/58_self_referential_constraints.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-new-expr",
+      "question": "Go new expression pointer to value without temporary variable",
+      "uri": "/go-fundamentals/57_new_expr.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-errors-as-type",
+      "question": "Go errors.AsType generic error target Go 1.26",
+      "uri": "/go-fundamentals/41_error_wrapping.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-error-wrapping",
+      "question": "Go error wrapping percent w errors.Is errors.Join sentinel",
+      "uri": "/go-fundamentals/41_error_wrapping.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-synctest",
+      "question": "Go testing/synctest Test Wait Sleep virtual time deterministic concurrency test",
+      "uri": "/go-fundamentals/56_synctest_test.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-iterators",
+      "question": "Go iter.Seq range over function iterator yield backpressure",
+      "uri": "/go-fundamentals/51_iterators.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-weak-pointers",
+      "question": "Go weak pointers weak.Make Value cache",
+      "uri": "/go-fundamentals/54_weak.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-unique-handle",
+      "question": "Go unique.Make canonical handle interning values",
+      "uri": "/go-fundamentals/52_unique.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-slices-package",
+      "question": "Go slices.SortFunc slices.Clone slices.Contains modern slices package",
+      "uri": "/go-fundamentals/46_slices_maps_sort.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-map-order",
+      "question": "Go deterministic map key order slices.Sorted maps.Keys",
+      "uri": "/go-fundamentals/46_slices_maps_sort.go",
+      "alternateUris": ["/go-fundamentals/12_maps.go"]
+    },
+    {
+      "type": "recall",
+      "id": "go-loop-variable",
+      "question": "Go loop variable per-iteration semantics Go 1.22 closure capture",
+      "uri": "/go-fundamentals/49_loopvar_range_int.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-range-over-int",
+      "question": "Go range over integer for i := range n Go 1.22",
+      "uri": "/go-fundamentals/49_loopvar_range_int.go",
+      "alternateUris": ["/go-kb/notes/idioms-and-pitfalls.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-type-aliases",
+      "question": "Go type aliases versus defined named types UserID newtype",
+      "uri": "/go-fundamentals/39_type_aliases.go",
+      "alternateUris": ["/go-kb/notes/no-opaque-types-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-sealed-sum",
+      "question": "Go encode sum types sealed interface unexported marker method type switch",
+      "uri": "/go-kb/notes/canon-map.md",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-composition",
+      "question": "Go composition over inheritance embedding middleware small interfaces",
+      "uri": "/go-kb/notes/canon-map.md",
+      "alternateUris": ["/go-fundamentals/18_embedding.go"]
+    },
+    {
+      "type": "recall",
+      "id": "go-embedding",
+      "question": "Go struct embedding method promotion embedded interface",
+      "uri": "/go-fundamentals/18_embedding.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-context",
+      "question": "Go context cancellation deadline WithTimeout WithCancelCause propagation",
+      "uri": "/go-fundamentals/38_context.go",
+      "alternateUris": ["/go-fundamentals/64_context_uses.go", "/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-http-context",
+      "question": "Go http.NewRequestWithContext client timeout server Shutdown",
+      "uri": "/go-fundamentals/33_http.go",
+      "alternateUris": ["/go-kb/notes/antipatterns-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-json-v2",
+      "question": "Go encoding/json/v2 stable Go 1.27 jsontext tags",
+      "uri": "/go-fundamentals/62_json_v2.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-mutex",
+      "question": "Go sync.Mutex defer Unlock RWMutex critical section",
+      "uri": "/go-fundamentals/23_mutex.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-channels-select",
+      "question": "Go channels select ctx.Done sender closes channel",
+      "uri": "/go-fundamentals/21_channels.go",
+      "alternateUris": ["/go-fundamentals/22_select.go", "/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-worker-pool",
+      "question": "Go bounded worker pool jobs results channels concurrency limit",
+      "uri": "/go-fundamentals/26_worker_pool.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-atomic",
+      "question": "Go typed atomics atomic.Int64 atomic.Bool atomic.Pointer compare-and-swap",
+      "uri": "/go-fundamentals/24_atomic.go",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-antipatterns",
+      "question": "Go antipatterns catalog ignored error bare type assertion init function sleep loop",
+      "uri": "/go-kb/notes/antipatterns-go.md",
+      "alternateUris": ["/go-kb/notes/no-opaque-types-go.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-tooling-modules",
+      "question": "Go modules workflow go.mod toolchain directive semver build info",
+      "uri": "/go-fundamentals/79_modules_workflow.go",
+      "alternateUris": ["/go-fundamentals/docs/tooling.md"]
+    },
+    {
+      "type": "recall",
+      "id": "go-benchmark-loop",
+      "question": "Go benchmark b.Loop testing.B runtime performance",
+      "uri": "/go-fundamentals/74_runtime_perf.go",
+      "alternateUris": ["/go-fundamentals/docs/tooling.md"]
+    }
+  ]
+}
