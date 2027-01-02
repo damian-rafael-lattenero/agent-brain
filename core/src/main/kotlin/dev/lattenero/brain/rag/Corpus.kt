@@ -70,6 +70,9 @@ class Corpus(
                     }
                     .filter { source.matches(it) }
                     .filter { it.fileName.toString().substringAfterLast('.', "").lowercase() in extensions }
+                    // Go test sources are verdict fixtures, not knowledge: the same
+                    // rule the repo indexer applies to test source sets.
+                    .filter { path -> !path.fileName.toString().endsWith(GO_TEST_SUFFIX) }
                     .sorted()
                     .forEach { path ->
                         val uri = path.toAbsolutePath().toString()
@@ -143,12 +146,17 @@ class Corpus(
         private const val FRONTMATTER_FENCE = "---"
         private const val TITLE_FIELD = "title:"
         private const val MAX_FRONTMATTER_LINES = 64
+        private const val GO_SOURCE_EXTENSION = "go"
+        private const val GO_TEST_SUFFIX = "_test.go"
         val TEXT_EXTENSIONS = setOf(
             "md", "txt", "rst", "adoc", "kt", "kts", "java", "py", "sql", "yml", "yaml", "toml", "json",
             "sh", "mjs", "js", "ts", "tex", "cfg", "ini", "properties", "gradle",
             // Nushell scripts are first-class corpus content: nushell-fp mods, the
             // fleet's hooks and one-shot .nu scripts under a corpus glob.
             "nu",
+            // Go sources sit under Go corpus globs (lessons, stdlib excerpts,
+            // exemplars); Go test files are pruned in scan by GO_TEST_SUFFIX.
+            GO_SOURCE_EXTENSION,
         )
         val PRUNED_DIRS = setOf(
             ".git", "node_modules", "build", ".gradle", ".venv", "venv", "__pycache__",

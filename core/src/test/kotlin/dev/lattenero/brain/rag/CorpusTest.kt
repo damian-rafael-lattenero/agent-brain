@@ -73,6 +73,15 @@ class CorpusTest {
     }
 
     @Test
+    fun `go sources are indexed under a go glob while go test files stay out`() {
+        write("lessons/28_timers.go", "package main")
+        write("lessons/28_timers_test.go", "package main")
+        write("lessons/README.md")
+        val scan = Corpus().scan(listOf("$tmp/lessons/*.go", "$tmp/lessons/*.md"))
+        assertThat(scan.documents.map { it.title }).containsExactly("28_timers.go", "README.md")
+    }
+
+    @Test
     fun `eval fixtures, test resources, the agent's plans and the eval's data are never corpus content`() {
         write("bot/core/src/main/resources/eval/corpus/distractor-trip.md")
         write("bot/core/src/test/resources/corpus/distractor-bariloche.md")
