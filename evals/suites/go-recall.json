@@ -325,8 +325,8 @@
       "type": "recall",
       "id": "g2-errors",
       "question": "Go error interface errors.New sentinel errors custom error types",
-      "uri": "/go-fundamentals/19_errors.go",
-      "alternateUris": ["/go-kb/notes/type-system-go.md"]
+      "uri": "/go-fundamentals/41_error_wrapping.go",
+      "alternateUris": ["/go-fundamentals/19_errors.go", "/go-kb/notes/canon-map.md", "/go-kb/notes/antipatterns-go.md", "/go-kb/official/go-docs-blog/go1.13-errors.md"]
     },
     {
       "type": "recall",
@@ -372,7 +372,8 @@
       "type": "recall",
       "id": "g2-json-v1",
       "question": "Go encoding/json marshal unmarshal tags dynamic maps",
-      "uri": "/go-fundamentals/31_json.go"
+      "uri": "/go-kb/official/gobyexample/examples/json/json.go",
+      "alternateUris": ["/go-fundamentals/31_json.go", "/go-kb/official/go-website/_content/doc/tutorial/json.md", "/go-fundamentals/62_json_v2.go", "/go-kb/notes/antipatterns-go.md"]
     },
     {
       "type": "recall",
@@ -390,8 +391,9 @@
     {
       "type": "recall",
       "id": "g2-reflect",
-      "question": "Go reflect runtime type and value introspection",
-      "uri": "/go-fundamentals/35_reflect.go"
+      "question": "Go reflect package TypeOf ValueOf Kind runtime type introspection",
+      "uri": "/go-fundamentals/35_reflect.go",
+      "alternateUris": ["/go-kb/notes/type-system-go.md", "/go-kb/notes/canon-map.md"]
     },
     {
       "type": "recall",
@@ -465,8 +467,8 @@
       "type": "recall",
       "id": "g2-promoted-field-keys",
       "question": "Go promoted field names in struct literals Go 1.27",
-      "uri": "/go-fundamentals/60_promoted_field_keys.go",
-      "alternateUris": ["/go-kb/notes/releases-and-features.md"]
+      "uri": "/go-kb/official/go-docs-blog/go1.27.md",
+      "alternateUris": ["/go-fundamentals/60_promoted_field_keys.go", "/go-kb/notes/releases-and-features.md"]
     },
     {
       "type": "recall",
@@ -595,7 +597,8 @@
       "type": "recall",
       "id": "g2-integration-config-vault",
       "question": "Go integration mini-project configuration vault",
-      "uri": "/go-fundamentals/integration/04_config_vault/main.go"
+      "uri": "/go-fundamentals/integration/04_config_vault/README.md",
+      "alternateUris": ["/go-fundamentals/integration/04_config_vault/main.go", "/go-fundamentals/integration/README.md"]
     },
     {
       "type": "recall",
@@ -607,7 +610,8 @@
       "type": "recall",
       "id": "g2-integration-wire-codec",
       "question": "Go integration mini-project wire codec",
-      "uri": "/go-fundamentals/integration/06_wire_codec/main.go"
+      "uri": "/go-fundamentals/integration/06_wire_codec/README.md",
+      "alternateUris": ["/go-fundamentals/integration/06_wire_codec/main.go", "/go-fundamentals/integration/README.md"]
     },
     {
       "type": "recall",
@@ -618,8 +622,9 @@
     {
       "type": "recall",
       "id": "g2-ecosystem-doc",
-      "question": "Go third-party library ecosystem map libraries and tools",
-      "uri": "/go-fundamentals/docs/ecosystem.md"
+      "question": "Go ecosystem map third-party modules libraries tools go get go mod tidy govulncheck",
+      "uri": "/go-fundamentals/docs/ecosystem.md",
+      "alternateUris": ["/go-fundamentals/docs/tooling.md", "/go-fundamentals/README.md"]
     },
     {
       "type": "recall",
@@ -654,8 +659,9 @@
     {
       "type": "recall",
       "id": "g2-language-spec",
-      "question": "Go language specification types grammar expressions statements",
-      "uri": "/go-kb/official/go-docs-text/go_spec.txt"
+      "question": "Go language specification type identity assignability conversions underlying types",
+      "uri": "/go-kb/official/go-docs-text/spec/08-properties-of-types-and-values.txt",
+      "alternateUris": ["/go-kb/official/go-docs-text/spec/07-types.txt", "/go-kb/official/go-docs-text/spec/11-expressions.txt"]
     },
     {
       "type": "recall",
@@ -721,19 +727,22 @@
       "type": "recall",
       "id": "g2-code-review-comments",
       "question": "Go Code Review Comments naming errors goroutines receiver types",
-      "uri": "/go-kb/official/go-wiki/CodeReviewComments.md"
+      "uri": "/go-kb/official/go-docs-wiki/CodeReviewComments.txt",
+      "alternateUris": ["/go-kb/official/uber-go-guide/style.md", "/go-kb/notes/antipatterns-go.md", "/go-kb/official/go-website/_content/doc/comment.md"]
     },
     {
       "type": "recall",
       "id": "g2-code-review-concurrency",
       "question": "Go code review concurrency comments goroutines channel ownership",
-      "uri": "/go-kb/official/go-wiki/CodeReviewConcurrency.md"
+      "uri": "/go-kb/official/go-docs-wiki/CodeReviewConcurrency.txt",
+      "alternateUris": ["/go-kb/notes/concurrency-structured-go.md", "/go-kb/notes/antipatterns-go.md"]
     },
     {
       "type": "recall",
       "id": "g2-style-wiki",
-      "question": "Go style guide decisions clarity simplicity naming",
-      "uri": "/go-kb/official/go-wiki/Style.md"
+      "question": "Google Go Style Guide decisions clarity simplicity naming",
+      "uri": "/go-kb/official/go-docs-style/decisions.txt",
+      "alternateUris": ["/go-kb/official/go-docs-style/guide.txt", "/go-kb/official/uber-go-guide/style.md", "/go-kb/official/go-docs-text/effective_go.txt"]
     },
     {
       "type": "recall",
@@ -751,7 +760,8 @@
       "type": "recall",
       "id": "g2-blog-synctest",
       "question": "testing/synctest Go blog virtual time deterministic concurrency tests",
-      "uri": "/go-kb/official/go-docs-blog/synctest.md"
+      "uri": "/go-kb/notes/concurrency-structured-go.md",
+      "alternateUris": ["/go-kb/official/go-docs-blog/synctest.md", "/go-fundamentals/56_synctest_test.go", "/go-kb/official/go-stdlib/testing/synctest/synctest.go"]
     },
     {
       "type": "recall",
@@ -769,7 +779,8 @@
       "type": "recall",
       "id": "g2-blog-slices-internals",
       "question": "Go slices usage and internals slice header backing array",
-      "uri": "/go-kb/official/go-docs-blog/go-slices-usage-and-internals.md"
+      "uri": "/go-kb/official/go-docs-blog/slices.md",
+      "alternateUris": ["/go-kb/official/go-docs-blog/go-slices-usage-and-internals.md", "/go-fundamentals/11_arrays_slices.go", "/go-kb/notes/type-system-go.md"]
     },
     {
       "type": "recall",
